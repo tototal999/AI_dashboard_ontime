@@ -54,6 +54,17 @@
           }
         ]
       }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python C:/app/AI_dashboard_ontime/agent-status/hook/agent_status_hook.py codex SessionEnd",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }

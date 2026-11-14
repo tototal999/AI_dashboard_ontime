@@ -2,30 +2,151 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Agent Status</title>
+<script>
+  // Set the theme before first paint. No saved choice: follow the Windows setting.
+  try {
+    const m = localStorage.getItem("dark_mode");
+    if (m === "1" || (m === null && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.dataset.theme = "dark";
+  } catch (_) {}
+</script>
 <style>
-  body { font-family: "Microsoft JhengHei", sans-serif; margin: 16px; background: #1e1e1e; color: #ddd; }
-  h1 { font-size: 18px; margin: 0 0 12px; }
-  #offline { display: none; background: #8b0000; color: #fff; padding: 6px 10px; margin-bottom: 10px; }
-  table { border-collapse: collapse; width: 100%; font-size: 14px; }
-  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #333; }
-  th { color: #999; font-weight: normal; }
-  tr.blocked td { background: #5c1f1f; }
-  tr.waiting td { background: #5a4a14; }
-  tr.stale td { color: #777; }
-  .empty { color: #777; padding: 12px 0; }
+  :root {
+    --bg: #F5F4EE; --surface: #FFFFFF; --surface2: #EDEBE3; --text: #141413; --text2: #3D3D3A; --muted: #73726C;
+    --border: #E3E0D5; --accent: #C96442; --accent-soft: rgba(201,100,66,.12);
+    --red: #B5403A; --red-soft: rgba(181,64,58,.12); --green: #4F7D52; --green-soft: rgba(79,125,82,.13);
+    --gray-soft: rgba(115,114,108,.14); --hover: #FAF9F5; --shadow: 0 1px 2px rgba(20,20,19,.08);
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --bg: #262624; --surface: #30302E; --surface2: #1F1E1D; --text: #FAF9F5; --text2: #D9D6CC; --muted: #A6A39A;
+    --border: #42413C; --accent: #D97757; --accent-soft: rgba(217,119,87,.17);
+    --red: #E06C64; --red-soft: rgba(224,108,100,.17); --green: #82B386; --green-soft: rgba(130,179,134,.17);
+    --gray-soft: rgba(166,163,154,.16); --hover: #363633; --shadow: none;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { background: var(--bg); }
+  body { margin: 0; color: var(--text); font: 15px/1.6 "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif; }
+  [hidden] { display: none !important; }
+
+  header { max-width: 1100px; margin: 0 auto; padding: 28px 24px 8px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  h1 { margin: 0; font-family: Georgia, "Noto Serif TC", PMingLiU, serif; font-weight: 500; font-size: 28px; letter-spacing: -.01em; }
+  .updated { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .updated + #refresh-btn { margin-left: -8px; }
+  .icon-btn { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text2); cursor: pointer; }
+  .icon-btn:hover { background: var(--hover); }
+  .icon-btn svg { width: 18px; height: 18px; }
+  .icon-btn .sun { display: none; }
+  :root[data-theme="dark"] .icon-btn .sun { display: block; }
+  :root[data-theme="dark"] .icon-btn .moon { display: none; }
+  .icon-btn.spinning svg { animation: spin .6s linear; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .seg { display: inline-flex; gap: 2px; padding: 3px; background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; }
+  .seg button { font: inherit; font-size: 14px; border: 0; background: transparent; color: var(--muted); padding: 6px 16px; border-radius: 9px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+  .seg button:hover { color: var(--text); }
+  .seg button.active { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: var(--shadow); }
+  .count { min-width: 20px; padding: 0 6px; border-radius: 10px; font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; color: #fff; background: var(--accent); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  main { max-width: 1100px; margin: 0 auto; padding: 16px 24px 48px; }
+  #offline { background: var(--red-soft); color: var(--red); border: 1px solid var(--red); border-radius: 12px; padding: 10px 16px; margin-bottom: 16px; font-weight: 600; }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 20px; }
+  .stat .num { font-family: Georgia, "Noto Serif TC", serif; font-size: 36px; line-height: 1.1; font-variant-numeric: lining-nums tabular-nums; }
+  .stat .name { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+  .stat .name::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }
+  .stat.blocked { --dot: var(--red); }
+  .stat.waiting { --dot: var(--accent); }
+  .stat.running { --dot: var(--green); }
+  .stat.stale { --dot: var(--muted); }
+  .stat.blocked.on .num { color: var(--red); }
+
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+  .panel h2 { margin: 0; padding: 16px 20px; border-bottom: 1px solid var(--border); font-family: Georgia, "Noto Serif TC", serif; font-weight: 500; font-size: 18px; }
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 10px 20px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { padding: 12px 20px; border-bottom: 1px solid var(--border); vertical-align: middle; font-size: 14px; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td { background: var(--hover); }
+  td.nowrap { white-space: nowrap; }
+  .proj { font-weight: 600; }
+  .path { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; color: var(--muted); word-break: break-all; }
+  .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; color: var(--text2); }
+  tr.stale td, tr.stale .mono { color: var(--muted); }
+
+  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--muted); background: var(--gray-soft); }
+  .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .badge.blocked { color: var(--red); background: var(--red-soft); }
+  .badge.waiting { color: var(--accent); background: var(--accent-soft); }
+  .badge.running { color: var(--green); background: var(--green-soft); }
+  .badge.running::before { animation: pulse 1.5s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  .empty { text-align: center; color: var(--muted); padding: 40px 16px; }
+
+  @media (max-width: 640px) {
+    header { padding: 20px 16px 4px; gap: 12px; }
+    h1 { font-size: 24px; }
+    .updated { display: none; }
+    .updated + #refresh-btn { margin-left: auto; }
+    .seg { order: 3; width: 100%; }
+    .seg button { flex: 1; justify-content: center; }
+    main { padding: 12px 16px 32px; }
+    .stats { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    th, td { padding-left: 14px; padding-right: 14px; }
+  }
 </style>
 </head>
 <body>
-<h1>Agent Status</h1>
-<div id="offline">已斷線：AgentStatus.exe 沒有在執行</div>
-<table>
-  <thead><tr><th>狀態</th><th>工具</th><th>標籤</th><th>目錄</th><th>分支</th><th>更新</th></tr></thead>
-  <tbody id="rows"></tbody>
-</table>
-<div id="empty" class="empty"></div>
+<header>
+  <h1>Agent Status</h1>
+  <nav class="seg">
+    <button data-tool="claude" onclick="selectTool('claude')">Claude Code<span class="count" id="todo-claude" hidden></span></button>
+    <button data-tool="codex" onclick="selectTool('codex')">Codex<span class="count" id="todo-codex" hidden></span></button>
+  </nav>
+  <span class="updated" id="updated"></span>
+  <button class="icon-btn" id="refresh-btn" title="立即重新取得資料" onclick="manualRefresh()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
+  </button>
+  <button class="icon-btn" title="切換深色模式" onclick="toggleDark()">
+    <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+  </button>
+</header>
+
+<main>
+  <div id="offline" hidden>已斷線：AgentStatus.exe 沒有在執行，下面是斷線前的資料</div>
+
+  <div class="stats">
+    <div class="stat blocked" id="stat-blocked"><div class="num" id="cnt-blocked">0</div><div class="name">卡住等人</div></div>
+    <div class="stat waiting"><div class="num" id="cnt-waiting">0</div><div class="name">等你下一步</div></div>
+    <div class="stat running"><div class="num" id="cnt-running">0</div><div class="name">執行中</div></div>
+    <div class="stat stale"><div class="num" id="cnt-stale">0</div><div class="name">可能已中斷</div></div>
+  </div>
+
+  <section class="panel">
+    <h2>Sessions</h2>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>狀態</th><th>專案</th><th>分支</th><th>標籤</th><th>更新</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div id="empty" class="empty" hidden></div>
+    </div>
+  </section>
+</main>
+
 <script>
 const STATE_TEXT = { blocked: "卡住等人", waiting: "等你下一步", running: "執行中", stale: "可能已中斷" };
+const TOOL_TEXT = { claude: "Claude Code", codex: "Codex" };
+
+let currentTool = "claude";
+try { if (localStorage.getItem("agent_tool") === "codex") currentTool = "codex"; } catch (_) {}
+let lastList = [];
 
 function ago(sec) {
   if (sec < 60) return sec + " 秒前";
@@ -37,24 +158,84 @@ function esc(s) {
   return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 }
 
+function projectName(cwd) {
+  const parts = String(cwd ?? "").split(/[\\/]/).filter(Boolean);
+  return parts.length ? parts[parts.length - 1] : "";
+}
+
+function needsYou(s) {
+  return s.state === "blocked" || s.state === "waiting";
+}
+
+function row(s) {
+  return `<tr class="${esc(s.state)}">` +
+    `<td class="nowrap"><span class="badge ${esc(s.state)}">${esc(STATE_TEXT[s.state] || s.state)}</span></td>` +
+    `<td><div class="proj">${esc(projectName(s.cwd))}</div><div class="path">${esc(s.cwd)}</div></td>` +
+    `<td class="nowrap"><span class="mono">${esc(s.branch)}</span></td>` +
+    `<td class="nowrap"><span class="mono">${esc(s.label)}</span></td>` +
+    `<td class="nowrap">${ago(s.age_seconds)}</td></tr>`;
+}
+
+function render() {
+  document.querySelectorAll(".seg button").forEach(b => b.classList.toggle("active", b.dataset.tool === currentTool));
+  for (const tool in TOOL_TEXT) {
+    const n = lastList.filter(s => s.tool === tool && needsYou(s)).length;
+    const el = document.getElementById("todo-" + tool);
+    el.textContent = n;
+    el.hidden = n === 0;
+  }
+
+  const list = lastList.filter(s => s.tool === currentTool);
+  document.getElementById("rows").innerHTML = list.map(row).join("");
+  const empty = document.getElementById("empty");
+  empty.textContent = "目前沒有 " + TOOL_TEXT[currentTool] + " session";
+  empty.hidden = list.length > 0;
+
+  const count = { blocked: 0, waiting: 0, running: 0, stale: 0 };
+  for (const s of list) if (s.state in count) count[s.state]++;
+  for (const k in count) document.getElementById("cnt-" + k).textContent = count[k];
+  document.getElementById("stat-blocked").classList.toggle("on", count.blocked > 0);
+
+  const todo = lastList.filter(needsYou).length;
+  document.title = (todo ? `(${todo}) ` : "") + "Agent Status";
+}
+
+function selectTool(tool) {
+  currentTool = tool;
+  try { localStorage.setItem("agent_tool", tool); } catch (_) {}
+  render();
+}
+
+function toggleDark() {
+  const dark = document.documentElement.dataset.theme !== "dark";
+  if (dark) document.documentElement.dataset.theme = "dark";
+  else delete document.documentElement.dataset.theme;
+  try { localStorage.setItem("dark_mode", dark ? "1" : "0"); } catch (_) {}
+}
+
 async function refresh() {
   try {
     const res = await fetch("/api/status", { cache: "no-store" });
-    const list = await res.json();
-    document.getElementById("offline").style.display = "none";
-    document.getElementById("rows").innerHTML = list.map(s =>
-      `<tr class="${esc(s.state)}"><td>${esc(STATE_TEXT[s.state] || s.state)}</td><td>${esc(s.tool)}</td>` +
-      `<td>${esc(s.label)}</td><td>${esc(s.cwd)}</td><td>${esc(s.branch)}</td><td>${ago(s.age_seconds)}</td></tr>`
-    ).join("");
-    document.getElementById("empty").textContent = list.length ? "" : "目前沒有 session";
-    const todo = list.filter(s => s.state === "blocked" || s.state === "waiting").length;
-    document.title = (todo ? `(${todo}) ` : "") + "Agent Status";
+    lastList = await res.json();
+    document.getElementById("offline").hidden = true;
+    document.getElementById("updated").textContent = "更新於 " + new Date().toLocaleTimeString("zh-TW", { hour12: false });
   } catch (e) {
-    document.getElementById("offline").style.display = "block";
+    document.getElementById("offline").hidden = false;
     document.title = "(斷線) Agent Status";
+    return;
   }
+  render();
 }
 
+function manualRefresh() {
+  const btn = document.getElementById("refresh-btn");
+  btn.classList.remove("spinning");
+  void btn.offsetWidth;  // restart the animation on repeated clicks
+  btn.classList.add("spinning");
+  refresh();
+}
+
+render();
 refresh();
 setInterval(refresh, 3000);
 </script>

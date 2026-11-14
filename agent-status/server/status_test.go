@@ -21,7 +21,7 @@ func writeStatus(t *testing.T, dir, name, body string, age time.Duration, now ti
 
 func TestReadSessions(t *testing.T) {
 	dir := t.TempDir()
-	now := time.Now()
+	now := time.Date(2026, 11, 14, 20, 0, 0, 0, time.Local)
 	writeStatus(t, dir, "a.json", `{"tool":"claude","session_id":"a","state":"running","cwd":"/專案/甲"}`, 1*time.Minute, now)
 	writeStatus(t, dir, "b.json", `{"tool":"codex","session_id":"b","state":"blocked"}`, 5*time.Minute, now)
 	writeStatus(t, dir, "c.json", `{"tool":"claude","session_id":"c","state":"waiting"}`, 2*time.Minute, now)
@@ -30,11 +30,14 @@ func TestReadSessions(t *testing.T) {
 	writeStatus(t, dir, "f.json", `{"tool":"claude","session_id":"f","sta`, 1*time.Minute, now)
 	writeStatus(t, dir, "g.json.123.tmp", `{"tool":"claude","session_id":"g","state":"blocked"}`, 1*time.Minute, now)
 	writeStatus(t, dir, "h.json", `{"tool":"codex","session_id":"h","state":"blocked"}`, 1*time.Minute, now)
+	// i: yesterday 23:59, hidden. j: today 00:00 exactly, shown. e: today 07:00, shown.
+	writeStatus(t, dir, "i.json", `{"tool":"claude","session_id":"i","state":"waiting"}`, 20*time.Hour+time.Minute, now)
+	writeStatus(t, dir, "j.json", `{"tool":"claude","session_id":"j","state":"waiting"}`, 20*time.Hour, now)
 
 	got := readSessions(dir, now)
 
-	wantIDs := []string{"h", "b", "c", "a", "d"}
-	wantStates := []string{"blocked", "blocked", "waiting", "running", "stale"}
+	wantIDs := []string{"h", "b", "c", "e", "j", "a", "d"}
+	wantStates := []string{"blocked", "blocked", "waiting", "waiting", "waiting", "running", "stale"}
 	if len(got) != len(wantIDs) {
 		t.Fatalf("count: expected %d, actual %d (%+v)", len(wantIDs), len(got), got)
 	}
@@ -43,8 +46,8 @@ func TestReadSessions(t *testing.T) {
 			t.Errorf("row %d: expected %s/%s, actual %s/%s", i, wantIDs[i], wantStates[i], got[i].SessionID, got[i].State)
 		}
 	}
-	if got[3].Cwd != "/專案/甲" {
-		t.Errorf("utf-8 cwd: expected /專案/甲, actual %q", got[3].Cwd)
+	if got[5].Cwd != "/專案/甲" {
+		t.Errorf("utf-8 cwd: expected /專案/甲, actual %q", got[5].Cwd)
 	}
 }
 

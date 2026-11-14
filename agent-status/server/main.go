@@ -4,6 +4,7 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"net"
 	"net/http"
 	"os"
@@ -17,10 +18,9 @@ import (
 const (
 	listenAddr = "127.0.0.1:47100"
 	staleAfter = 30 * time.Minute
-	hideAfter  = 12 * time.Hour
 )
 
-//go:embed web/index.html
+//go:embed web
 var webFS embed.FS
 
 type Session struct {
@@ -37,8 +37,11 @@ type Session struct {
 var stateOrder = map[string]int{"blocked": 0, "waiting": 1, "running": 2, "stale": 3}
 
 // readSessions reads every *.json in dir, skips unreadable files,
-// hides entries older than hideAfter and marks long-silent running sessions as stale.
+// hides entries last updated before 00:00 today (local time of now)
+// and marks long-silent running sessions as stale.
 func readSessions(dir string, now time.Time) []Session {
+	y, m, d := now.Date()
+	dayStart := time.Date(y, m, d, 0, 0, 0, 0, now.Location())
 	files, _ := filepath.Glob(filepath.Join(dir, "*.json"))
 	sessions := []Session{}
 	for _, f := range files {
@@ -46,10 +49,10 @@ func readSessions(dir string, now time.Time) []Session {
 		if err != nil {
 			continue
 		}
-		age := now.Sub(info.ModTime())
-		if age > hideAfter {
+		if info.ModTime().Before(dayStart) {
 			continue
 		}
+		age := now.Sub(info.ModTime())
 		b, err := os.ReadFile(f)
 		if err != nil {
 			continue
@@ -107,15 +110,8 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/" {
-			http.NotFound(w, r)
-			return
-		}
-		b, _ := webFS.ReadFile("web/index.html")
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Write(b)
-	})
+	web, _ := fs.Sub(webFS, "web")
+	mux.Handle("/", http.FileServer(http.FS(web)))
 	mux.HandleFunc("/api/status", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		json.NewEncoder(w).Encode(readSessions(dir, time.Now()))
