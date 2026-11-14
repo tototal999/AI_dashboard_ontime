@@ -1,0 +1,59 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python C:/app/AI_dashboard_ontime/agent-status/hook/agent_status_hook.py codex SessionStart",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python C:/app/AI_dashboard_ontime/agent-status/hook/agent_status_hook.py codex UserPromptSubmit",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python C:/app/AI_dashboard_ontime/agent-status/hook/agent_status_hook.py codex PostToolUse",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python C:/app/AI_dashboard_ontime/agent-status/hook/agent_status_hook.py codex PermissionRequest",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python C:/app/AI_dashboard_ontime/agent-status/hook/agent_status_hook.py codex Stop",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>Agent Status</title>
+<style>
+  body { font-family: "Microsoft JhengHei", sans-serif; margin: 16px; background: #1e1e1e; color: #ddd; }
+  h1 { font-size: 18px; margin: 0 0 12px; }
+  #offline { display: none; background: #8b0000; color: #fff; padding: 6px 10px; margin-bottom: 10px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #333; }
+  th { color: #999; font-weight: normal; }
+  tr.blocked td { background: #5c1f1f; }
+  tr.waiting td { background: #5a4a14; }
+  tr.stale td { color: #777; }
+  .empty { color: #777; padding: 12px 0; }
+</style>
+</head>
+<body>
+<h1>Agent Status</h1>
+<div id="offline">已斷線：AgentStatus.exe 沒有在執行</div>
+<table>
+  <thead><tr><th>狀態</th><th>工具</th><th>標籤</th><th>目錄</th><th>分支</th><th>更新</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<div id="empty" class="empty"></div>
+<script>
+const STATE_TEXT = { blocked: "卡住等人", waiting: "等你下一步", running: "執行中", stale: "可能已中斷" };
+
+function ago(sec) {
+  if (sec < 60) return sec + " 秒前";
+  if (sec < 3600) return Math.floor(sec / 60) + " 分前";
+  return Math.floor(sec / 3600) + " 小時前";
+}
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+async function refresh() {
+  try {
+    const res = await fetch("/api/status", { cache: "no-store" });
+    const list = await res.json();
+    document.getElementById("offline").style.display = "none";
+    document.getElementById("rows").innerHTML = list.map(s =>
+      `<tr class="${esc(s.state)}"><td>${esc(STATE_TEXT[s.state] || s.state)}</td><td>${esc(s.tool)}</td>` +
+      `<td>${esc(s.label)}</td><td>${esc(s.cwd)}</td><td>${esc(s.branch)}</td><td>${ago(s.age_seconds)}</td></tr>`
+    ).join("");
+    document.getElementById("empty").textContent = list.length ? "" : "目前沒有 session";
+    const todo = list.filter(s => s.state === "blocked" || s.state === "waiting").length;
+    document.title = (todo ? `(${todo}) ` : "") + "Agent Status";
+  } catch (e) {
+    document.getElementById("offline").style.display = "block";
+    document.title = "(斷線) Agent Status";
+  }
+}
+
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>
