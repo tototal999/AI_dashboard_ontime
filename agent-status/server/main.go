@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -88,6 +89,26 @@ func readSessions(dir string, now time.Time) []Session {
 	return sessions
 }
 
+// codexTitles maps Codex thread id to the title Codex desktop shows.
+// session_index.jsonl is append-only, so a later line wins.
+func codexTitles(path string) map[string]string {
+	titles := map[string]string{}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return titles
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		var e struct {
+			ID   string `json:"id"`
+			Name string `json:"thread_name"`
+		}
+		if json.Unmarshal([]byte(line), &e) == nil && e.ID != "" && e.Name != "" {
+			titles[e.ID] = e.Name
+		}
+	}
+	return titles
+}
+
 func orderOf(state string) int {
 	if o, ok := stateOrder[state]; ok {
 		return o
@@ -108,6 +129,10 @@ func main() {
 		return
 	}
 	dir := filepath.Join(home, ".agent-status")
+	codexHome := os.Getenv("CODEX_HOME")
+	if codexHome == "" {
+		codexHome = filepath.Join(home, ".codex")
+	}
 	url := "http://" + listenAddr + "/"
 
 	ln, err := net.Listen("tcp", listenAddr)
@@ -122,7 +147,14 @@ func main() {
 	mux.Handle("/", http.FileServer(http.FS(web)))
 	mux.HandleFunc("/api/status", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		json.NewEncoder(w).Encode(readSessions(dir, time.Now()))
+		sessions := readSessions(dir, time.Now())
+		titles := codexTitles(filepath.Join(codexHome, "session_index.jsonl"))
+		for i := range sessions {
+			if sessions[i].Tool == "codex" {
+				sessions[i].Title = titles[sessions[i].SessionID]
+			}
+		}
+		json.NewEncoder(w).Encode(sessions)
 	})
 
 	fmt.Println("Agent Status 運作中:", url)

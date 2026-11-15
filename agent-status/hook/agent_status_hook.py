@@ -45,23 +45,6 @@ def read_goal(cwd):
     return ""
 
 
-def codex_title(session_id):
-    # Codex desktop keeps thread titles in <CODEX_HOME>\session_index.jsonl; the last entry wins.
-    home = os.environ.get("CODEX_HOME") or os.path.join(os.path.expanduser("~"), ".codex")
-    title = ""
-    try:
-        with open(os.path.join(home, "session_index.jsonl"), encoding="utf-8") as f:
-            for line in f:
-                if session_id in line:
-                    try:
-                        title = json.loads(line).get("thread_name") or title
-                    except ValueError:
-                        pass
-    except Exception:
-        pass
-    return title[:120]
-
-
 def norm_status(s):
     s = str(s or "").lower()
     if s in ("completed", "done"):
@@ -147,7 +130,6 @@ def main():
         goal = read_goal(cwd)
     else:
         goal = old.get("goal", "")
-    title = (codex_title(session_id) or old.get("title", "")) if tool == "codex" else ""
     steps = old.get("steps") or []
     if event == "PostToolUse":
         try:
@@ -163,7 +145,6 @@ def main():
         "state": state,
         "event": event,
         "label": session_id[-6:],
-        "title": title,
         "goal": goal,
         "steps": steps,
     }

@@ -57,6 +57,21 @@ func TestReadSessions(t *testing.T) {
 	}
 }
 
+func TestCodexTitles(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "session_index.jsonl")
+	body := "{\"id\":\"t1\",\"thread_name\":\"舊標題\"}\r\n{\"id\":\"t2\",\"thread_name\":\"別的\"}\r\nnot json\r\n{\"id\":\"t1\",\"thread_name\":\"用中文狠狠吐槽我\"}\r\n"
+	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got := codexTitles(p)
+	if got["t1"] != "用中文狠狠吐槽我" || got["t2"] != "別的" || len(got) != 2 {
+		t.Errorf("titles: actual %v", got)
+	}
+	if len(codexTitles(filepath.Join(t.TempDir(), "nope"))) != 0 {
+		t.Error("missing file: expected empty map")
+	}
+}
+
 func TestReadSessionsMissingDir(t *testing.T) {
 	got := readSessions(filepath.Join(t.TempDir(), "nope"), time.Now())
 	if got == nil || len(got) != 0 {
