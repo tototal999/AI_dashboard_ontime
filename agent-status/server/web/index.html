@@ -214,6 +214,11 @@ function projectName(cwd) {
   return parts.length ? parts[parts.length - 1] : "";
 }
 
+// Codex desktop shows thread titles; fall back to the folder name.
+function displayName(s) {
+  return s.title || projectName(s.cwd);
+}
+
 function needsYou(s) {
   return s.state === "blocked" || s.state === "waiting";
 }
@@ -226,10 +231,10 @@ function progressOf(s) {
 
 function item(s) {
   const p = progressOf(s);
-  const meta = [s.branch, s.label, p.total ? `${p.done}/${p.total} 步` : ""].filter(Boolean).join(" · ");
+  const meta = [s.title ? projectName(s.cwd) : "", s.branch, s.label, p.total ? `${p.done}/${p.total} 步` : ""].filter(Boolean).join(" · ");
   return `<button class="item${s.session_id === selectedId ? " sel" : ""}" onclick="selectSession('${esc(s.session_id)}')">` +
     `<span class="dot ${esc(s.state)}" title="${esc(STATE_TEXT[s.state] || s.state)}"></span>` +
-    `<span class="proj">${esc(projectName(s.cwd))}</span><span class="age">${ago(s.age_seconds)}</span>` +
+    `<span class="proj">${esc(displayName(s))}</span><span class="age">${ago(s.age_seconds)}</span>` +
     `<span class="meta">${esc(meta)}</span>` +
     (p.total ? `<span class="bar"><i style="width:${p.pct}%"></i></span>` : "") +
     `</button>`;
@@ -249,7 +254,7 @@ function detail(s) {
   const cur = p.steps.find(x => x.status === "in_progress");
   const next = p.steps.find(x => x.status === "pending");
   const ICON = { completed: "✓", in_progress: "▶", pending: "" };
-  let html = `<div class="d-top"><div style="flex:1;min-width:0"><h2>${esc(projectName(s.cwd))}</h2>` +
+  let html = `<div class="d-top"><div style="flex:1;min-width:0"><h2>${esc(displayName(s))}</h2>` +
     `<div class="d-meta">${esc(TOOL_TEXT[s.tool] || s.tool)} · ${esc(s.cwd)}${s.branch ? " · " + esc(s.branch) : ""} · ${esc(s.label)}</div></div>` +
     `<span class="badge ${esc(s.state)}">${esc(STATE_TEXT[s.state] || s.state)} · ${ago(s.age_seconds)}</span></div>` +
     `<div class="goal"><div class="label">專案目的</div>` +

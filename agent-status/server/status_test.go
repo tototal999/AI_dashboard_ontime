@@ -23,7 +23,7 @@ func TestReadSessions(t *testing.T) {
 	dir := t.TempDir()
 	now := time.Date(2026, 11, 14, 20, 0, 0, 0, time.Local)
 	writeStatus(t, dir, "a.json", `{"tool":"claude","session_id":"a","state":"running","cwd":"/專案/甲","goal":"加金額檢核","steps":[{"content":"讀程式","status":"completed"},{"content":"改寫","status":"in_progress"}]}`, 1*time.Minute, now)
-	writeStatus(t, dir, "b.json", `{"tool":"codex","session_id":"b","state":"blocked"}`, 5*time.Minute, now)
+	writeStatus(t, dir, "b.json", `{"tool":"codex","session_id":"b","state":"blocked","title":"用中文狠狠吐槽我"}`, 5*time.Minute, now)
 	writeStatus(t, dir, "c.json", `{"tool":"claude","session_id":"c","state":"waiting"}`, 2*time.Minute, now)
 	writeStatus(t, dir, "d.json", `{"tool":"claude","session_id":"d","state":"running"}`, 45*time.Minute, now)
 	writeStatus(t, dir, "e.json", `{"tool":"claude","session_id":"e","state":"waiting"}`, 13*time.Hour, now)
@@ -48,6 +48,9 @@ func TestReadSessions(t *testing.T) {
 	}
 	if got[5].Cwd != "/專案/甲" {
 		t.Errorf("utf-8 cwd: expected /專案/甲, actual %q", got[5].Cwd)
+	}
+	if got[1].Title != "用中文狠狠吐槽我" {
+		t.Errorf("title: actual %q", got[1].Title)
 	}
 	if got[5].Goal != "加金額檢核" || len(got[5].Steps) != 2 || got[5].Steps[1].Status != "in_progress" {
 		t.Errorf("goal/steps: actual %q %+v", got[5].Goal, got[5].Steps)

@@ -23,7 +23,7 @@ Claude Code 或 Codex 觸發 hook 事件時，會執行 `agent-status\hook\agent
 
 上方四張統計卡對應上表四種狀態。點一張卡，左邊清單只留該狀態的 session；再點一次或按「清除篩選」就取消。
 
-左邊是 session 清單，色點代表狀態，有步驟清單的 session 下方多一條進度條。排序依上表順序，同一種狀態裡最近更新的排前面。
+左邊是 session 清單。Codex session 顯示 Codex 桌面版的對話標題，hook 每次觸發時從 `%USERPROFILE%\.codex\session_index.jsonl` 讀取（設了 `CODEX_HOME` 就讀那裡）；找不到標題時，以及所有 Claude Code session，顯示 cwd 最後一層資料夾名稱。色點代表狀態，有步驟清單的 session 下方多一條進度條。排序依上表順序，同一種狀態裡最近更新的排前面。
 
 點左邊一筆，右邊顯示該 session 的詳情。沒點過時預設選第一筆 `blocked`，沒有 `blocked` 就選第一筆。
 
@@ -155,6 +155,7 @@ go build -o ..\AgentStatus.exe .
 | `AgentStatus.exe` 執行結果 | 已驗證：只聽 `127.0.0.1:47100`，頁面、共用 UI 檔、`/api/status` 都回 200，列出的 session 與狀態檔一致 |
 | 步驟清單與 `.agent-goal` 的 hook 邏輯 | 已驗證：模擬 payload 13 項斷言 PASS，含 `items`、`advance`、`done`／`start`、`TodoWrite`、Codex `plan`、壞掉的輸入、`Stop` 保留步驟 |
 | Claude Code 桌面版實際觸發 `update_plan` | 已驗證：本 repo 的開發 session 送出 7 步清單後，狀態檔存進 7 步，看板顯示 5/7、71% |
+| Codex 對話標題 | 已驗證：模擬 `session_index.jsonl` 3 項斷言 PASS，頁面以注入標題的資料確認清單與詳情都顯示標題。實際 Codex session 送下一句話後才會寫入標題，這一步還沒看到 |
 | 左清單右詳情畫面 | 已驗證：用正式資料在瀏覽器看過淺色、深色、375px 寬，統計卡篩選與清除篩選都操作過 |
 | `blocked`、`stale` 在看板上的呈現 | 已寫未驗證：新版畫面還沒有出現過這兩種狀態的 session |
 | `.agent-goal` 在實際 session 的顯示 | 已寫未驗證：只跑過模擬 payload |

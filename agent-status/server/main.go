@@ -31,6 +31,7 @@ type Session struct {
 	State      string `json:"state"`
 	Event      string `json:"event"`
 	Label      string `json:"label"`
+	Title      string `json:"title"`
 	Goal       string `json:"goal"`
 	Steps      []Step `json:"steps"`
 	AgeSeconds int64  `json:"age_seconds"`
