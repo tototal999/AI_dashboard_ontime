@@ -10,6 +10,8 @@ Claude Code 或 Codex 觸發 hook 事件時，會執行 `agent-status\hook\agent
 
 `AgentStatus.exe` 讀這個目錄，在 `http://127.0.0.1:47100/` 提供一張表格，頁面每 3 秒重新抓一次。它只聽本機位址，只讀檔，不寫檔。請求的 Host 標頭不是 `127.0.0.1:47100` 或 `localhost:47100` 時回 403，避免惡意網頁把自己的網域指到 127.0.0.1 後讀取看板資料（DNS rebinding）。
 
+同一個 session 的兩支 hook 可能同時執行，例如 agent 同時送出 `update_plan` 與另一個工具。hook 從讀舊狀態檔到寫新檔之間會鎖住同名的 `.lock` 檔，避免後寫的一方用舊步驟蓋掉新步驟。等鎖超過約 10 秒時，hook 放棄這次寫入。`SessionEnd` 會連 `.lock` 檔一起刪掉。
+
 狀態檔裡的專案目錄取自 session 的第一個事件，之後只有 `SessionStart` 會更新。agent 在 shell 裡 `cd` 到子目錄時，hook 收到的 cwd 會跟著變，所以其他事件沿用狀態檔原本的值。
 
 ## 狀態
@@ -31,7 +33,7 @@ Claude Code 或 Codex 觸發 hook 事件時，會執行 `agent-status\hook\agent
 
 | 右邊欄位 | 資料來源 |
 |---|---|
-| 開發文件 | 6 個固定類別，看板依檔名自動找，`.agent-docs` 可以覆蓋，見下方「開發文件連結」 |
+| 開發文件 | 7 個固定類別，看板依檔名自動找，`.agent-docs` 可以覆蓋，見下方「開發文件連結」 |
 | 專案目的 | 專案根目錄 `.agent-goal` 檔的第一個非空行；沒有這個檔時改用 `README.md` 第一段正文的第一句。兩者都沒有就顯示空白提示 |
 | 處理步驟 | agent 自己的待辦清單，見下方「步驟清單」 |
 | 目前進度 | 狀態是 `in_progress` 的第一步 |
@@ -62,10 +64,11 @@ agent 的回覆沒有「下一步：」那一行時，面板顯示「這個 sess
 
 ### 開發文件連結
 
-右邊固定顯示 6 個類別，分成「文件」與「圖」兩組。看板依檔名自動在專案目錄裡找，找不到的類別顯示虛線框「缺」：
+右邊固定顯示 7 個類別，分成「文件」與「圖」兩組。看板依檔名自動在專案目錄裡找，找不到的類別顯示虛線框「缺」：
 
 | 組 | 類別 | 自動找的檔案 | 找到多份時 |
 |---|---|---|---|
+| 文件 | README | 檔名是 `README.md` | 取最淺的一份 |
 | 文件 | 開發計畫 | 檔名是 `plan.md` 或 `SD-spec.md` | 取最淺的一份 |
 | 文件 | 開發步驟 | 檔名是 `todo.md` 或 `SD-plans.md` | 取最淺的一份 |
 | 文件 | 文件入口 | `docs\index.html` | — |
@@ -226,7 +229,7 @@ python agent-status\hook\test_hook.py
 | 詳情卡的下一步按鈕 | 已驗證：在 1280 寬的瀏覽器注入下一步資料，面板開在按鈕正下方、右緣對齊，「複製」後剪貼簿內容與那一句相同（內嵌瀏覽器拒絕 Clipboard API，走 `execCommand` 備援）；375px 寬未驗證 |
 | 只接受本機 Host | 已驗證：`TestLocalOnly` 改前 5 筆 FAIL、改後 PASS（`127.0.0.1:47100`、`localhost:47100` 放行；外來網域、只有 IP 沒有 port、空白都回 403） |
 | session 的專案目錄不跟著 cd 移動 | 已驗證：`test_hook.py` 改前 4 項 FAIL（含切到子目錄後誤送補寫 README 的提示），改後 PASS |
-| 兩支 hook 同時寫同一個狀態檔 | 已驗證未重現：`test_hook.py` 同時啟動 `update_plan` 與 Bash 的 `PostToolUse`，兩次各 30 輪，步驟都沒被蓋掉；所以沒有加檔案鎖 |
+| 兩支 hook 同時寫同一個狀態檔 | 已驗證：hook 從讀舊檔到寫新檔之間鎖住 `<狀態檔>.lock`。`test_hook.py` 先拿住鎖再啟動 hook，改前 hook 不等鎖直接寫（FAIL），改後 hook 等到鎖放開才寫，且保留另一方寫入的步驟（PASS）。另有 30 輪隨機排程的平行測試，它只能當補充，無法證明不會覆寫 |
 | Codex 的 `Stop` 是否帶 `last_assistant_message` | 已寫未驗證 |
 | 開發文件自動尋找 | 已驗證：`TestProjectDocs` PASS（最淺優先、最新優先、`.md` 換 `.html`、`.agent-docs` 覆蓋、其他組、缺、略過資料夾與 `.old`／`-review`、3 層深度、排除目錄）；正式資料下 Lang_analy 沒寫 `.agent-docs` 也找到架構圖、2 份流程圖與開發步驟，自動開立PR第一階段 7 個連結都回 200，`/api/status` 80ms |
 | `docs\index.html` 連結 | 已驗證：原本 `http.ServeFile` 把 `…/index.html` 轉址成資料夾而回 404；`TestDocHandler` 先跑出 301 FAIL，改用 `http.ServeContent` 後 PASS |

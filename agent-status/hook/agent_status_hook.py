@@ -6,6 +6,7 @@ Reads hook JSON payload from stdin. Always exits 0. Prints only once per
 session, on UserPromptSubmit, when the project README.md has no goal.
 """
 import json
+import msvcrt
 import os
 import re
 import subprocess
@@ -190,15 +191,23 @@ def main():
     path = os.path.join(STATUS_DIR, f"{tool}-{safe_id}.json")
 
     if event == "SessionEnd":
-        try:
-            os.remove(path)
-        except FileNotFoundError:
-            pass
+        for p in (path, path + ".lock"):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
         return
 
     state = STATE_BY_EVENT.get(event)
     if state is None:
         return
+
+    # Two hooks of one session can run at once (update_plan next to another tool call).
+    # Hold a lock from reading the old file to writing the new one, or one write is lost.
+    # LK_LOCK retries for about 10 seconds, then raises and the hook exits without writing.
+    os.makedirs(STATUS_DIR, exist_ok=True)
+    lock = open(path + ".lock", "a+")
+    msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
 
     old = {}
     try:
@@ -254,11 +263,12 @@ def main():
         "next_action": action,
     }
 
-    os.makedirs(STATUS_DIR, exist_ok=True)
     tmp = f"{path}.{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False)
     os.replace(tmp, path)
+    msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+    lock.close()
 
     if prompt_now:
         out = {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": GOAL_PROMPT}}

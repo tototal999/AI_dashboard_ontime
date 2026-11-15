@@ -177,7 +177,25 @@ for i in range(30):
     for p in ps:
         p.wait()
     lost += state("claude", sid)["steps"][0]["content"] != "新"
-check("parallel PostToolUse keeps update_plan steps (30 rounds)", 0, lost)
+check("parallel PostToolUse keeps update_plan steps (30 rounds, random timing)", 0, lost)
+
+# Deterministic: while another writer holds the session lock, the hook must wait,
+# then build on what that writer saved (not on what was there when it started).
+import msvcrt, time
+run("claude", "PostToolUse", {"session_id": "k1", "cwd": d, "tool_name": "mcp__ccd_turn__update_plan", "tool_input": {"items": [{"content": "舊", "status": "pending"}]}})
+with open(os.path.join(d, "claude-k1.json.lock"), "a+") as lk:
+    msvcrt.locking(lk.fileno(), msvcrt.LK_LOCK, 1)
+    p = start("claude", "PostToolUse", {"session_id": "k1", "cwd": d, "tool_name": "Bash", "tool_input": {}})
+    p.stdin.close()
+    time.sleep(1.5)
+    check("hook waits while the lock is held", True, p.poll() is None)
+    s = state("claude", "k1")
+    s["steps"] = [{"content": "新", "status": "pending"}]
+    with open(os.path.join(d, "claude-k1.json"), "w", encoding="utf-8") as f:
+        json.dump(s, f, ensure_ascii=False)
+    msvcrt.locking(lk.fileno(), msvcrt.LK_UNLCK, 1)
+p.wait()
+check("after the lock is released, hook keeps the other writer's steps", "新", state("claude", "k1")["steps"][0]["content"])
 
 print("FAILS:", fails)
 sys.exit(1 if fails else 0)

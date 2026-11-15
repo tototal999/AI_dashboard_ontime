@@ -216,6 +216,7 @@ var docRules = []struct {
 	exact, contains []string
 	max             int
 }{
+	{"README", "文件", []string{"readme.md"}, nil, 1},
 	{"開發計畫", "文件", []string{"plan.md", "sd-spec.md"}, nil, 1},
 	{"開發步驟", "文件", []string{"todo.md", "sd-plans.md"}, nil, 1},
 	{"文件入口", "文件", []string{"docs/index.html"}, nil, 1},

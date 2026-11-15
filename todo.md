@@ -1,11 +1,11 @@
 # 待辦
 
-## 第一批（正確性與資料外洩）— 已完成，未 commit
+## 第一批（正確性與資料外洩）— 已完成（v1.1.1；檔案鎖未 commit）
 
 - [x] 1. 看板檢查 Host 標頭 → `TestLocalOnly` 改前 5 筆 FAIL、改後 PASS；實機外來 Host 回 403
 - [x] 2. hook 沿用狀態檔的 cwd，只有 `SessionStart` 重設 → `test_hook.py` 改前 4 項 FAIL、改後 PASS
-- [x] 3. 平行的 `PostToolUse` 是否蓋掉步驟 → 兩次各 30 輪未重現，不加檔案鎖；測試留作回歸
-- [x] 4. hook 測試搬進 `agent-status\hook\test_hook.py` → 42 項全數 PASS
+- [x] 3. 平行的 `PostToolUse` 蓋掉步驟 → Codex 審查指出隨機排程測試證明不了；改用 `msvcrt` 檔案鎖，持鎖測試改前 FAIL、改後 PASS
+- [x] 4. hook 測試搬進 `agent-status\hook\test_hook.py` → 44 項全數 PASS
 - [x] 5. README 驗證狀態表與 `main.go`、hook 的過期註解 → 已改
 
 ## 之後（輪到才展開）

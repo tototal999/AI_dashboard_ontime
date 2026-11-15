@@ -140,6 +140,8 @@ func TestAgentDocs(t *testing.T) {
 func TestProjectDocs(t *testing.T) {
 	proj := t.TempDir()
 	old := time.Now().Add(-time.Hour)
+	mustWrite(t, filepath.Join(proj, "README.md"), "# root readme")
+	mustWrite(t, filepath.Join(proj, "sub", "readme.md"), "deeper readme, loses")
 	mustWrite(t, filepath.Join(proj, "plan.md"), "root plan")
 	mustWrite(t, filepath.Join(proj, "plan.html"), "root plan html")
 	mustWrite(t, filepath.Join(proj, "sub", "plan.md"), "deeper plan, loses")
@@ -159,6 +161,7 @@ func TestProjectDocs(t *testing.T) {
 	got := projectDocs(Session{SessionID: "s1", Cwd: proj}, nil)
 	type row struct{ label, group, path string }
 	want := []row{
+		{"README", "文件", "README.md"},
 		{"開發計畫", "文件", "plan.html"},
 		{"開發步驟", "文件", filepath.Join("docs", "my.md")},
 		{"文件入口", "文件", filepath.Join("docs", "index.html")},
