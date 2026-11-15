@@ -42,6 +42,24 @@ agent 沒有建立待辦清單時（短任務常常不建），右邊只顯示�
 
 頁面每 3 秒自動重新取得資料，標題列的重新整理按鈕可以立刻取一次。配色是淺色系（淡紫、淡黃、淡藍、淡粉統計卡，深藍強調色），所有樣式與圖示都內嵌在 `index.html`，不連外部網址。選過的分頁與深淺色記在瀏覽器的 `localStorage`（`agent_tool`、`dark_mode`）；深淺色沒選過時跟著 Windows 設定。
 
+### 下一步按鈕
+
+標題列的「下一步」按鈕列出所有在等你的 session（`blocked` 與 `waiting`，兩個工具一起），按鈕上的數字是筆數。每一筆顯示狀態、工具、名稱、更新時間，以及該 session 建議你接下來做的事；`blocked` 排最前面。點其中一筆會切到該工具的分頁並選中那個 session。點總表以外的地方或按 Esc 關閉。
+
+右邊詳情也會顯示同一句，標題是「給你的下一步」。
+
+這一句由 hook 存進狀態檔的 `next_action`：
+
+| 事件 | `next_action` |
+|---|---|
+| `Stop` | agent 最後一則回覆裡，最後一行以「下一步：」開頭的內容（`**` 與反引號拿掉，最多 200 字）。Claude Code 從 `transcript_path` 讀檔尾 256KB；Codex 用 `last_assistant_message` |
+| `Notification` | 通知訊息，例如要求核准某個工具 |
+| `PermissionRequest` | 「核准 <工具名稱>」 |
+| `UserPromptSubmit`、`SessionStart` | 清空，表示你已經在處理 |
+| 其他事件 | 沿用上一次的值 |
+
+agent 的回覆沒有「下一步：」那一行時，總表顯示「沒有寫下一步，點進去看詳情」。
+
 ### 開發文件連結
 
 右邊固定顯示 6 個類別，分成「文件」與「圖」兩組。看板依檔名自動在專案目錄裡找，找不到的類別顯示虛線框「缺」：
@@ -198,6 +216,9 @@ go build -o ..\AgentStatus.exe .
 | README 沒有目的時提示 agent 補寫 | 已驗證：模擬 payload 13 項斷言 PASS（只提示一次、`Stop` 不提示、只有標題清單程式碼仍提示、有目的或有 `.agent-goal` 不提示、排除目錄不提示）；在沒有 README 的測試專案用 `claude -p` 送一句話，agent 回答後新建 `README.md` 並寫入一句目的 |
 | Codex 收到補寫提示 | 已寫未驗證 |
 | `.agent-docs` 文件連結 | 已驗證：`TestAgentDocs`、`TestDocHandler` PASS（BOM、註解與壞行略過、`.md` 換成同名 `.html`、缺檔、中文與空白跳脫、`..` 與 `%5C` 越界、`.exe`、資料夾、不認得的 session 都回 404）；正式看板上用測試專案點開 `.html` 與 `.md` 連結，內容與中文都正常 |
+| 下一步的抽取 | 已驗證：模擬 payload 9 項斷言 PASS（取最後一行「下一步：」、`**` 與反引號、`PostToolUse` 保留、送話清除、超過 256KB 的 transcript、沒有下一步、transcript 不存在、Codex `last_assistant_message`、`Notification`、`PermissionRequest`）；用本 repo 開發 session 的真實 transcript 抽出上一輪的下一步 |
+| 下一步按鈕與總表 | 已驗證：注入下一步資料後，總表筆數、排序、沒寫下一步的提示、點選跳轉、右邊「給你的下一步」、375px 寬都在瀏覽器確認 |
+| Codex 的 `Stop` 是否帶 `last_assistant_message` | 已寫未驗證 |
 | 開發文件自動尋找 | 已驗證：`TestProjectDocs` PASS（最淺優先、最新優先、`.md` 換 `.html`、`.agent-docs` 覆蓋、其他組、缺、略過資料夾與 `.old`／`-review`、3 層深度、排除目錄）；正式資料下 Lang_analy 沒寫 `.agent-docs` 也找到架構圖、2 份流程圖與開發步驟，自動開立PR第一階段 7 個連結都回 200，`/api/status` 80ms |
 | `docs\index.html` 連結 | 已驗證：原本 `http.ServeFile` 把 `…/index.html` 轉址成資料夾而回 404；`TestDocHandler` 先跑出 301 FAIL，改用 `http.ServeContent` 後 PASS |
 | 左清單右詳情畫面 | 已驗證：用正式資料在瀏覽器看過淺色、深色、375px 寬，統計卡篩選與清除篩選都操作過 |

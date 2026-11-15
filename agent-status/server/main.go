@@ -35,6 +35,7 @@ type Session struct {
 	Label      string `json:"label"`
 	Title      string `json:"title"`
 	Goal       string `json:"goal"`
+	NextAction string `json:"next_action"` // what the agent asks the user to do next
 	Steps      []Step `json:"steps"`
 	Docs       []Doc  `json:"docs"`
 	AgeSeconds int64  `json:"age_seconds"`

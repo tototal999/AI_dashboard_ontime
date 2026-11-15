@@ -7,6 +7,7 @@ session, on UserPromptSubmit, when the project README.md has no goal.
 """
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -83,6 +84,51 @@ def needs_goal_prompt(cwd):
     if any(c == os.path.normcase(d) or c.startswith(os.path.normcase(d) + os.sep) for d in NO_README_DIRS):
         return False
     return not read_goal(cwd) and not readme_goal(cwd)
+
+
+NEXT_LINE = re.compile(r"^\s*\**下一步\**\s*[:：]\s*(.*)$")
+TAIL_BYTES = 256 * 1024
+
+
+def last_assistant_text(payload):
+    """Codex sends last_assistant_message; Claude Code sends transcript_path (JSONL)."""
+    text = payload.get("last_assistant_message")
+    if isinstance(text, str) and text.strip():
+        return text
+    path = payload.get("transcript_path")
+    if not path:
+        return ""
+    try:
+        with open(path, "rb") as f:
+            size = f.seek(0, os.SEEK_END)
+            f.seek(max(0, size - TAIL_BYTES))
+            lines = f.read().decode("utf-8", errors="replace").splitlines()
+    except Exception:
+        return ""
+    if size > TAIL_BYTES:
+        lines = lines[1:]  # first line is cut in the middle
+    for line in reversed(lines):
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        if entry.get("type") != "assistant":
+            continue
+        content = (entry.get("message") or {}).get("content")
+        if isinstance(content, list):
+            for c in reversed(content):
+                if isinstance(c, dict) and c.get("type") == "text" and c.get("text", "").strip():
+                    return c["text"]
+    return ""
+
+
+def next_action(text):
+    # Last line that starts with 下一步： (the closing line CLAUDE.md asks for).
+    for line in reversed(text.splitlines()):
+        m = NEXT_LINE.match(line)
+        if m:
+            return m.group(1).replace("**", "").replace("`", "").strip()[:200]
+    return ""
 
 
 def norm_status(s):
@@ -172,6 +218,17 @@ def main():
         goal = old.get("goal", "")
     goal_prompted = bool(old.get("goal_prompted"))
     prompt_now = event == "UserPromptSubmit" and not goal_prompted and needs_goal_prompt(cwd)
+    # What the user should do next: set when the agent stops or asks, cleared when the user acts.
+    if event == "Stop":
+        action = next_action(last_assistant_text(payload))
+    elif event == "Notification":
+        action = str(payload.get("message") or "")[:200]
+    elif event == "PermissionRequest":
+        action = ("核准 " + str(payload.get("tool_name") or "")).strip()
+    elif event in ("UserPromptSubmit", "SessionStart"):
+        action = ""
+    else:
+        action = old.get("next_action", "")
     steps = old.get("steps") or []
     if event == "PostToolUse":
         try:
@@ -190,6 +247,7 @@ def main():
         "goal": goal,
         "steps": steps,
         "goal_prompted": goal_prompted or prompt_now,
+        "next_action": action,
     }
 
     os.makedirs(STATUS_DIR, exist_ok=True)

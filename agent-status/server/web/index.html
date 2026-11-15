@@ -39,12 +39,25 @@
   aside { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; background: var(--surface); border-right: 1px solid var(--border); }
   aside .brand { padding: 24px 20px 12px; }
   .content { min-width: 0; }
-  header { max-width: 1280px; padding: 24px 24px 8px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .next-btn { height: 36px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--c-waiting); color: var(--text); font-weight: 700; cursor: pointer; }
+  .next-btn:hover { filter: brightness(.97); }
+  .next-btn svg { width: 16px; height: 16px; }
+  .next-panel { position: absolute; right: 24px; top: 68px; z-index: 10; width: min(460px, calc(100vw - 32px)); max-height: 70vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 12px 32px rgba(20,20,60,.18); padding: 8px; }
+  .next-panel h3 { margin: 6px 10px 8px; font-size: 14px; }
+  .next-item { width: 100%; text-align: left; display: grid; grid-template-columns: 10px 1fr auto; gap: 2px 10px; align-items: center; padding: 10px; border: 0; border-radius: 10px; background: transparent; color: var(--text); cursor: pointer; }
+  .next-item:hover { background: var(--hover); }
+  .next-item .who { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .next-item .who small { font-weight: 400; color: var(--muted); margin-right: 6px; }
+  .next-item .age { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .next-item .what { grid-column: 2 / 4; font-size: 13px; overflow-wrap: anywhere; }
+  .next-item .what.none { color: var(--muted); }
+  .box.you { background: var(--c-waiting); border-color: transparent; margin-top: 16px; }
+  .box.you.blocked { background: var(--c-blocked); }
+  header { position: relative; max-width: 1280px; padding: 24px 24px 8px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
   h1 { margin: 0; font-size: 24px; font-weight: 700; color: var(--navy); display: flex; align-items: center; gap: 10px; }
   h1 .mark { width: 28px; height: 28px; border-radius: 8px; background: var(--navy); display: inline-flex; align-items: center; justify-content: center; }
   h1 .mark svg { width: 16px; height: 16px; color: var(--bg); }
   .updated { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
-  .updated + #refresh-btn { margin-left: -8px; }
   .icon-btn { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text2); cursor: pointer; }
   .icon-btn:hover { background: var(--hover); }
   .icon-btn svg { width: 18px; height: 18px; }
@@ -148,7 +161,8 @@
   @media (max-width: 640px) {
     header { padding: 16px 16px 4px; gap: 12px; }
     .updated { display: none; }
-    .updated + #refresh-btn { margin-left: auto; }
+    .updated + .next-btn { margin-left: auto; }
+    .next-panel { right: 16px; top: 60px; }
     .seg { order: 3; width: 100%; }
     .seg button { flex: 1; justify-content: center; }
     main { padding: 12px 16px 32px; }
@@ -173,6 +187,10 @@
     <button data-tool="codex" onclick="selectTool('codex')">Codex<span class="count" id="todo-codex" hidden></span></button>
   </nav>
   <span class="updated" id="updated"></span>
+  <button class="next-btn" id="next-btn" title="各 session 建議你接下來做的事" onclick="toggleNext(event)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>下一步<span class="count" id="next-count" hidden></span>
+  </button>
+  <div class="next-panel" id="next-panel" hidden onclick="event.stopPropagation()"></div>
   <button class="icon-btn" id="refresh-btn" title="立即重新取得資料" onclick="manualRefresh()">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
   </button>
@@ -287,6 +305,7 @@ function detail(s) {
   let html = `<div class="d-top"><div style="flex:1;min-width:0"><h2>${esc(displayName(s))}</h2>` +
     `<div class="d-meta">${esc(TOOL_TEXT[s.tool] || s.tool)} · ${esc(s.cwd)}${s.branch ? " · " + esc(s.branch) : ""} · ${esc(s.label)}</div></div>` +
     `<span class="badge ${esc(s.state)}">${esc(STATE_TEXT[s.state] || s.state)} · ${ago(s.age_seconds)}</span></div>` +
+    (s.next_action ? `<div class="box you ${esc(s.state)}"><div class="label">給你的下一步</div><div class="val">${esc(s.next_action)}</div></div>` : "") +
     `<div class="goal"><div class="label">專案目的</div>` +
     (s.goal ? `<div class="val">${esc(s.goal)}</div>` : `<div class="val none">沒有設定。在專案根目錄放 .agent-goal 寫一行目的，或在 README.md 標題下寫一段說明。</div>`) + `</div>`;
   html += docsHtml(s.docs || []);
@@ -329,7 +348,42 @@ function render() {
 
   const todo = lastList.filter(needsYou).length;
   document.title = (todo ? `(${todo}) ` : "") + "Agent Status";
+  renderNext();
 }
+
+// Every session waiting on the user, both tools; lastList is already blocked-first, newest-first.
+function renderNext() {
+  const list = lastList.filter(needsYou);
+  const cnt = document.getElementById("next-count");
+  cnt.textContent = list.length;
+  cnt.hidden = list.length === 0;
+  document.getElementById("next-panel").innerHTML = `<h3>接下來要做的事</h3>` + (list.length ? list.map(s =>
+    `<button class="next-item" onclick="goNext('${esc(s.tool)}','${esc(s.session_id)}')">` +
+    `<span class="dot ${esc(s.state)}"></span>` +
+    `<span class="who"><small>${esc(STATE_TEXT[s.state])} · ${esc(TOOL_TEXT[s.tool] || s.tool)}</small>${esc(displayName(s))}</span>` +
+    `<span class="age">${ago(s.age_seconds)}</span>` +
+    `<span class="what${s.next_action ? "" : " none"}">${esc(s.next_action || "沒有寫下一步，點進去看詳情")}</span></button>`
+  ).join("") : `<div class="empty">目前沒有 session 在等你</div>`);
+}
+
+function toggleNext(e) {
+  e.stopPropagation();
+  const p = document.getElementById("next-panel");
+  p.hidden = !p.hidden;
+}
+
+function goNext(tool, id) {
+  currentTool = tool;
+  try { localStorage.setItem("agent_tool", tool); } catch (_) {}
+  filterState = null;
+  selectedId = id;
+  document.getElementById("next-panel").hidden = true;
+  render();
+  document.getElementById("detail").scrollIntoView({ block: "start", behavior: "smooth" });
+}
+
+document.addEventListener("click", () => { document.getElementById("next-panel").hidden = true; });
+document.addEventListener("keydown", e => { if (e.key === "Escape") document.getElementById("next-panel").hidden = true; });
 
 function selectTool(tool) {
   currentTool = tool;
