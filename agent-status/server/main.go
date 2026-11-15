@@ -42,7 +42,8 @@ type Session struct {
 
 type Doc struct {
 	Label string `json:"label"`
-	Path  string `json:"path"`
+	Group string `json:"group"` // 文件, 圖 or 其他
+	Path  string `json:"path"`  // "" when nothing was found for a category
 	URL   string `json:"url"` // "" when the file does not exist
 }
 
@@ -187,18 +188,177 @@ func agentDocs(s Session) []Doc {
 				full = h
 			}
 		}
-		relSlash, _ := filepath.Rel(s.Cwd, full)
-		d := Doc{Label: label, Path: relSlash}
-		if fileExists(full) {
-			parts := strings.Split(filepath.ToSlash(relSlash), "/")
-			for i := range parts {
-				parts[i] = neturl.PathEscape(parts[i])
-			}
-			d.URL = "/doc/" + neturl.PathEscape(s.SessionID) + "/" + strings.Join(parts, "/")
-		}
-		docs = append(docs, d)
+		docs = append(docs, docLink(s, label, full))
 	}
 	return docs
+}
+
+// docLink builds the Doc for an absolute file path under s.Cwd.
+func docLink(s Session, label, full string) Doc {
+	rel, _ := filepath.Rel(s.Cwd, full)
+	d := Doc{Label: label, Path: rel}
+	if fileExists(full) {
+		parts := strings.Split(filepath.ToSlash(rel), "/")
+		for i := range parts {
+			parts[i] = neturl.PathEscape(parts[i])
+		}
+		d.URL = "/doc/" + neturl.PathEscape(s.SessionID) + "/" + strings.Join(parts, "/")
+	}
+	return d
+}
+
+// docRules are the fixed categories on the detail panel, in display order.
+// exact matches a file name (or a slash path when it contains "/"), shallowest wins;
+// contains matches .html file names, newest first, at most max files.
+var docRules = []struct {
+	label, group    string
+	exact, contains []string
+	max             int
+}{
+	{"開發計畫", "文件", []string{"plan.md", "sd-spec.md"}, nil, 1},
+	{"開發步驟", "文件", []string{"todo.md", "sd-plans.md"}, nil, 1},
+	{"文件入口", "文件", []string{"docs/index.html"}, nil, 1},
+	{"架構圖", "圖", nil, []string{"架構", "architecture"}, 3},
+	{"流程圖", "圖", nil, []string{"流程", "flow"}, 3},
+	{"資料模型", "圖", nil, []string{"資料模型", "erd", "data-model", "datamodel"}, 3},
+}
+
+// Folders the auto search never enters, and its limits.
+var skipDirs = map[string]bool{".git": true, "node_modules": true, "venv": true, ".venv": true,
+	"__pycache__": true, "old": true, "archive": true, "dist": true, "build": true, "bin": true, "obj": true}
+
+const (
+	autoMaxDepth = 3 // folder levels below cwd; docs\dev\x.html is 2
+	autoMaxFiles = 5000
+)
+
+// autoDocs searches cwd for each docRules entry and returns the found files per rule.
+func autoDocs(s Session) [][]Doc {
+	type hit struct {
+		path  string
+		depth int
+		mod   time.Time
+	}
+	hits := make([][]hit, len(docRules))
+	seen := 0
+	filepath.WalkDir(s.Cwd, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		rel, _ := filepath.Rel(s.Cwd, p)
+		depth := strings.Count(rel, string(filepath.Separator))
+		if d.IsDir() {
+			if p != s.Cwd && (skipDirs[strings.ToLower(d.Name())] || depth >= autoMaxDepth) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if seen++; seen > autoMaxFiles {
+			return filepath.SkipAll
+		}
+		name := strings.ToLower(d.Name())
+		if strings.Contains(name, ".old") || strings.Contains(name, "-review") {
+			return nil
+		}
+		relLower := strings.ToLower(filepath.ToSlash(rel))
+		for i, r := range docRules {
+			match := false
+			for _, e := range r.exact {
+				if relLower == e || (!strings.Contains(e, "/") && name == e) {
+					match = true
+				}
+			}
+			if filepath.Ext(name) == ".html" {
+				for _, c := range r.contains {
+					if strings.Contains(name, c) {
+						match = true
+					}
+				}
+			}
+			if match {
+				info, _ := d.Info()
+				h := hit{path: p, depth: depth}
+				if info != nil {
+					h.mod = info.ModTime()
+				}
+				hits[i] = append(hits[i], h)
+			}
+		}
+		return nil
+	})
+
+	out := make([][]Doc, len(docRules))
+	for i, r := range docRules {
+		hs := hits[i]
+		if len(r.exact) > 0 {
+			sort.SliceStable(hs, func(a, b int) bool { return hs[a].depth < hs[b].depth })
+		} else {
+			sort.SliceStable(hs, func(a, b int) bool { return hs[a].mod.After(hs[b].mod) })
+		}
+		for j := 0; j < len(hs) && j < r.max; j++ {
+			full := hs[j].path
+			if strings.EqualFold(filepath.Ext(full), ".md") {
+				if h := strings.TrimSuffix(full, filepath.Ext(full)) + ".html"; fileExists(h) {
+					full = h
+				}
+			}
+			out[i] = append(out[i], docLink(s, r.label, full))
+		}
+	}
+	return out
+}
+
+// projectDocs merges .agent-docs with the auto search. A .agent-docs label that
+// equals a category replaces that category; other labels go to group 其他.
+// Categories with no file come back with an empty Path. Folders in noAuto
+// (and their subfolders) get only their .agent-docs entries.
+func projectDocs(s Session, noAuto []string) []Doc {
+	manual := agentDocs(s)
+	c := filepath.Clean(s.Cwd)
+	for _, d := range noAuto {
+		d = filepath.Clean(d)
+		if strings.EqualFold(c, d) || strings.HasPrefix(strings.ToLower(c), strings.ToLower(d)+string(filepath.Separator)) {
+			for i := range manual {
+				manual[i].Group = "其他"
+			}
+			return manual
+		}
+	}
+	byLabel := map[string][]Doc{}
+	for _, d := range manual {
+		byLabel[d.Label] = append(byLabel[d.Label], d)
+	}
+	found := autoDocs(s)
+	out := []Doc{}
+	for i, r := range docRules {
+		ds, ok := byLabel[r.label]
+		if !ok {
+			ds = found[i]
+		}
+		if len(ds) == 0 {
+			ds = []Doc{{Label: r.label}}
+		}
+		for _, d := range ds {
+			d.Group = r.group
+			out = append(out, d)
+		}
+	}
+	for _, d := range manual {
+		if !isCategory(d.Label) {
+			d.Group = "其他"
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+func isCategory(label string) bool {
+	for _, r := range docRules {
+		if r.label == label {
+			return true
+		}
+	}
+	return false
 }
 
 func fileExists(p string) bool {
@@ -220,8 +380,15 @@ func docHandler(dir string) http.HandlerFunc {
 			if full == "" || !ok || !fileExists(full) {
 				break
 			}
+			// ServeContent, not ServeFile: ServeFile redirects .../index.html to the folder.
+			f, err := os.Open(full)
+			if err != nil {
+				break
+			}
+			defer f.Close()
+			info, _ := f.Stat()
 			w.Header().Set("Content-Type", ctype)
-			http.ServeFile(w, r, full)
+			http.ServeContent(w, r, info.Name(), info.ModTime(), f)
 			return
 		}
 		http.NotFound(w, r)
@@ -252,6 +419,9 @@ func main() {
 	if codexHome == "" {
 		codexHome = filepath.Join(home, ".codex")
 	}
+	// Same folders the hook skips: not projects, and too large to search.
+	noAuto := []string{home, filepath.Join(home, ".claude"), filepath.Join(home, ".codex"),
+		filepath.Join(home, "Documents", "Codex")}
 	url := "http://" + listenAddr + "/"
 
 	ln, err := net.Listen("tcp", listenAddr)
@@ -276,7 +446,7 @@ func main() {
 				sessions[i].Goal = readmeGoal(sessions[i].Cwd)
 			}
 			if sessions[i].Cwd != "" {
-				sessions[i].Docs = agentDocs(sessions[i])
+				sessions[i].Docs = projectDocs(sessions[i], noAuto)
 			}
 		}
 		json.NewEncoder(w).Encode(sessions)

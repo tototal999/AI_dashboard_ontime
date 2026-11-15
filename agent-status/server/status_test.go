@@ -119,9 +119,9 @@ func TestAgentDocs(t *testing.T) {
 	mustWrite(t, filepath.Join(proj, ".agent-docs"), "\xef\xbb\xbf# 註解\r\n開發計畫=docs\\dev\\開工順序.md\r\n開發步驟 = todo.md\r\n沒有等號\r\n逃出=..\\secret.md\r\n缺檔=none.md\r\n")
 	got := agentDocs(Session{SessionID: "s 1", Cwd: proj})
 	want := []Doc{
-		{"開發計畫", filepath.Join("docs", "dev", "開工順序.html"), "/doc/s%201/docs/dev/%E9%96%8B%E5%B7%A5%E9%A0%86%E5%BA%8F.html"},
-		{"開發步驟", "todo.md", "/doc/s%201/todo.md"},
-		{"缺檔", "none.md", ""},
+		{Label: "開發計畫", Path: filepath.Join("docs", "dev", "開工順序.html"), URL: "/doc/s%201/docs/dev/%E9%96%8B%E5%B7%A5%E9%A0%86%E5%BA%8F.html"},
+		{Label: "開發步驟", Path: "todo.md", URL: "/doc/s%201/todo.md"},
+		{Label: "缺檔", Path: "none.md"},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("count: expected %d, actual %d (%+v)", len(want), len(got), got)
@@ -136,10 +136,66 @@ func TestAgentDocs(t *testing.T) {
 	}
 }
 
+func TestProjectDocs(t *testing.T) {
+	proj := t.TempDir()
+	old := time.Now().Add(-time.Hour)
+	mustWrite(t, filepath.Join(proj, "plan.md"), "root plan")
+	mustWrite(t, filepath.Join(proj, "plan.html"), "root plan html")
+	mustWrite(t, filepath.Join(proj, "sub", "plan.md"), "deeper plan, loses")
+	mustWrite(t, filepath.Join(proj, "docs", "index.html"), "入口")
+	mustWrite(t, filepath.Join(proj, ".archify", "v1", "app-architecture-v1.html"), "old arch")
+	os.Chtimes(filepath.Join(proj, ".archify", "v1", "app-architecture-v1.html"), old, old)
+	mustWrite(t, filepath.Join(proj, ".archify", "v2", "app-architecture-v2.html"), "new arch")
+	mustWrite(t, filepath.Join(proj, "docs", "使用者流程.html"), "flow")
+	mustWrite(t, filepath.Join(proj, "docs", "使用者流程.old.html"), "skip .old")
+	mustWrite(t, filepath.Join(proj, "docs", "使用者流程.md"), "md is not a diagram")
+	mustWrite(t, filepath.Join(proj, "sql", "flow-REVIEW.html"), "skip review")
+	mustWrite(t, filepath.Join(proj, "node_modules", "x", "流程.html"), "skip dir")
+	mustWrite(t, filepath.Join(proj, "a", "b", "c", "d", "流程.html"), "too deep")
+	mustWrite(t, filepath.Join(proj, "docs", "my.md"), "manual step")
+	mustWrite(t, filepath.Join(proj, ".agent-docs"), "開發步驟=docs\\my.md\n測試報告=docs\\none.html\n")
+
+	got := projectDocs(Session{SessionID: "s1", Cwd: proj}, nil)
+	type row struct{ label, group, path string }
+	want := []row{
+		{"開發計畫", "文件", "plan.html"},
+		{"開發步驟", "文件", filepath.Join("docs", "my.md")},
+		{"文件入口", "文件", filepath.Join("docs", "index.html")},
+		{"架構圖", "圖", filepath.Join(".archify", "v2", "app-architecture-v2.html")},
+		{"架構圖", "圖", filepath.Join(".archify", "v1", "app-architecture-v1.html")},
+		{"流程圖", "圖", filepath.Join("docs", "使用者流程.html")},
+		{"資料模型", "圖", ""},
+		{"測試報告", "其他", filepath.Join("docs", "none.html")},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("count: expected %d, actual %d (%+v)", len(want), len(got), got)
+	}
+	for i, w := range want {
+		g := got[i]
+		if g.Label != w.label || g.Group != w.group || g.Path != w.path {
+			t.Errorf("row %d: expected %+v, actual %s/%s/%s", i, w, g.Label, g.Group, g.Path)
+		}
+		if (g.URL != "") != (w.path != "" && w.label != "測試報告") {
+			t.Errorf("row %d: url %q", i, g.URL)
+		}
+	}
+
+	// A folder listed in noAuto (or under it) gets only its .agent-docs entries.
+	got = projectDocs(Session{SessionID: "s1", Cwd: filepath.Join(proj, "docs")}, []string{proj})
+	if len(got) != 0 {
+		t.Errorf("noAuto subfolder: expected 0 docs, actual %+v", got)
+	}
+	got = projectDocs(Session{SessionID: "s1", Cwd: proj}, []string{proj})
+	if len(got) != 2 || got[0].Group != "其他" {
+		t.Errorf("noAuto: expected 2 manual docs in 其他, actual %+v", got)
+	}
+}
+
 func TestDocHandler(t *testing.T) {
 	statusDir, proj := t.TempDir(), t.TempDir()
 	mustWrite(t, filepath.Join(proj, "docs", "計畫.html"), "<p>計畫</p>")
 	mustWrite(t, filepath.Join(proj, "app.exe"), "MZ")
+	mustWrite(t, filepath.Join(proj, "docs", "index.html"), "<p>入口</p>")
 	mustWrite(t, filepath.Join(filepath.Dir(proj), "outside.html"), "secret")
 	cwd, _ := json.Marshal(proj)
 	mustWrite(t, filepath.Join(statusDir, "claude-s1.json"), `{"tool":"claude","session_id":"s1","state":"waiting","cwd":`+string(cwd)+`}`)
@@ -151,6 +207,7 @@ func TestDocHandler(t *testing.T) {
 		ctype string
 	}{
 		{"/doc/s1/docs/計畫.html", 200, "text/html; charset=utf-8"},
+		{"/doc/s1/docs/index.html", 200, "text/html; charset=utf-8"},
 		{"/doc/s1/app.exe", 404, ""},
 		{"/doc/s1/../outside.html", 404, ""},
 		{"/doc/s1/..%5Coutside.html", 404, ""},

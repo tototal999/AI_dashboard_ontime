@@ -29,7 +29,7 @@ Claude Code 或 Codex 觸發 hook 事件時，會執行 `agent-status\hook\agent
 
 | 右邊欄位 | 資料來源 |
 |---|---|
-| 開發文件 | 專案根目錄 `.agent-docs` 指定的文件連結，見下方「開發文件連結」。沒有這個檔就顯示設定提示 |
+| 開發文件 | 6 個固定類別，看板依檔名自動找，`.agent-docs` 可以覆蓋，見下方「開發文件連結」 |
 | 專案目的 | 專案根目錄 `.agent-goal` 檔的第一個非空行；沒有這個檔時改用 `README.md` 第一段正文的第一句。兩者都沒有就顯示空白提示 |
 | 處理步驟 | agent 自己的待辦清單，見下方「步驟清單」 |
 | 目前進度 | 狀態是 `in_progress` 的第一步 |
@@ -44,18 +44,31 @@ agent 沒有建立待辦清單時（短任務常常不建），右邊只顯示�
 
 ### 開發文件連結
 
-在專案根目錄放 `.agent-docs`，一行一份文件，格式是「名稱=相對路徑」。名稱自己取，右邊依檔案順序列出：
+右邊固定顯示 6 個類別，分成「文件」與「圖」兩組。看板依檔名自動在專案目錄裡找，找不到的類別顯示虛線框「缺」：
+
+| 組 | 類別 | 自動找的檔案 | 找到多份時 |
+|---|---|---|---|
+| 文件 | 開發計畫 | 檔名是 `plan.md` 或 `SD-spec.md` | 取最淺的一份 |
+| 文件 | 開發步驟 | 檔名是 `todo.md` 或 `SD-plans.md` | 取最淺的一份 |
+| 文件 | 文件入口 | `docs\index.html` | — |
+| 圖 | 架構圖 | 檔名含「架構」或 `architecture` 的 `.html` | 最新的 3 份 |
+| 圖 | 流程圖 | 檔名含「流程」或 `flow` 的 `.html` | 最新的 3 份 |
+| 圖 | 資料模型 | 檔名含「資料模型」、`erd`、`data-model`、`datamodel` 的 `.html` | 最新的 3 份 |
+
+檔名比對不分大小寫。自動尋找最多往下 3 層資料夾，最多看 5000 個檔案。它略過 `.git`、`node_modules`、`venv`、`.venv`、`__pycache__`、`old`、`archive`、`dist`、`build`、`bin`、`obj` 資料夾，也略過檔名含 `.old` 或 `-review` 的檔案。使用者目錄本身、`.claude`、`.codex`、`Documents\Codex` 不做自動尋找，只顯示 `.agent-docs` 寫的項目。
+
+自動找錯或要指定別份時，在專案根目錄放 `.agent-docs`，一行一份文件，格式是「名稱=相對路徑」：
 
 ```
 開發計畫=docs\dev\開工順序.md
 開發步驟=docs\dev\Form1_施工單_v2.md
 ```
 
-`#` 開頭與沒有 `=` 的行會略過。寫的是 `.md`、旁邊又有 md2html 產生的同名 `.html` 時，連結改指向 `.html`。檔案不存在時顯示「找不到檔案」。
+名稱等於上表某個類別時，該類別改用 `.agent-docs` 寫的檔案，不再自動找。其他名稱放在「其他」組。`#` 開頭與沒有 `=` 的行會略過。寫的是 `.md`、旁邊又有 md2html 產生的同名 `.html` 時，連結改指向 `.html`，自動找到的 `.md` 也一樣。寫了但檔案不存在時顯示「找不到檔案」。
 
 連結由 `AgentStatus.exe` 提供，網址是 `http://127.0.0.1:47100/doc/<session_id>/<相對路徑>`，在新分頁開啟。瀏覽器不允許從 http 頁面直接開 `file://`，所以要由看板代為提供。它只提供今天看板上有的 session 的專案目錄內的檔案，路徑跳出專案目錄一律回 404。副檔名只限 `.html`、`.md`、`.css`、`.js`、`.png`、`.jpg`、`.jpeg`、`.gif`、`.svg`、`.webp`，讓 `.html` 引用的圖片與樣式也能載入。`.md` 以純文字顯示。
 
-`.agent-docs` 在每次重新整理時讀取，改了之後不用等 hook。
+`.agent-docs` 與自動尋找都在每次重新整理時執行，改了之後不用等 hook。
 
 ### 步驟清單
 
@@ -185,6 +198,8 @@ go build -o ..\AgentStatus.exe .
 | README 沒有目的時提示 agent 補寫 | 已驗證：模擬 payload 13 項斷言 PASS（只提示一次、`Stop` 不提示、只有標題清單程式碼仍提示、有目的或有 `.agent-goal` 不提示、排除目錄不提示）；在沒有 README 的測試專案用 `claude -p` 送一句話，agent 回答後新建 `README.md` 並寫入一句目的 |
 | Codex 收到補寫提示 | 已寫未驗證 |
 | `.agent-docs` 文件連結 | 已驗證：`TestAgentDocs`、`TestDocHandler` PASS（BOM、註解與壞行略過、`.md` 換成同名 `.html`、缺檔、中文與空白跳脫、`..` 與 `%5C` 越界、`.exe`、資料夾、不認得的 session 都回 404）；正式看板上用測試專案點開 `.html` 與 `.md` 連結，內容與中文都正常 |
+| 開發文件自動尋找 | 已驗證：`TestProjectDocs` PASS（最淺優先、最新優先、`.md` 換 `.html`、`.agent-docs` 覆蓋、其他組、缺、略過資料夾與 `.old`／`-review`、3 層深度、排除目錄）；正式資料下 Lang_analy 沒寫 `.agent-docs` 也找到架構圖、2 份流程圖與開發步驟，自動開立PR第一階段 7 個連結都回 200，`/api/status` 80ms |
+| `docs\index.html` 連結 | 已驗證：原本 `http.ServeFile` 把 `…/index.html` 轉址成資料夾而回 404；`TestDocHandler` 先跑出 301 FAIL，改用 `http.ServeContent` 後 PASS |
 | 左清單右詳情畫面 | 已驗證：用正式資料在瀏覽器看過淺色、深色、375px 寬，統計卡篩選與清除篩選都操作過 |
 | `blocked`、`stale` 在看板上的呈現 | 已寫未驗證：新版畫面還沒有出現過這兩種狀態的 session |
 | `.agent-goal` 在實際 session 的顯示 | 已寫未驗證：只跑過模擬 payload |
