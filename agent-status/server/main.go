@@ -31,7 +31,14 @@ type Session struct {
 	State      string `json:"state"`
 	Event      string `json:"event"`
 	Label      string `json:"label"`
+	Goal       string `json:"goal"`
+	Steps      []Step `json:"steps"`
 	AgeSeconds int64  `json:"age_seconds"`
+}
+
+type Step struct {
+	Content string `json:"content"`
+	Status  string `json:"status"`
 }
 
 var stateOrder = map[string]int{"blocked": 0, "waiting": 1, "running": 2, "stale": 3}

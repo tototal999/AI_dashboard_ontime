@@ -13,26 +13,32 @@
 </script>
 <style>
   :root {
-    --bg: #F5F4EE; --surface: #FFFFFF; --surface2: #EDEBE3; --text: #141413; --text2: #3D3D3A; --muted: #73726C;
-    --border: #E3E0D5; --accent: #C96442; --accent-soft: rgba(201,100,66,.12);
-    --red: #B5403A; --red-soft: rgba(181,64,58,.12); --green: #4F7D52; --green-soft: rgba(79,125,82,.13);
-    --gray-soft: rgba(115,114,108,.14); --hover: #FAF9F5; --shadow: 0 1px 2px rgba(20,20,19,.08);
+    --bg: #F3F5FA; --surface: #FFFFFF; --surface2: #EEF1F7; --text: #1B1B3A; --text2: #3F4060; --muted: #7A7D96;
+    --border: #E4E7F0; --navy: #23235B; --hover: #F7F8FC; --sel: #ECEBFD; --shadow: 0 2px 10px rgba(35,35,91,.06);
+    --c-blocked: #F5C9EE; --c-waiting: #FCE6A4; --c-running: #C3E2F8; --c-stale: #D5D2F8;
+    --d-blocked: #C2389E; --d-waiting: #D49A00; --d-running: #2F86C8; --d-stale: #8580C9;
+    --ring: #FBE3A1;
     color-scheme: light;
   }
   :root[data-theme="dark"] {
-    --bg: #262624; --surface: #30302E; --surface2: #1F1E1D; --text: #FAF9F5; --text2: #D9D6CC; --muted: #A6A39A;
-    --border: #42413C; --accent: #D97757; --accent-soft: rgba(217,119,87,.17);
-    --red: #E06C64; --red-soft: rgba(224,108,100,.17); --green: #82B386; --green-soft: rgba(130,179,134,.17);
-    --gray-soft: rgba(166,163,154,.16); --hover: #363633; --shadow: none;
+    --bg: #15162B; --surface: #1F2039; --surface2: #191A31; --text: #ECECF6; --text2: #C6C7DA; --muted: #9093AE;
+    --border: #2E3050; --navy: #A9A6F5; --hover: #25264A; --sel: #2C2C5A; --shadow: none;
+    --c-blocked: #5A2A55; --c-waiting: #5A4A1E; --c-running: #1F4560; --c-stale: #3A3769;
+    --d-blocked: #F08BDC; --d-waiting: #F5CB4E; --d-running: #77BDF0; --d-stale: #ACA8F0;
+    --ring: #4A4636;
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
   html, body { background: var(--bg); }
-  body { margin: 0; color: var(--text); font: 15px/1.6 "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif; }
+  body { margin: 0; color: var(--text); font: 14px/1.6 "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif; }
   [hidden] { display: none !important; }
+  button { font: inherit; }
+  button:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 
-  header { max-width: 1100px; margin: 0 auto; padding: 28px 24px 8px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
-  h1 { margin: 0; font-family: Georgia, "Noto Serif TC", PMingLiU, serif; font-weight: 500; font-size: 28px; letter-spacing: -.01em; }
+  header { max-width: 1280px; margin: 0 auto; padding: 24px 24px 8px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 24px; font-weight: 700; color: var(--navy); display: flex; align-items: center; gap: 10px; }
+  h1 .mark { width: 28px; height: 28px; border-radius: 8px; background: var(--navy); display: inline-flex; align-items: center; justify-content: center; }
+  h1 .mark svg { width: 16px; height: 16px; color: var(--bg); }
   .updated { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
   .updated + #refresh-btn { margin-left: -8px; }
   .icon-btn { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text2); cursor: pointer; }
@@ -44,66 +50,105 @@
   .icon-btn.spinning svg { animation: spin .6s linear; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  .seg { display: inline-flex; gap: 2px; padding: 3px; background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; }
-  .seg button { font: inherit; font-size: 14px; border: 0; background: transparent; color: var(--muted); padding: 6px 16px; border-radius: 9px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+  .seg { display: inline-flex; gap: 2px; padding: 3px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+  .seg button { border: 0; background: transparent; color: var(--muted); padding: 6px 16px; border-radius: 9px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
   .seg button:hover { color: var(--text); }
-  .seg button.active { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: var(--shadow); }
-  .count { min-width: 20px; padding: 0 6px; border-radius: 10px; font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; color: #fff; background: var(--accent); }
-  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .seg button.active { background: var(--navy); color: var(--bg); font-weight: 600; }
+  .count { min-width: 20px; padding: 0 6px; border-radius: 10px; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; color: #fff; background: var(--d-blocked); }
 
-  main { max-width: 1100px; margin: 0 auto; padding: 16px 24px 48px; }
-  #offline { background: var(--red-soft); color: var(--red); border: 1px solid var(--red); border-radius: 12px; padding: 10px 16px; margin-bottom: 16px; font-weight: 600; }
+  main { max-width: 1280px; margin: 0 auto; padding: 12px 24px 40px; }
+  #offline { background: var(--c-blocked); color: var(--text); border-radius: 12px; padding: 10px 16px; margin-bottom: 16px; font-weight: 600; }
 
   .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
-  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 20px; }
-  .stat .num { font-family: Georgia, "Noto Serif TC", serif; font-size: 36px; line-height: 1.1; font-variant-numeric: lining-nums tabular-nums; }
-  .stat .name { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 8px; margin-top: 4px; }
-  .stat .name::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }
-  .stat.blocked { --dot: var(--red); }
-  .stat.waiting { --dot: var(--accent); }
-  .stat.running { --dot: var(--green); }
-  .stat.stale { --dot: var(--muted); }
-  .stat.blocked.on .num { color: var(--red); }
+  .stat { text-align: left; border: 2px solid transparent; border-radius: 16px; padding: 16px 20px; cursor: pointer; color: var(--text); background: var(--card); }
+  .stat:hover { filter: brightness(.98); }
+  .stat.on { border-color: var(--navy); }
+  .stat .name { font-weight: 600; font-size: 14px; }
+  .stat .num { font-size: 30px; font-weight: 700; line-height: 1.2; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .stat .hint { font-size: 12px; color: var(--text2); opacity: .75; }
+  .stat.blocked { --card: var(--c-blocked); }
+  .stat.waiting { --card: var(--c-waiting); }
+  .stat.running { --card: var(--c-running); }
+  .stat.stale { --card: var(--c-stale); }
 
-  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
-  .panel h2 { margin: 0; padding: 16px 20px; border-bottom: 1px solid var(--border); font-family: Georgia, "Noto Serif TC", serif; font-weight: 500; font-size: 18px; }
-  .table-scroll { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; }
-  th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 10px 20px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-  td { padding: 12px 20px; border-bottom: 1px solid var(--border); vertical-align: middle; font-size: 14px; }
-  tbody tr:last-child td { border-bottom: 0; }
-  tbody tr:hover td { background: var(--hover); }
-  td.nowrap { white-space: nowrap; }
-  .proj { font-weight: 600; }
-  .path { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; color: var(--muted); word-break: break-all; }
-  .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; color: var(--text2); }
-  tr.stale td, tr.stale .mono { color: var(--muted); }
+  .layout { display: grid; grid-template-columns: 360px 1fr; gap: 20px; align-items: start; }
+  .panel { background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); border: 1px solid var(--border); }
+  .panel-head { padding: 16px 20px 8px; display: flex; align-items: baseline; gap: 10px; }
+  .panel-head h2 { margin: 0; font-size: 16px; font-weight: 700; }
+  .panel-head .sub { color: var(--muted); font-size: 12px; }
+  .panel-head .clear { margin-left: auto; border: 0; background: none; color: var(--d-running); cursor: pointer; font-size: 12px; padding: 0; }
 
-  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--muted); background: var(--gray-soft); }
-  .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-  .badge.blocked { color: var(--red); background: var(--red-soft); }
-  .badge.waiting { color: var(--accent); background: var(--accent-soft); }
-  .badge.running { color: var(--green); background: var(--green-soft); }
-  .badge.running::before { animation: pulse 1.5s ease-in-out infinite; }
-  @keyframes pulse { 50% { opacity: .3; } }
+  #list { padding: 4px 8px 10px; max-height: calc(100vh - 290px); min-height: 200px; overflow-y: auto; }
+  .item { width: 100%; text-align: left; display: grid; grid-template-columns: 10px 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--text); cursor: pointer; }
+  .item:hover { background: var(--hover); }
+  .item.sel { background: var(--sel); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--d-stale); }
+  .dot.blocked { background: var(--d-blocked); box-shadow: 0 0 0 3px var(--c-blocked); }
+  .dot.waiting { background: var(--d-waiting); }
+  .dot.running { background: var(--d-running); animation: pulse 1.5s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .item .proj { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .age { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .item .meta { grid-column: 2 / 4; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .bar { grid-column: 2 / 4; height: 4px; border-radius: 2px; background: var(--surface2); overflow: hidden; }
+  .item .bar i { display: block; height: 100%; background: var(--navy); }
   .empty { text-align: center; color: var(--muted); padding: 40px 16px; }
 
+  #detail { padding: 20px 24px 24px; }
+  .d-top { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .d-top h2 { margin: 0; font-size: 20px; font-weight: 700; color: var(--navy); }
+  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--card); color: var(--text); margin-top: 4px; }
+  .badge.blocked { --card: var(--c-blocked); } .badge.waiting { --card: var(--c-waiting); }
+  .badge.running { --card: var(--c-running); } .badge.stale { --card: var(--c-stale); }
+  .d-meta { margin-top: 4px; color: var(--muted); font-size: 12px; font-family: Consolas, "Cascadia Mono", monospace; word-break: break-all; }
+  .goal { margin-top: 16px; padding: 12px 16px; border-radius: 12px; background: var(--surface2); }
+  .label { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .goal .val { font-size: 15px; font-weight: 600; }
+  .goal .val.none { color: var(--muted); font-weight: 400; font-size: 13px; }
+
+  .progress { margin-top: 20px; display: grid; grid-template-columns: 180px 1fr; gap: 24px; align-items: center; }
+  .donut { position: relative; width: 180px; height: 180px; }
+  .donut svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .donut .pct { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .donut .pct b { font-size: 30px; color: var(--navy); font-variant-numeric: tabular-nums; }
+  .donut .pct span { font-size: 12px; color: var(--muted); }
+  .now-next { display: grid; gap: 12px; }
+  .box { padding: 12px 16px; border-radius: 12px; border: 1px solid var(--border); }
+  .box .val { font-weight: 600; margin-top: 2px; }
+  .box.now { background: var(--c-running); border-color: transparent; }
+  .legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+
+  .steps { margin: 20px 0 0; padding: 0; list-style: none; }
+  .steps li { display: grid; grid-template-columns: 24px 1fr; gap: 10px; padding: 9px 4px; border-top: 1px solid var(--border); }
+  .steps .ic { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; border: 2px solid var(--border); color: var(--muted); }
+  .steps li.completed .ic { background: var(--navy); border-color: var(--navy); color: var(--bg); }
+  .steps li.completed .tx { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--border); }
+  .steps li.in_progress .ic { border-color: var(--d-running); color: var(--d-running); }
+  .steps li.in_progress .tx { font-weight: 700; }
+  .no-steps { margin-top: 20px; padding: 28px; text-align: center; color: var(--muted); border: 1px dashed var(--border); border-radius: 12px; }
+
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    #list { max-height: 320px; }
+  }
   @media (max-width: 640px) {
-    header { padding: 20px 16px 4px; gap: 12px; }
-    h1 { font-size: 24px; }
+    header { padding: 16px 16px 4px; gap: 12px; }
     .updated { display: none; }
     .updated + #refresh-btn { margin-left: auto; }
     .seg { order: 3; width: 100%; }
     .seg button { flex: 1; justify-content: center; }
     main { padding: 12px 16px 32px; }
     .stats { grid-template-columns: repeat(2, 1fr); gap: 12px; }
-    th, td { padding-left: 14px; padding-right: 14px; }
+    #detail { padding: 16px; }
+    .progress { grid-template-columns: 1fr; justify-items: center; }
+    .now-next { width: 100%; }
   }
 </style>
 </head>
 <body>
 <header>
-  <h1>Agent Status</h1>
+  <h1><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M4 18V10M10 18V6M16 18v-5M22 18H2"/></svg></span>Agent Status</h1>
   <nav class="seg">
     <button data-tool="claude" onclick="selectTool('claude')">Claude Code<span class="count" id="todo-claude" hidden></span></button>
     <button data-tool="codex" onclick="selectTool('codex')">Codex<span class="count" id="todo-codex" hidden></span></button>
@@ -122,22 +167,19 @@
   <div id="offline" hidden>已斷線：AgentStatus.exe 沒有在執行，下面是斷線前的資料</div>
 
   <div class="stats">
-    <div class="stat blocked" id="stat-blocked"><div class="num" id="cnt-blocked">0</div><div class="name">卡住等人</div></div>
-    <div class="stat waiting"><div class="num" id="cnt-waiting">0</div><div class="name">等你下一步</div></div>
-    <div class="stat running"><div class="num" id="cnt-running">0</div><div class="name">執行中</div></div>
-    <div class="stat stale"><div class="num" id="cnt-stale">0</div><div class="name">可能已中斷</div></div>
+    <button class="stat blocked" data-state="blocked" onclick="toggleFilter('blocked')"><div class="name">卡住等人</div><div class="num" id="cnt-blocked">0</div><div class="hint">點一下只看這類</div></button>
+    <button class="stat waiting" data-state="waiting" onclick="toggleFilter('waiting')"><div class="name">等你下一步</div><div class="num" id="cnt-waiting">0</div><div class="hint">點一下只看這類</div></button>
+    <button class="stat running" data-state="running" onclick="toggleFilter('running')"><div class="name">執行中</div><div class="num" id="cnt-running">0</div><div class="hint">點一下只看這類</div></button>
+    <button class="stat stale" data-state="stale" onclick="toggleFilter('stale')"><div class="name">可能已中斷</div><div class="num" id="cnt-stale">0</div><div class="hint">點一下只看這類</div></button>
   </div>
 
-  <section class="panel">
-    <h2>Sessions</h2>
-    <div class="table-scroll">
-      <table>
-        <thead><tr><th>狀態</th><th>專案</th><th>分支</th><th>標籤</th><th>更新</th></tr></thead>
-        <tbody id="rows"></tbody>
-      </table>
-      <div id="empty" class="empty" hidden></div>
-    </div>
-  </section>
+  <div class="layout">
+    <section class="panel">
+      <div class="panel-head"><h2>Sessions</h2><span class="sub" id="list-sub"></span><button class="clear" id="clear-filter" onclick="toggleFilter(filterState)" hidden>清除篩選</button></div>
+      <div id="list"></div>
+    </section>
+    <section class="panel" id="detail"></section>
+  </div>
 </main>
 
 <script>
@@ -147,6 +189,8 @@ const TOOL_TEXT = { claude: "Claude Code", codex: "Codex" };
 let currentTool = "claude";
 try { if (localStorage.getItem("agent_tool") === "codex") currentTool = "codex"; } catch (_) {}
 let lastList = [];
+let filterState = null;
+let selectedId = null;
 
 function ago(sec) {
   if (sec < 60) return sec + " 秒前";
@@ -167,13 +211,52 @@ function needsYou(s) {
   return s.state === "blocked" || s.state === "waiting";
 }
 
-function row(s) {
-  return `<tr class="${esc(s.state)}">` +
-    `<td class="nowrap"><span class="badge ${esc(s.state)}">${esc(STATE_TEXT[s.state] || s.state)}</span></td>` +
-    `<td><div class="proj">${esc(projectName(s.cwd))}</div><div class="path">${esc(s.cwd)}</div></td>` +
-    `<td class="nowrap"><span class="mono">${esc(s.branch)}</span></td>` +
-    `<td class="nowrap"><span class="mono">${esc(s.label)}</span></td>` +
-    `<td class="nowrap">${ago(s.age_seconds)}</td></tr>`;
+function progressOf(s) {
+  const steps = s.steps || [];
+  const done = steps.filter(x => x.status === "completed").length;
+  return { steps, done, total: steps.length, pct: steps.length ? Math.round(done * 100 / steps.length) : 0 };
+}
+
+function item(s) {
+  const p = progressOf(s);
+  const meta = [s.branch, s.label, p.total ? `${p.done}/${p.total} 步` : ""].filter(Boolean).join(" · ");
+  return `<button class="item${s.session_id === selectedId ? " sel" : ""}" onclick="selectSession('${esc(s.session_id)}')">` +
+    `<span class="dot ${esc(s.state)}" title="${esc(STATE_TEXT[s.state] || s.state)}"></span>` +
+    `<span class="proj">${esc(projectName(s.cwd))}</span><span class="age">${ago(s.age_seconds)}</span>` +
+    `<span class="meta">${esc(meta)}</span>` +
+    (p.total ? `<span class="bar"><i style="width:${p.pct}%"></i></span>` : "") +
+    `</button>`;
+}
+
+function donut(pct) {
+  const r = 70, c = 2 * Math.PI * r, len = c * pct / 100;
+  return `<div class="donut"><svg viewBox="0 0 180 180">` +
+    `<circle cx="90" cy="90" r="${r}" fill="none" stroke="var(--ring)" stroke-width="26"/>` +
+    `<circle cx="90" cy="90" r="${r}" fill="none" stroke="var(--navy)" stroke-width="26" stroke-dasharray="${len} ${c}"/>` +
+    `</svg><div class="pct"><b>${pct}%</b><span>完成</span></div></div>`;
+}
+
+function detail(s) {
+  if (!s) return `<div class="empty">左邊沒有 session 可以顯示</div>`;
+  const p = progressOf(s);
+  const cur = p.steps.find(x => x.status === "in_progress");
+  const next = p.steps.find(x => x.status === "pending");
+  const ICON = { completed: "✓", in_progress: "▶", pending: "" };
+  let html = `<div class="d-top"><div style="flex:1;min-width:0"><h2>${esc(projectName(s.cwd))}</h2>` +
+    `<div class="d-meta">${esc(TOOL_TEXT[s.tool] || s.tool)} · ${esc(s.cwd)}${s.branch ? " · " + esc(s.branch) : ""} · ${esc(s.label)}</div></div>` +
+    `<span class="badge ${esc(s.state)}">${esc(STATE_TEXT[s.state] || s.state)} · ${ago(s.age_seconds)}</span></div>` +
+    `<div class="goal"><div class="label">專案目的</div>` +
+    (s.goal ? `<div class="val">${esc(s.goal)}</div>` : `<div class="val none">沒有設定。在專案根目錄放一個 .agent-goal 檔，寫一行目的。</div>`) + `</div>`;
+  if (!p.total) return html + `<div class="no-steps">此 session 沒有步驟清單</div>`;
+  html += `<div class="progress">${donut(p.pct)}<div class="now-next">` +
+    `<div class="box now"><div class="label">目前進度</div><div class="val">${cur ? esc(cur.content) : "沒有進行中的步驟"}</div></div>` +
+    `<div class="box"><div class="label">下一步驟</div><div class="val">${next ? esc(next.content) : "沒有待辦的步驟"}</div></div>` +
+    `<div class="legend"><span><i style="background:var(--navy)"></i>已完成 ${p.done}</span><span><i style="background:var(--ring)"></i>未完成 ${p.total - p.done}</span></div>` +
+    `</div></div>` +
+    `<div class="label" style="margin-top:20px">處理步驟</div><ol class="steps">` +
+    p.steps.map(x => `<li class="${esc(x.status)}"><span class="ic">${ICON[x.status] ?? ""}</span><span class="tx">${esc(x.content)}</span></li>`).join("") +
+    `</ol>`;
+  return html;
 }
 
 function render() {
@@ -185,16 +268,21 @@ function render() {
     el.hidden = n === 0;
   }
 
-  const list = lastList.filter(s => s.tool === currentTool);
-  document.getElementById("rows").innerHTML = list.map(row).join("");
-  const empty = document.getElementById("empty");
-  empty.textContent = "目前沒有 " + TOOL_TEXT[currentTool] + " session";
-  empty.hidden = list.length > 0;
-
+  const toolList = lastList.filter(s => s.tool === currentTool);
   const count = { blocked: 0, waiting: 0, running: 0, stale: 0 };
-  for (const s of list) if (s.state in count) count[s.state]++;
+  for (const s of toolList) if (s.state in count) count[s.state]++;
   for (const k in count) document.getElementById("cnt-" + k).textContent = count[k];
-  document.getElementById("stat-blocked").classList.toggle("on", count.blocked > 0);
+  document.querySelectorAll(".stat").forEach(b => b.classList.toggle("on", b.dataset.state === filterState));
+
+  const list = filterState ? toolList.filter(s => s.state === filterState) : toolList;
+  if (!list.some(s => s.session_id === selectedId)) {
+    selectedId = (list.find(s => s.state === "blocked") || list[0] || {}).session_id ?? null;
+  }
+  document.getElementById("list").innerHTML = list.length ? list.map(item).join("")
+    : `<div class="empty">目前沒有${filterState ? "「" + STATE_TEXT[filterState] + "」的" : " "}${TOOL_TEXT[currentTool]} session</div>`;
+  document.getElementById("list-sub").textContent = filterState ? "只看「" + STATE_TEXT[filterState] + "」" : list.length + " 筆";
+  document.getElementById("clear-filter").hidden = !filterState;
+  document.getElementById("detail").innerHTML = detail(list.find(s => s.session_id === selectedId));
 
   const todo = lastList.filter(needsYou).length;
   document.title = (todo ? `(${todo}) ` : "") + "Agent Status";
@@ -202,7 +290,18 @@ function render() {
 
 function selectTool(tool) {
   currentTool = tool;
+  selectedId = null;
   try { localStorage.setItem("agent_tool", tool); } catch (_) {}
+  render();
+}
+
+function selectSession(id) {
+  selectedId = id;
+  render();
+}
+
+function toggleFilter(state) {
+  filterState = filterState === state ? null : state;
   render();
 }
 

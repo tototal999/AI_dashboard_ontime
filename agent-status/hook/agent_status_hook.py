@@ -33,6 +33,63 @@ def git_branch(cwd):
         return ""
 
 
+def read_goal(cwd):
+    # First non-empty line of <cwd>\.agent-goal; missing file -> "".
+    try:
+        with open(os.path.join(cwd, ".agent-goal"), encoding="utf-8-sig") as f:
+            for line in f:
+                if line.strip():
+                    return line.strip()[:120]
+    except Exception:
+        pass
+    return ""
+
+
+def norm_status(s):
+    s = str(s or "").lower()
+    if s in ("completed", "done"):
+        return "completed"
+    if s in ("in_progress", "in-progress", "active"):
+        return "in_progress"
+    return "pending"
+
+
+def to_steps(items, text_key):
+    return [{"content": str(i.get(text_key) or "")[:200], "status": norm_status(i.get("status"))}
+            for i in items[:50] if isinstance(i, dict)]
+
+
+def update_steps(steps, tool_name, inp):
+    """Return the new step list after a to-do tool call, or the old list unchanged."""
+    if isinstance(inp, str):
+        inp = json.loads(inp)
+    if not isinstance(inp, dict):
+        return steps
+    if tool_name == "TodoWrite" and isinstance(inp.get("todos"), list):
+        return to_steps(inp["todos"], "content")
+    if not tool_name.endswith("update_plan"):
+        return steps
+    if isinstance(inp.get("items"), list):          # Claude desktop app
+        return to_steps(inp["items"], "content")
+    if isinstance(inp.get("plan"), list):           # Codex
+        return to_steps(inp["plan"], "step")
+    steps = [dict(s) for s in steps]
+    if inp.get("advance"):
+        cur = next((i for i, s in enumerate(steps) if s["status"] == "in_progress"), None)
+        if cur is not None:
+            steps[cur]["status"] = "completed"
+        nxt = next((s for s in steps if s["status"] == "pending"), None)
+        if nxt:
+            nxt["status"] = "in_progress"
+    for n in inp.get("done") or []:
+        if isinstance(n, int) and 1 <= n <= len(steps):
+            steps[n - 1]["status"] = "completed"
+    n = inp.get("start")
+    if isinstance(n, int) and 1 <= n <= len(steps):
+        steps[n - 1]["status"] = "in_progress"
+    return steps
+
+
 def main():
     tool = sys.argv[1] if len(sys.argv) > 1 else "unknown"
     # Read bytes: Windows stdin defaults to cp950, the payload is UTF-8.
@@ -69,6 +126,16 @@ def main():
         branch = git_branch(cwd)
     else:
         branch = old.get("branch", "")
+    if event in ("SessionStart", "UserPromptSubmit") or "goal" not in old:
+        goal = read_goal(cwd)
+    else:
+        goal = old.get("goal", "")
+    steps = old.get("steps") or []
+    if event == "PostToolUse":
+        try:
+            steps = update_steps(steps, str(payload.get("tool_name") or ""), payload.get("tool_input"))
+        except Exception:
+            pass
 
     data = {
         "tool": tool,
@@ -78,6 +145,8 @@ def main():
         "state": state,
         "event": event,
         "label": session_id[-6:],
+        "goal": goal,
+        "steps": steps,
     }
 
     os.makedirs(STATUS_DIR, exist_ok=True)

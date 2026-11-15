@@ -19,11 +19,49 @@ Claude Code 或 Codex 觸發 hook 事件時，會執行 `agent-status\hook\agent
 | 執行中 | `running` | `UserPromptSubmit`、`PostToolUse` |
 | 可能已中斷 | `stale` | 看板判定：`running` 超過 30 分鐘沒更新 |
 
-頁面每 3 秒自動重新取得資料，標題列的重新整理按鈕可以立刻取一次。頁面用 Claude 視覺風格（米白底、陶土橘強調色），所有樣式與圖示都內嵌在 `index.html`，不連外部網址。深淺色沒選過時跟著 Windows 設定，選過後記在 `localStorage`（`dark_mode`）。
+## 畫面
 
-頁面分成 Claude Code 與 Codex 兩個分頁，統計卡與表格只算目前分頁的 session。分頁名稱旁的紅色數字是該工具 `blocked` 加 `waiting` 的筆數，0 時不顯示。選過的分頁記在瀏覽器的 `localStorage`（`agent_tool`），重新整理後維持。
+上方四張統計卡對應上表四種狀態。點一張卡，左邊清單只留該狀態的 session；再點一次或按「清除篩選」就取消。
 
-表格依上表順序由上到下排列，同一種狀態裡最近更新的排前面。瀏覽器分頁標題顯示兩個工具合計的 `blocked` 與 `waiting` 筆數。
+左邊是 session 清單，色點代表狀態，有步驟清單的 session 下方多一條進度條。排序依上表順序，同一種狀態裡最近更新的排前面。
+
+點左邊一筆，右邊顯示該 session 的詳情。沒點過時預設選第一筆 `blocked`，沒有 `blocked` 就選第一筆。
+
+| 右邊欄位 | 資料來源 |
+|---|---|
+| 專案目的 | 專案根目錄 `.agent-goal` 檔的第一個非空行，最多 120 字。沒有這個檔就顯示空白提示 |
+| 處理步驟 | agent 自己的待辦清單，見下方「步驟清單」 |
+| 目前進度 | 狀態是 `in_progress` 的第一步 |
+| 下一步驟 | 狀態是 `pending` 的第一步 |
+| 圓形圖 | `completed` 步數 ÷ 總步數 |
+
+agent 沒有建立待辦清單時（短任務常常不建），右邊只顯示「此 session 沒有步驟清單」，不畫圓形圖。
+
+頁面分成 Claude Code 與 Codex 兩個分頁，統計卡與清單只算目前分頁的 session。分頁名稱旁的數字是該工具 `blocked` 加 `waiting` 的筆數，0 時不顯示。瀏覽器分頁標題顯示兩個工具合計的筆數。
+
+頁面每 3 秒自動重新取得資料，標題列的重新整理按鈕可以立刻取一次。配色是淺色系（淡紫、淡黃、淡藍、淡粉統計卡，深藍強調色），所有樣式與圖示都內嵌在 `index.html`，不連外部網址。選過的分頁與深淺色記在瀏覽器的 `localStorage`（`agent_tool`、`dark_mode`）；深淺色沒選過時跟著 Windows 設定。
+
+### 步驟清單
+
+hook 在 `PostToolUse` 看工具名稱，遇到下列待辦工具就更新狀態檔的 `steps`，其他工具不動 `steps`。
+
+| 工具 | 來源 | 處理方式 |
+|---|---|---|
+| `mcp__ccd_turn__update_plan` | Claude Code 桌面版 | `items` 整份取代；`advance` 把進行中那步標完成、下一個 `pending` 標進行中；`done`／`start` 依 1 起算的序號改狀態 |
+| `TodoWrite` | Claude Code 舊版 CLI | `todos` 整份取代 |
+| `update_plan` | Codex | `plan` 整份取代，步驟文字取 `step` |
+
+每步最多存 200 字，最多 50 步。
+
+### 專案目的
+
+在專案根目錄放 `.agent-goal`，寫一行目的，例如：
+
+```
+PO 核准流程加入金額檢核
+```
+
+hook 在 `SessionStart` 與 `UserPromptSubmit` 時重新讀這個檔。改了檔案後，送下一句話給該 session 才會更新。
 
 `SessionEnd` 會刪掉該 session 的狀態檔。只顯示今天 00:00（本機時間）之後更新過的 session。更早的狀態檔不顯示，但不會被刪除。
 
@@ -99,6 +137,9 @@ go build -o ..\AgentStatus.exe .
 - `PostToolUse` 每次工具呼叫都會啟動一次 Python。
 - session 沒有正常結束（例如直接關掉視窗）時不會觸發 `SessionEnd`，狀態檔會留下來，隔天 00:00 之後才從看板消失。
 - 分支名稱只在 `SessionStart` 與 `UserPromptSubmit` 時重新讀取。
+- Claude Code CLI 新版的 `TaskCreate`／`TaskUpdate` 不處理。這台機器上找不到它們的實際 payload，無法核對格式；用 CLI 版時右邊不會有步驟清單。
+- Codex 的 `PostToolUse` 是否在 `update_plan` 時觸發還沒確認。不觸發的話，Codex 分頁只有狀態，沒有步驟與圓形圖。
+- 步驟文字是 agent 自己寫的待辦內容，會原樣存進狀態檔。
 
 ## 驗證狀態
 
@@ -112,5 +153,10 @@ go build -o ..\AgentStatus.exe .
 | Codex 掛上 `PermissionRequest` 後是否仍詢問核准 | 已驗證：使用者在 Codex 桌面版實際執行需要核准的指令，回報正常 |
 | 「今天 00:00 之後」的顯示範圍 | 已驗證：`go test` PASS；同一支測試跑改版前的 `main.go` 為 FAIL（7 筆只回 5 筆） |
 | `AgentStatus.exe` 執行結果 | 已驗證：只聽 `127.0.0.1:47100`，頁面、共用 UI 檔、`/api/status` 都回 200，列出的 session 與狀態檔一致 |
-| `blocked`、`stale` 在看板上的呈現 | 已驗證：Claude 風格版用假資料在瀏覽器看過淺色、深色、375px 寬，兩個分頁與重新整理按鈕都操作過 |
-| `AgentStatus.exe` 與 `main.go` 是否一致 | 已驗證：用 Go 1.27.4 從 repo 內的 `main.go` 重編 |
+| 步驟清單與 `.agent-goal` 的 hook 邏輯 | 已驗證：模擬 payload 13 項斷言 PASS，含 `items`、`advance`、`done`／`start`、`TodoWrite`、Codex `plan`、壞掉的輸入、`Stop` 保留步驟 |
+| Claude Code 桌面版實際觸發 `update_plan` | 已驗證：本 repo 的開發 session 送出 7 步清單後，狀態檔存進 7 步，看板顯示 5/7、71% |
+| 左清單右詳情畫面 | 已驗證：用正式資料在瀏覽器看過淺色、深色、375px 寬，統計卡篩選與清除篩選都操作過 |
+| `blocked`、`stale` 在看板上的呈現 | 已寫未驗證：新版畫面還沒有出現過這兩種狀態的 session |
+| `.agent-goal` 在實際 session 的顯示 | 已寫未驗證：只跑過模擬 payload |
+| Codex `update_plan` 產生步驟 | 已寫未驗證 |
+| `AgentStatus.exe` 與 `main.go` 是否一致 | 已驗證：用 Go 1.27.4 從 repo 內的 `main.go` 重編，`go test` PASS（含 `goal`、`steps` 欄位解析） |
