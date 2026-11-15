@@ -29,7 +29,7 @@ Claude Code 或 Codex 觸發 hook 事件時，會執行 `agent-status\hook\agent
 
 | 右邊欄位 | 資料來源 |
 |---|---|
-| 專案目的 | 專案根目錄 `.agent-goal` 檔的第一個非空行，最多 120 字。沒有這個檔就顯示空白提示 |
+| 專案目的 | 專案根目錄 `.agent-goal` 檔的第一個非空行；沒有這個檔時改用 `README.md` 第一段正文的第一句。兩者都沒有就顯示空白提示 |
 | 處理步驟 | agent 自己的待辦清單，見下方「步驟清單」 |
 | 目前進度 | 狀態是 `in_progress` 的第一步 |
 | 下一步驟 | 狀態是 `pending` 的第一步 |
@@ -62,6 +62,10 @@ PO 核准流程加入金額檢核
 ```
 
 hook 在 `SessionStart` 與 `UserPromptSubmit` 時重新讀這個檔。改了檔案後，送下一句話給該 session 才會更新。
+
+沒有 `.agent-goal` 時，`AgentStatus.exe` 每次回傳資料時讀專案根目錄的 `README.md`。它跳過標題、圖片、清單、表格、引言、HTML 與程式碼區塊，取第一段正文，截到第一個「。」為止，最多 120 字。`**` 與反引號會拿掉。README 改了之後，下一次重新整理就會反映。
+
+README 第一段寫的不是目的時，放一個 `.agent-goal` 蓋過它。
 
 `SessionEnd` 會刪掉該 session 的狀態檔。只顯示今天 00:00（本機時間）之後更新過的 session。更早的狀態檔不顯示，但不會被刪除。
 
@@ -156,6 +160,7 @@ go build -o ..\AgentStatus.exe .
 | 步驟清單與 `.agent-goal` 的 hook 邏輯 | 已驗證：模擬 payload 13 項斷言 PASS，含 `items`、`advance`、`done`／`start`、`TodoWrite`、Codex `plan`、壞掉的輸入、`Stop` 保留步驟 |
 | Claude Code 桌面版實際觸發 `update_plan` | 已驗證：本 repo 的開發 session 送出 7 步清單後，狀態檔存進 7 步，看板顯示 5/7、71% |
 | Codex 對話標題 | 已驗證：`TestCodexTitles` PASS（後出現的同 id 覆蓋前面、壞行略過、檔案不存在回空）；正式資料下 Codex 分頁顯示「用中文狠狠吐槽我」「整合 80/20 工作效率原則」，與 Codex 桌面版一致 |
+| `README.md` 當專案目的 | 已驗證：`TestReadmeGoal` PASS（BOM、標題、圖片、程式碼區塊、清單、表格、引言、HTML、截句、120 字上限、沒有檔案）；正式資料下 Lang_analy 與本 repo 都讀出第一句 |
 | 左清單右詳情畫面 | 已驗證：用正式資料在瀏覽器看過淺色、深色、375px 寬，統計卡篩選與清除篩選都操作過 |
 | `blocked`、`stale` 在看板上的呈現 | 已寫未驗證：新版畫面還沒有出現過這兩種狀態的 session |
 | `.agent-goal` 在實際 session 的顯示 | 已寫未驗證：只跑過模擬 payload |

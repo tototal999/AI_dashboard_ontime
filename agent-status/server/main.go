@@ -109,6 +109,35 @@ func codexTitles(path string) map[string]string {
 	return titles
 }
 
+// readmeGoal returns the first sentence of the first body paragraph in
+// <cwd>\README.md, skipping headings, images, lists, tables, HTML and code blocks.
+func readmeGoal(cwd string) string {
+	b, err := os.ReadFile(filepath.Join(cwd, "README.md"))
+	if err != nil {
+		return ""
+	}
+	inCode := false
+	for _, line := range strings.Split(strings.TrimPrefix(string(b), "\xef\xbb\xbf"), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "```") {
+			inCode = !inCode
+			continue
+		}
+		if inCode || line == "" || strings.ContainsAny(line[:1], "#![<>|-*+") {
+			continue
+		}
+		line = strings.NewReplacer("**", "", "`", "").Replace(line)
+		if i := strings.Index(line, "。"); i >= 0 {
+			line = line[:i+len("。")]
+		}
+		if r := []rune(line); len(r) > 120 {
+			line = string(r[:120]) + "…"
+		}
+		return line
+	}
+	return ""
+}
+
 func orderOf(state string) int {
 	if o, ok := stateOrder[state]; ok {
 		return o
@@ -152,6 +181,9 @@ func main() {
 		for i := range sessions {
 			if sessions[i].Tool == "codex" {
 				sessions[i].Title = titles[sessions[i].SessionID]
+			}
+			if sessions[i].Goal == "" && sessions[i].Cwd != "" {
+				sessions[i].Goal = readmeGoal(sessions[i].Cwd)
 			}
 		}
 		json.NewEncoder(w).Encode(sessions)

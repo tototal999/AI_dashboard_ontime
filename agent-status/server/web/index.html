@@ -258,7 +258,7 @@ function detail(s) {
     `<div class="d-meta">${esc(TOOL_TEXT[s.tool] || s.tool)} · ${esc(s.cwd)}${s.branch ? " · " + esc(s.branch) : ""} · ${esc(s.label)}</div></div>` +
     `<span class="badge ${esc(s.state)}">${esc(STATE_TEXT[s.state] || s.state)} · ${ago(s.age_seconds)}</span></div>` +
     `<div class="goal"><div class="label">專案目的</div>` +
-    (s.goal ? `<div class="val">${esc(s.goal)}</div>` : `<div class="val none">沒有設定。在專案根目錄放一個 .agent-goal 檔，寫一行目的。</div>`) + `</div>`;
+    (s.goal ? `<div class="val">${esc(s.goal)}</div>` : `<div class="val none">沒有設定。在專案根目錄放 .agent-goal 寫一行目的，或在 README.md 標題下寫一段說明。</div>`) + `</div>`;
   if (!p.total) return html + `<div class="no-steps">此 session 沒有步驟清單</div>`;
   html += `<div class="progress">${donut(p.pct)}<div class="now-next">` +
     `<div class="box now"><div class="label">目前進度</div><div class="val">${cur ? esc(cur.content) : "沒有進行中的步驟"}</div></div>` +

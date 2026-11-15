@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -69,6 +70,31 @@ func TestCodexTitles(t *testing.T) {
 	}
 	if len(codexTitles(filepath.Join(t.TempDir(), "nope"))) != 0 {
 		t.Error("missing file: expected empty map")
+	}
+}
+
+func TestReadmeGoal(t *testing.T) {
+	cases := []struct{ name, body, want string }{
+		{"skip heading/image/code", "\xef\xbb\xbf# lang_analy\r\n\r\n![logo](a.png)\r\n```text\r\ncode line\r\n```\r\n使用者用**自然語言**描述想看的資訊，助手找出報表。第二句不要。\r\n", "使用者用自然語言描述想看的資訊，助手找出報表。"},
+		{"skip list and table", "# T\n- item\n| a | b |\n<p>x</p>\n> quote\nPlain `code` goal\n", "Plain code goal"},
+		{"only headings", "# T\n## U\n", ""},
+	}
+	for _, c := range cases {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte(c.body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := readmeGoal(dir); got != c.want {
+			t.Errorf("%s: expected %q, actual %q", c.name, c.want, got)
+		}
+	}
+	long := t.TempDir()
+	os.WriteFile(filepath.Join(long, "README.md"), []byte(strings.Repeat("字", 130)), 0o644)
+	if got := []rune(readmeGoal(long)); len(got) != 121 || got[120] != '…' {
+		t.Errorf("long: actual %d runes", len(got))
+	}
+	if readmeGoal(t.TempDir()) != "" {
+		t.Error("missing README: expected empty")
 	}
 }
 
