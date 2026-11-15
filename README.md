@@ -29,6 +29,7 @@ Claude Code 或 Codex 觸發 hook 事件時，會執行 `agent-status\hook\agent
 
 | 右邊欄位 | 資料來源 |
 |---|---|
+| 開發文件 | 專案根目錄 `.agent-docs` 指定的文件連結，見下方「開發文件連結」。沒有這個檔就顯示設定提示 |
 | 專案目的 | 專案根目錄 `.agent-goal` 檔的第一個非空行；沒有這個檔時改用 `README.md` 第一段正文的第一句。兩者都沒有就顯示空白提示 |
 | 處理步驟 | agent 自己的待辦清單，見下方「步驟清單」 |
 | 目前進度 | 狀態是 `in_progress` 的第一步 |
@@ -40,6 +41,21 @@ agent 沒有建立待辦清單時（短任務常常不建），右邊只顯示�
 頁面分成 Claude Code 與 Codex 兩個分頁，統計卡與清單只算目前分頁的 session。分頁名稱旁的數字是該工具 `blocked` 加 `waiting` 的筆數，0 時不顯示。瀏覽器分頁標題顯示兩個工具合計的筆數。
 
 頁面每 3 秒自動重新取得資料，標題列的重新整理按鈕可以立刻取一次。配色是淺色系（淡紫、淡黃、淡藍、淡粉統計卡，深藍強調色），所有樣式與圖示都內嵌在 `index.html`，不連外部網址。選過的分頁與深淺色記在瀏覽器的 `localStorage`（`agent_tool`、`dark_mode`）；深淺色沒選過時跟著 Windows 設定。
+
+### 開發文件連結
+
+在專案根目錄放 `.agent-docs`，一行一份文件，格式是「名稱=相對路徑」。名稱自己取，右邊依檔案順序列出：
+
+```
+開發計畫=docs\dev\開工順序.md
+開發步驟=docs\dev\Form1_施工單_v2.md
+```
+
+`#` 開頭與沒有 `=` 的行會略過。寫的是 `.md`、旁邊又有 md2html 產生的同名 `.html` 時，連結改指向 `.html`。檔案不存在時顯示「找不到檔案」。
+
+連結由 `AgentStatus.exe` 提供，網址是 `http://127.0.0.1:47100/doc/<session_id>/<相對路徑>`，在新分頁開啟。瀏覽器不允許從 http 頁面直接開 `file://`，所以要由看板代為提供。它只提供今天看板上有的 session 的專案目錄內的檔案，路徑跳出專案目錄一律回 404。副檔名只限 `.html`、`.md`、`.css`、`.js`、`.png`、`.jpg`、`.jpeg`、`.gif`、`.svg`、`.webp`，讓 `.html` 引用的圖片與樣式也能載入。`.md` 以純文字顯示。
+
+`.agent-docs` 在每次重新整理時讀取，改了之後不用等 hook。
 
 ### 步驟清單
 
@@ -168,6 +184,7 @@ go build -o ..\AgentStatus.exe .
 | `README.md` 當專案目的 | 已驗證：`TestReadmeGoal` PASS（BOM、標題、圖片、程式碼區塊、清單、表格、引言、HTML、截句、120 字上限、沒有檔案）；正式資料下 Lang_analy 與本 repo 都讀出第一句 |
 | README 沒有目的時提示 agent 補寫 | 已驗證：模擬 payload 13 項斷言 PASS（只提示一次、`Stop` 不提示、只有標題清單程式碼仍提示、有目的或有 `.agent-goal` 不提示、排除目錄不提示）；在沒有 README 的測試專案用 `claude -p` 送一句話，agent 回答後新建 `README.md` 並寫入一句目的 |
 | Codex 收到補寫提示 | 已寫未驗證 |
+| `.agent-docs` 文件連結 | 已驗證：`TestAgentDocs`、`TestDocHandler` PASS（BOM、註解與壞行略過、`.md` 換成同名 `.html`、缺檔、中文與空白跳脫、`..` 與 `%5C` 越界、`.exe`、資料夾、不認得的 session 都回 404）；正式看板上用測試專案點開 `.html` 與 `.md` 連結，內容與中文都正常 |
 | 左清單右詳情畫面 | 已驗證：用正式資料在瀏覽器看過淺色、深色、375px 寬，統計卡篩選與清除篩選都操作過 |
 | `blocked`、`stale` 在看板上的呈現 | 已寫未驗證：新版畫面還沒有出現過這兩種狀態的 session |
 | `.agent-goal` 在實際 session 的顯示 | 已寫未驗證：只跑過模擬 payload |

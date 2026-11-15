@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	neturl "net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -35,7 +36,14 @@ type Session struct {
 	Title      string `json:"title"`
 	Goal       string `json:"goal"`
 	Steps      []Step `json:"steps"`
+	Docs       []Doc  `json:"docs"`
 	AgeSeconds int64  `json:"age_seconds"`
+}
+
+type Doc struct {
+	Label string `json:"label"`
+	Path  string `json:"path"`
+	URL   string `json:"url"` // "" when the file does not exist
 }
 
 type Step struct {
@@ -138,6 +146,88 @@ func readmeGoal(cwd string) string {
 	return ""
 }
 
+// docTypes are the file types /doc/ serves from a project folder.
+var docTypes = map[string]string{
+	".html": "text/html; charset=utf-8", ".md": "text/plain; charset=utf-8",
+	".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+	".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+	".gif": "image/gif", ".svg": "image/svg+xml", ".webp": "image/webp",
+}
+
+// inside returns the file path for rel under root, or "" when rel escapes root.
+func inside(root, rel string) string {
+	full := filepath.Join(root, filepath.FromSlash(strings.ReplaceAll(rel, `\`, "/")))
+	r, err := filepath.Rel(root, full)
+	if err != nil || r == "." || r == ".." || strings.HasPrefix(r, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return ""
+	}
+	return full
+}
+
+// agentDocs reads <cwd>\.agent-docs, one "label=relative path" per line.
+// A .md entry links to the .html next to it when md2html produced one.
+func agentDocs(s Session) []Doc {
+	b, err := os.ReadFile(filepath.Join(s.Cwd, ".agent-docs"))
+	if err != nil {
+		return nil
+	}
+	docs := []Doc{}
+	for _, line := range strings.Split(strings.TrimPrefix(string(b), "\xef\xbb\xbf"), "\n") {
+		label, rel, ok := strings.Cut(strings.TrimSpace(line), "=")
+		label, rel = strings.TrimSpace(label), strings.TrimSpace(rel)
+		if !ok || label == "" || rel == "" || strings.HasPrefix(label, "#") {
+			continue
+		}
+		full := inside(s.Cwd, rel)
+		if full == "" {
+			continue
+		}
+		if strings.EqualFold(filepath.Ext(full), ".md") {
+			if h := strings.TrimSuffix(full, filepath.Ext(full)) + ".html"; fileExists(h) {
+				full = h
+			}
+		}
+		relSlash, _ := filepath.Rel(s.Cwd, full)
+		d := Doc{Label: label, Path: relSlash}
+		if fileExists(full) {
+			parts := strings.Split(filepath.ToSlash(relSlash), "/")
+			for i := range parts {
+				parts[i] = neturl.PathEscape(parts[i])
+			}
+			d.URL = "/doc/" + neturl.PathEscape(s.SessionID) + "/" + strings.Join(parts, "/")
+		}
+		docs = append(docs, d)
+	}
+	return docs
+}
+
+func fileExists(p string) bool {
+	info, err := os.Stat(p)
+	return err == nil && !info.IsDir()
+}
+
+// docHandler serves /doc/<session_id>/<path>: files under the cwd of a
+// session shown on today's board, limited to docTypes.
+func docHandler(dir string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		sid, rel, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/doc/"), "/")
+		for _, s := range readSessions(dir, time.Now()) {
+			if s.SessionID != sid || s.Cwd == "" {
+				continue
+			}
+			full := inside(s.Cwd, rel)
+			ctype, ok := docTypes[strings.ToLower(filepath.Ext(full))]
+			if full == "" || !ok || !fileExists(full) {
+				break
+			}
+			w.Header().Set("Content-Type", ctype)
+			http.ServeFile(w, r, full)
+			return
+		}
+		http.NotFound(w, r)
+	}
+}
+
 func orderOf(state string) int {
 	if o, ok := stateOrder[state]; ok {
 		return o
@@ -185,9 +275,13 @@ func main() {
 			if sessions[i].Goal == "" && sessions[i].Cwd != "" {
 				sessions[i].Goal = readmeGoal(sessions[i].Cwd)
 			}
+			if sessions[i].Cwd != "" {
+				sessions[i].Docs = agentDocs(sessions[i])
+			}
 		}
 		json.NewEncoder(w).Encode(sessions)
 	})
+	mux.HandleFunc("/doc/", docHandler(dir))
 
 	fmt.Println("Agent Status 運作中:", url)
 	fmt.Println("狀態目錄:", dir)

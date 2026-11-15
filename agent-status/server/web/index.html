@@ -109,6 +109,14 @@
   .goal .val { font-size: 15px; font-weight: 600; }
   .goal .val.none { color: var(--muted); font-weight: 400; font-size: 13px; }
 
+  .docs { margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .doc { display: block; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--border); color: var(--text); text-decoration: none; }
+  a.doc:hover { background: var(--hover); border-color: var(--navy); }
+  .doc .val { font-weight: 600; margin-top: 2px; display: flex; align-items: center; gap: 6px; }
+  .doc .val svg { width: 14px; height: 14px; flex: none; color: var(--d-running); }
+  .doc .p { font-size: 12px; color: var(--muted); font-family: Consolas, "Cascadia Mono", monospace; word-break: break-all; }
+  .doc.missing .val { color: var(--muted); font-weight: 400; }
+  .docs-hint { margin-top: 12px; font-size: 12px; color: var(--muted); }
   .progress { margin-top: 20px; display: grid; grid-template-columns: 180px 1fr; gap: 24px; align-items: center; }
   .donut { position: relative; width: 180px; height: 180px; }
   .donut svg { width: 100%; height: 100%; transform: rotate(-90deg); }
@@ -248,6 +256,17 @@ function donut(pct) {
     `</svg><div class="pct"><b>${pct}%</b><span>完成</span></div></div>`;
 }
 
+const LINK_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>`;
+
+// Docs listed in the project's .agent-docs; the server serves them under /doc/.
+function docsHtml(docs) {
+  if (!docs.length) return `<div class="docs-hint">在專案根目錄放 .agent-docs，一行一個「名稱=相對路徑」，例如「開發計畫=docs\\dev\\開工順序.md」，這裡就會出現文件連結。</div>`;
+  return `<div class="docs">` + docs.map(d => d.url
+    ? `<a class="doc" href="${esc(d.url)}" target="_blank" rel="noopener"><div class="label">${esc(d.label)}</div><div class="val">${LINK_ICON}開啟文件</div><div class="p">${esc(d.path)}</div></a>`
+    : `<div class="doc missing"><div class="label">${esc(d.label)}</div><div class="val">找不到檔案</div><div class="p">${esc(d.path)}</div></div>`
+  ).join("") + `</div>`;
+}
+
 function detail(s) {
   if (!s) return `<div class="empty">左邊沒有 session 可以顯示</div>`;
   const p = progressOf(s);
@@ -259,6 +278,7 @@ function detail(s) {
     `<span class="badge ${esc(s.state)}">${esc(STATE_TEXT[s.state] || s.state)} · ${ago(s.age_seconds)}</span></div>` +
     `<div class="goal"><div class="label">專案目的</div>` +
     (s.goal ? `<div class="val">${esc(s.goal)}</div>` : `<div class="val none">沒有設定。在專案根目錄放 .agent-goal 寫一行目的，或在 README.md 標題下寫一段說明。</div>`) + `</div>`;
+  html += docsHtml(s.docs || []);
   if (!p.total) return html + `<div class="no-steps">此 session 沒有步驟清單</div>`;
   html += `<div class="progress">${donut(p.pct)}<div class="now-next">` +
     `<div class="box now"><div class="label">目前進度</div><div class="val">${cur ? esc(cur.content) : "沒有進行中的步驟"}</div></div>` +

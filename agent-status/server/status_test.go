@@ -1,6 +1,9 @@
 package main
 
 import (
+	"encoding/json"
+	"net/http/httptest"
+	neturl "net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -95,6 +98,80 @@ func TestReadmeGoal(t *testing.T) {
 	}
 	if readmeGoal(t.TempDir()) != "" {
 		t.Error("missing README: expected empty")
+	}
+}
+
+func mustWrite(t *testing.T, p, body string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAgentDocs(t *testing.T) {
+	proj := t.TempDir()
+	mustWrite(t, filepath.Join(proj, "docs", "dev", "開工順序.md"), "plan")
+	mustWrite(t, filepath.Join(proj, "docs", "dev", "開工順序.html"), "<p>plan</p>")
+	mustWrite(t, filepath.Join(proj, "todo.md"), "todo")
+	mustWrite(t, filepath.Join(proj, ".agent-docs"), "\xef\xbb\xbf# 註解\r\n開發計畫=docs\\dev\\開工順序.md\r\n開發步驟 = todo.md\r\n沒有等號\r\n逃出=..\\secret.md\r\n缺檔=none.md\r\n")
+	got := agentDocs(Session{SessionID: "s 1", Cwd: proj})
+	want := []Doc{
+		{"開發計畫", filepath.Join("docs", "dev", "開工順序.html"), "/doc/s%201/docs/dev/%E9%96%8B%E5%B7%A5%E9%A0%86%E5%BA%8F.html"},
+		{"開發步驟", "todo.md", "/doc/s%201/todo.md"},
+		{"缺檔", "none.md", ""},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("count: expected %d, actual %d (%+v)", len(want), len(got), got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("doc %d: expected %+v, actual %+v", i, want[i], got[i])
+		}
+	}
+	if agentDocs(Session{Cwd: t.TempDir()}) != nil {
+		t.Error("no .agent-docs: expected nil")
+	}
+}
+
+func TestDocHandler(t *testing.T) {
+	statusDir, proj := t.TempDir(), t.TempDir()
+	mustWrite(t, filepath.Join(proj, "docs", "計畫.html"), "<p>計畫</p>")
+	mustWrite(t, filepath.Join(proj, "app.exe"), "MZ")
+	mustWrite(t, filepath.Join(filepath.Dir(proj), "outside.html"), "secret")
+	cwd, _ := json.Marshal(proj)
+	mustWrite(t, filepath.Join(statusDir, "claude-s1.json"), `{"tool":"claude","session_id":"s1","state":"waiting","cwd":`+string(cwd)+`}`)
+
+	h := docHandler(statusDir)
+	cases := []struct {
+		path  string
+		code  int
+		ctype string
+	}{
+		{"/doc/s1/docs/計畫.html", 200, "text/html; charset=utf-8"},
+		{"/doc/s1/app.exe", 404, ""},
+		{"/doc/s1/../outside.html", 404, ""},
+		{"/doc/s1/..%5Coutside.html", 404, ""},
+		{"/doc/s1/docs/none.html", 404, ""},
+		{"/doc/s1/docs", 404, ""},
+		{"/doc/nobody/docs/計畫.html", 404, ""},
+	}
+	for _, c := range cases {
+		req := httptest.NewRequest("GET", "http://127.0.0.1/x", nil)
+		req.URL.Path = c.path
+		if u, err := neturl.PathUnescape(c.path); err == nil {
+			req.URL.Path = u
+		}
+		rec := httptest.NewRecorder()
+		h(rec, req)
+		if rec.Code != c.code {
+			t.Errorf("%s: expected %d, actual %d", c.path, c.code, rec.Code)
+		}
+		if c.ctype != "" && rec.Header().Get("Content-Type") != c.ctype {
+			t.Errorf("%s: content-type %q", c.path, rec.Header().Get("Content-Type"))
+		}
 	}
 }
 
