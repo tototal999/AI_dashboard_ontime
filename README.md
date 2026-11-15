@@ -8,7 +8,9 @@
 
 Claude Code 或 Codex 觸發 hook 事件時，會執行 `agent-status\hook\agent_status_hook.py`。這支程式把該 session 的狀態寫成一個 JSON 檔，放在 `%USERPROFILE%\.agent-status`，檔名是 `claude-<session_id>.json` 或 `codex-<session_id>.json`。
 
-`AgentStatus.exe` 讀這個目錄，在 `http://127.0.0.1:47100/` 提供一張表格，頁面每 3 秒重新抓一次。它只聽本機位址，只讀檔，不寫檔。
+`AgentStatus.exe` 讀這個目錄，在 `http://127.0.0.1:47100/` 提供一張表格，頁面每 3 秒重新抓一次。它只聽本機位址，只讀檔，不寫檔。請求的 Host 標頭不是 `127.0.0.1:47100` 或 `localhost:47100` 時回 403，避免惡意網頁把自己的網域指到 127.0.0.1 後讀取看板資料（DNS rebinding）。
+
+狀態檔裡的專案目錄取自 session 的第一個事件，之後只有 `SessionStart` 會更新。agent 在 shell 裡 `cd` 到子目錄時，hook 收到的 cwd 會跟著變，所以其他事件沿用狀態檔原本的值。
 
 ## 狀態
 
@@ -184,6 +186,12 @@ go test ./...
 go build -o ..\AgentStatus.exe .
 ```
 
+hook 的測試不需要 Go，失敗時 exit code 是 1：
+
+```powershell
+python agent-status\hook\test_hook.py
+```
+
 ## 已知限制
 
 - 專案沒有 README 目的時，agent 會在該專案新建或修改 `README.md`。不想被改的專案，先放一個 `.agent-goal`。
@@ -215,7 +223,10 @@ go build -o ..\AgentStatus.exe .
 | Codex 收到補寫提示 | 已寫未驗證 |
 | `.agent-docs` 文件連結 | 已驗證：`TestAgentDocs`、`TestDocHandler` PASS（BOM、註解與壞行略過、`.md` 換成同名 `.html`、缺檔、中文與空白跳脫、`..` 與 `%5C` 越界、`.exe`、資料夾、不認得的 session 都回 404）；正式看板上用測試專案點開 `.html` 與 `.md` 連結，內容與中文都正常 |
 | 下一步的抽取 | 已驗證：模擬 payload 9 項斷言 PASS（取最後一行「下一步：」、`**` 與反引號、`PostToolUse` 保留、送話清除、超過 256KB 的 transcript、沒有下一步、transcript 不存在、Codex `last_assistant_message`、`Notification`、`PermissionRequest`）；用本 repo 開發 session 的真實 transcript 抽出上一輪的下一步 |
-| 下一步按鈕與總表 | 已驗證：注入下一步資料後，總表筆數、排序、沒寫下一步的提示、點選跳轉、右邊「給你的下一步」、375px 寬都在瀏覽器確認 |
+| 詳情卡的下一步按鈕 | 已驗證：在 1280 寬的瀏覽器注入下一步資料，面板開在按鈕正下方、右緣對齊，「複製」後剪貼簿內容與那一句相同（內嵌瀏覽器拒絕 Clipboard API，走 `execCommand` 備援）；375px 寬未驗證 |
+| 只接受本機 Host | 已驗證：`TestLocalOnly` 改前 5 筆 FAIL、改後 PASS（`127.0.0.1:47100`、`localhost:47100` 放行；外來網域、只有 IP 沒有 port、空白都回 403） |
+| session 的專案目錄不跟著 cd 移動 | 已驗證：`test_hook.py` 改前 4 項 FAIL（含切到子目錄後誤送補寫 README 的提示），改後 PASS |
+| 兩支 hook 同時寫同一個狀態檔 | 已驗證未重現：`test_hook.py` 同時啟動 `update_plan` 與 Bash 的 `PostToolUse`，兩次各 30 輪，步驟都沒被蓋掉；所以沒有加檔案鎖 |
 | Codex 的 `Stop` 是否帶 `last_assistant_message` | 已寫未驗證 |
 | 開發文件自動尋找 | 已驗證：`TestProjectDocs` PASS（最淺優先、最新優先、`.md` 換 `.html`、`.agent-docs` 覆蓋、其他組、缺、略過資料夾與 `.old`／`-review`、3 層深度、排除目錄）；正式資料下 Lang_analy 沒寫 `.agent-docs` 也找到架構圖、2 份流程圖與開發步驟，自動開立PR第一階段 7 個連結都回 200，`/api/status` 80ms |
 | `docs\index.html` 連結 | 已驗證：原本 `http.ServeFile` 把 `…/index.html` 轉址成資料夾而回 404；`TestDocHandler` 先跑出 301 FAIL，改用 `http.ServeContent` 後 PASS |

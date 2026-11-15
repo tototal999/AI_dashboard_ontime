@@ -207,7 +207,11 @@ def main():
     except Exception:
         pass
 
-    cwd = payload.get("cwd") or os.getcwd()
+    # payload cwd follows the shell's cd; keep the folder the session started in.
+    if event == "SessionStart" or not old.get("cwd"):
+        cwd = payload.get("cwd") or os.getcwd()
+    else:
+        cwd = old["cwd"]
     if event in ("SessionStart", "UserPromptSubmit") or "branch" not in old:
         branch = git_branch(cwd)
     else:
@@ -218,7 +222,7 @@ def main():
         goal = old.get("goal", "")
     goal_prompted = bool(old.get("goal_prompted"))
     prompt_now = event == "UserPromptSubmit" and not goal_prompted and needs_goal_prompt(cwd)
-    # What the user should do next: set when the agent stops or asks, cleared when the user acts.
+    # What this session does next: set when the agent stops or asks, cleared when the user sends a prompt.
     if event == "Stop":
         action = next_action(last_assistant_text(payload))
     elif event == "Notification":

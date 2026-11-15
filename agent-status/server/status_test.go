@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	neturl "net/url"
 	"os"
@@ -228,6 +229,32 @@ func TestDocHandler(t *testing.T) {
 		}
 		if c.ctype != "" && rec.Header().Get("Content-Type") != c.ctype {
 			t.Errorf("%s: content-type %q", c.path, rec.Header().Get("Content-Type"))
+		}
+	}
+}
+
+func TestLocalOnly(t *testing.T) {
+	h := localOnly(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) }))
+	cases := []struct {
+		host string
+		code int
+	}{
+		{"127.0.0.1:47100", 200},
+		{"localhost:47100", 200},
+		{"LOCALHOST:47100", 200},
+		{"evil.example.com", 403},
+		{"evil.example.com:47100", 403},
+		{"127.0.0.1:47100.evil.example.com", 403},
+		{"127.0.0.1", 403},
+		{"", 403},
+	}
+	for _, c := range cases {
+		req := httptest.NewRequest("GET", "http://127.0.0.1:47100/api/status", nil)
+		req.Host = c.host
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != c.code {
+			t.Errorf("Host %q: expected %d, actual %d", c.host, c.code, rec.Code)
 		}
 	}
 }

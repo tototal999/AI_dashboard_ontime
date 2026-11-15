@@ -35,7 +35,7 @@ type Session struct {
 	Label      string `json:"label"`
 	Title      string `json:"title"`
 	Goal       string `json:"goal"`
-	NextAction string `json:"next_action"` // what the agent asks the user to do next
+	NextAction string `json:"next_action"` // the 下一步： line of the agent's last reply: what this session does next
 	Steps      []Step `json:"steps"`
 	Docs       []Doc  `json:"docs"`
 	AgeSeconds int64  `json:"age_seconds"`
@@ -396,6 +396,20 @@ func docHandler(dir string) http.HandlerFunc {
 	}
 }
 
+// localOnly rejects requests whose Host is not this server. A web page that
+// rebinds its own domain to 127.0.0.1 still sends that domain as Host.
+func localOnly(h http.Handler) http.Handler {
+	_, port, _ := net.SplitHostPort(listenAddr)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host := strings.ToLower(r.Host)
+		if host != "127.0.0.1:"+port && host != "localhost:"+port {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		h.ServeHTTP(w, r)
+	})
+}
+
 func orderOf(state string) int {
 	if o, ok := stateOrder[state]; ok {
 		return o
@@ -458,7 +472,7 @@ func main() {
 	fmt.Println("狀態目錄:", dir)
 	fmt.Println("關閉此視窗即停止")
 	openBrowser(url)
-	if err := http.Serve(ln, mux); err != nil {
+	if err := http.Serve(ln, localOnly(mux)); err != nil {
 		fmt.Println("服務停止:", err)
 	}
 }

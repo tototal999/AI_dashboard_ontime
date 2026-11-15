@@ -1,0 +1,17 @@
+# 待辦
+
+## 第一批（正確性與資料外洩）— 已完成，未 commit
+
+- [x] 1. 看板檢查 Host 標頭 → `TestLocalOnly` 改前 5 筆 FAIL、改後 PASS；實機外來 Host 回 403
+- [x] 2. hook 沿用狀態檔的 cwd，只有 `SessionStart` 重設 → `test_hook.py` 改前 4 項 FAIL、改後 PASS
+- [x] 3. 平行的 `PostToolUse` 是否蓋掉步驟 → 兩次各 30 輪未重現，不加檔案鎖；測試留作回歸
+- [x] 4. hook 測試搬進 `agent-status\hook\test_hook.py` → 42 項全數 PASS
+- [x] 5. README 驗證狀態表與 `main.go`、hook 的過期註解 → 已改
+
+## 之後（輪到才展開）
+
+- 7. 安裝腳本 — 要裝到別台機器時才做
+- 8. `/api/status` 的文件搜尋加快取 — session 多到畫面卡頓時才做
+- 9. hook 改寫進 exe 省掉 Python 啟動 — 覺得 agent 變慢時才做
+- 10. 看板讀 `AGENT_STATUS_DIR` — 要改目錄時才做
+- 11. 實機驗證 Codex 事件、`blocked` 畫面、375px 寬的下一步面板
