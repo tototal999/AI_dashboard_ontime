@@ -67,6 +67,10 @@ hook 在 `SessionStart` 與 `UserPromptSubmit` 時重新讀這個檔。改了檔
 
 README 第一段寫的不是目的時，放一個 `.agent-goal` 蓋過它。
 
+`.agent-goal` 與 README 目的都沒有時，hook 在 `UserPromptSubmit` 對該 session 的 agent 送出一段提示：完成這次要求後，在 `README.md` 第一個標題下補一句專案目的；檔案不存在就新建；不清楚專案在做什麼就先問使用者。同一個 session 只提示一次，狀態檔用 `goal_prompted` 記錄。下列目錄不提示：使用者目錄本身、`%USERPROFILE%\.claude`、`%USERPROFILE%\.codex`、`%USERPROFILE%\Documents\Codex`（Codex 桌面版自動建立的對話資料夾）。
+
+這是 hook 唯一會輸出內容的情況，格式是 `hookSpecificOutput.additionalContext`。
+
 `SessionEnd` 會刪掉該 session 的狀態檔。只顯示今天 00:00（本機時間）之後更新過的 session。更早的狀態檔不顯示，但不會被刪除。
 
 ## 目錄
@@ -137,6 +141,7 @@ go build -o ..\AgentStatus.exe .
 
 ## 已知限制
 
+- 專案沒有 README 目的時，agent 會在該專案新建或修改 `README.md`。不想被改的專案，先放一個 `.agent-goal`。
 - hook 遇到任何錯誤都不輸出訊息並以 exit code 0 結束，避免擋住 Claude Code 或 Codex。裝錯時看板只會顯示「目前沒有 session」。
 - `PostToolUse` 每次工具呼叫都會啟動一次 Python。
 - session 沒有正常結束（例如直接關掉視窗）時不會觸發 `SessionEnd`，狀態檔會留下來，隔天 00:00 之後才從看板消失。
@@ -161,6 +166,8 @@ go build -o ..\AgentStatus.exe .
 | Claude Code 桌面版實際觸發 `update_plan` | 已驗證：本 repo 的開發 session 送出 7 步清單後，狀態檔存進 7 步，看板顯示 5/7、71% |
 | Codex 對話標題 | 已驗證：`TestCodexTitles` PASS（後出現的同 id 覆蓋前面、壞行略過、檔案不存在回空）；正式資料下 Codex 分頁顯示「用中文狠狠吐槽我」「整合 80/20 工作效率原則」，與 Codex 桌面版一致 |
 | `README.md` 當專案目的 | 已驗證：`TestReadmeGoal` PASS（BOM、標題、圖片、程式碼區塊、清單、表格、引言、HTML、截句、120 字上限、沒有檔案）；正式資料下 Lang_analy 與本 repo 都讀出第一句 |
+| README 沒有目的時提示 agent 補寫 | 已驗證：模擬 payload 13 項斷言 PASS（只提示一次、`Stop` 不提示、只有標題清單程式碼仍提示、有目的或有 `.agent-goal` 不提示、排除目錄不提示）；在沒有 README 的測試專案用 `claude -p` 送一句話，agent 回答後新建 `README.md` 並寫入一句目的 |
+| Codex 收到補寫提示 | 已寫未驗證 |
 | 左清單右詳情畫面 | 已驗證：用正式資料在瀏覽器看過淺色、深色、375px 寬，統計卡篩選與清除篩選都操作過 |
 | `blocked`、`stale` 在看板上的呈現 | 已寫未驗證：新版畫面還沒有出現過這兩種狀態的 session |
 | `.agent-goal` 在實際 session 的顯示 | 已寫未驗證：只跑過模擬 payload |

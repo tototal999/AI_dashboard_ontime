@@ -2,7 +2,8 @@
 """Claude Code / Codex hook: write per-session status file for AgentStatus.exe.
 
 Usage (from hooks config):  python agent_status_hook.py <claude|codex> <EventName>
-Reads hook JSON payload from stdin. Never prints, always exits 0.
+Reads hook JSON payload from stdin. Always exits 0. Prints only once per
+session, on UserPromptSubmit, when the project README.md has no goal.
 """
 import json
 import os
@@ -43,6 +44,45 @@ def read_goal(cwd):
     except Exception:
         pass
     return ""
+
+
+HOME = os.path.expanduser("~")
+# Tool folders and Codex auto-created chat folders are not projects.
+NO_README_DIRS = [os.path.join(HOME, d) for d in (".claude", ".codex", os.path.join("Documents", "Codex"))]
+
+GOAL_PROMPT = (
+    "[Agent Status] 此專案的 README.md 沒有專案目的。"
+    "完成使用者這次的要求後，請依你對這個專案的了解，在 README.md 第一個標題下補一段一句話的專案目的"
+    "（寫成一般段落，不要用清單或表格）；README.md 不存在就新建，只放標題與這一段。"
+    "不清楚專案在做什麼時，先問使用者，不要猜。"
+)
+
+
+def readme_goal(cwd):
+    # Same rule as readmeGoal in main.go: first body paragraph line.
+    try:
+        with open(os.path.join(cwd, "README.md"), encoding="utf-8-sig") as f:
+            in_code = False
+            for line in f:
+                line = line.strip()
+                if line.startswith("```"):
+                    in_code = not in_code
+                    continue
+                if in_code or not line or line[0] in "#![<>|-*+":
+                    continue
+                return line
+    except Exception:
+        pass
+    return ""
+
+
+def needs_goal_prompt(cwd):
+    if not os.path.isdir(cwd) or os.path.normcase(os.path.abspath(cwd)) == os.path.normcase(HOME):
+        return False
+    c = os.path.normcase(os.path.abspath(cwd))
+    if any(c == os.path.normcase(d) or c.startswith(os.path.normcase(d) + os.sep) for d in NO_README_DIRS):
+        return False
+    return not read_goal(cwd) and not readme_goal(cwd)
 
 
 def norm_status(s):
@@ -130,6 +170,8 @@ def main():
         goal = read_goal(cwd)
     else:
         goal = old.get("goal", "")
+    goal_prompted = bool(old.get("goal_prompted"))
+    prompt_now = event == "UserPromptSubmit" and not goal_prompted and needs_goal_prompt(cwd)
     steps = old.get("steps") or []
     if event == "PostToolUse":
         try:
@@ -147,6 +189,7 @@ def main():
         "label": session_id[-6:],
         "goal": goal,
         "steps": steps,
+        "goal_prompted": goal_prompted or prompt_now,
     }
 
     os.makedirs(STATUS_DIR, exist_ok=True)
@@ -154,6 +197,10 @@ def main():
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False)
     os.replace(tmp, path)
+
+    if prompt_now:
+        out = {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": GOAL_PROMPT}}
+        sys.stdout.buffer.write(json.dumps(out, ensure_ascii=False).encode("utf-8"))
 
 
 if __name__ == "__main__":
