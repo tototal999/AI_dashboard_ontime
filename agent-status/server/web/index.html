@@ -35,7 +35,11 @@
   button { font: inherit; }
   button:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 
-  header { max-width: 1280px; margin: 0 auto; padding: 24px 24px 8px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .shell { display: grid; grid-template-columns: 300px 1fr; min-height: 100vh; }
+  aside { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; background: var(--surface); border-right: 1px solid var(--border); }
+  aside .brand { padding: 24px 20px 12px; }
+  .content { min-width: 0; }
+  header { max-width: 1280px; padding: 24px 24px 8px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
   h1 { margin: 0; font-size: 24px; font-weight: 700; color: var(--navy); display: flex; align-items: center; gap: 10px; }
   h1 .mark { width: 28px; height: 28px; border-radius: 8px; background: var(--navy); display: inline-flex; align-items: center; justify-content: center; }
   h1 .mark svg { width: 16px; height: 16px; color: var(--bg); }
@@ -56,7 +60,7 @@
   .seg button.active { background: var(--navy); color: var(--bg); font-weight: 600; }
   .count { min-width: 20px; padding: 0 6px; border-radius: 10px; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; color: #fff; background: var(--d-blocked); }
 
-  main { max-width: 1280px; margin: 0 auto; padding: 12px 24px 40px; }
+  main { max-width: 1280px; padding: 12px 24px 40px; }
   #offline { background: var(--c-blocked); color: var(--text); border-radius: 12px; padding: 10px 16px; margin-bottom: 16px; font-weight: 600; }
 
   .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
@@ -71,14 +75,13 @@
   .stat.running { --card: var(--c-running); }
   .stat.stale { --card: var(--c-stale); }
 
-  .layout { display: grid; grid-template-columns: 360px 1fr; gap: 20px; align-items: start; }
   .panel { background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); border: 1px solid var(--border); }
   .panel-head { padding: 16px 20px 8px; display: flex; align-items: baseline; gap: 10px; }
   .panel-head h2 { margin: 0; font-size: 16px; font-weight: 700; }
   .panel-head .sub { color: var(--muted); font-size: 12px; }
   .panel-head .clear { margin-left: auto; border: 0; background: none; color: var(--d-running); cursor: pointer; font-size: 12px; padding: 0; }
 
-  #list { padding: 4px 8px 10px; max-height: calc(100vh - 290px); min-height: 200px; overflow-y: auto; }
+  #list { padding: 4px 8px 10px; flex: 1; overflow-y: auto; }
   .item { width: 100%; text-align: left; display: grid; grid-template-columns: 10px 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--text); cursor: pointer; }
   .item:hover { background: var(--hover); }
   .item.sel { background: var(--sel); }
@@ -129,8 +132,10 @@
   .no-steps { margin-top: 20px; padding: 28px; text-align: center; color: var(--muted); border: 1px dashed var(--border); border-radius: 12px; }
 
   @media (max-width: 900px) {
-    .layout { grid-template-columns: 1fr; }
-    #list { max-height: 320px; }
+    .shell { grid-template-columns: 1fr; }
+    aside { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+    aside .brand { padding: 16px 16px 4px; }
+    #list { max-height: 260px; }
   }
   @media (max-width: 640px) {
     header { padding: 16px 16px 4px; gap: 12px; }
@@ -147,8 +152,14 @@
 </style>
 </head>
 <body>
+<div class="shell">
+<aside>
+  <div class="brand"><h1><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M4 18V10M10 18V6M16 18v-5M22 18H2"/></svg></span>Agent Status</h1></div>
+  <div class="panel-head"><h2>Sessions</h2><span class="sub" id="list-sub"></span><button class="clear" id="clear-filter" onclick="toggleFilter(filterState)" hidden>清除篩選</button></div>
+  <div id="list"></div>
+</aside>
+<div class="content">
 <header>
-  <h1><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M4 18V10M10 18V6M16 18v-5M22 18H2"/></svg></span>Agent Status</h1>
   <nav class="seg">
     <button data-tool="claude" onclick="selectTool('claude')">Claude Code<span class="count" id="todo-claude" hidden></span></button>
     <button data-tool="codex" onclick="selectTool('codex')">Codex<span class="count" id="todo-codex" hidden></span></button>
@@ -173,14 +184,10 @@
     <button class="stat stale" data-state="stale" onclick="toggleFilter('stale')"><div class="name">可能已中斷</div><div class="num" id="cnt-stale">0</div><div class="hint">點一下只看這類</div></button>
   </div>
 
-  <div class="layout">
-    <section class="panel">
-      <div class="panel-head"><h2>Sessions</h2><span class="sub" id="list-sub"></span><button class="clear" id="clear-filter" onclick="toggleFilter(filterState)" hidden>清除篩選</button></div>
-      <div id="list"></div>
-    </section>
-    <section class="panel" id="detail"></section>
-  </div>
+  <section class="panel" id="detail"></section>
 </main>
+</div>
+</div>
 
 <script>
 const STATE_TEXT = { blocked: "卡住等人", waiting: "等你下一步", running: "執行中", stale: "可能已中斷" };
