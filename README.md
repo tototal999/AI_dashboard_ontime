@@ -52,7 +52,7 @@ agent 沒有建立待辦清單時（短任務常常不建），右邊只顯示�
 
 頁面分成 Claude Code 與 Codex 兩個分頁，統計卡與清單只算目前分頁的 session。分頁名稱旁的數字是該工具 `blocked` 加 `waiting` 的筆數，0 時不顯示。瀏覽器分頁標題顯示兩個工具合計的筆數。
 
-頁面每 3 秒自動重新取得資料，標題列的重新整理按鈕可以立刻取一次。配色是淺色系（淡紫、淡黃、淡藍、淡粉統計卡，深藍強調色），所有樣式與圖示都內嵌在 `index.html`，不連外部網址。左邊清單的右緣可以拖拉調整寬度，範圍 200 到 600px，雙擊右緣還原成 300px；寬度 900px 以下時清單移到上方，不能拖拉。選過的分頁、深淺色、清單寬度、釘選、摺疊與關閉狀態記在瀏覽器的 `localStorage`（`agent_tool`、`dark_mode`、`side_width`、`pinned_sessions`、`list_collapsed`、`hidden_sessions`）；深淺色沒選過時跟著 Windows 設定。
+頁面每 3 秒自動重新取得資料，標題列的重新整理按鈕可以立刻取一次。配色是淺色系（淡紫、淡黃、淡藍、淡粉統計卡，深藍強調色），統計卡與狀態標籤另有同狀態的色點，所有樣式與圖示都內嵌在 `index.html`，不連外部網址。左邊清單的右緣可以拖拉調整寬度，範圍 200 到 600px，雙擊右緣還原成 300px；寬度 900px 以下時清單移到上方，不能拖拉。選過的分頁、深淺色、清單寬度、釘選、摺疊與關閉狀態記在瀏覽器的 `localStorage`（`agent_tool`、`dark_mode`、`side_width`、`pinned_sessions`、`list_collapsed`、`hidden_sessions`）；深淺色沒選過時跟著 Windows 設定。
 
 ### 下一步按鈕
 
@@ -235,7 +235,7 @@ python agent-status\hook\test_hook.py
 | Claude Code 實際觸發 hook | 已驗證：`UserPromptSubmit` 後出現狀態檔 |
 | `Notification`、`SessionEnd` 在 Claude Code 下的行為 | 已寫未驗證 |
 | Codex 的 hook 設定 | 已驗證：在 Codex 桌面版「設定 → Hooks」信任六筆 hook 後，Codex session 的 `Stop` 寫出 `codex-*.json`，看板 Codex 分頁顯示該筆 |
-| Codex 的 `UserPromptSubmit`、`PostToolUse`、`SessionEnd` | 已寫未驗證：只看到 `Stop` 的結果 |
+| Codex 的 `UserPromptSubmit`、`PostToolUse`、`SessionEnd` | 已驗證：codex-cli 0.169.0 用 `codex exec` 跑一次真實對話，側錄狀態檔依序為 `SessionStart`(waiting)、`UserPromptSubmit`(running)、`PostToolUse`(running)、`Stop`(waiting)，結束後狀態檔被刪除 |
 | Codex 掛上 `PermissionRequest` 後是否仍詢問核准 | 已驗證：使用者在 Codex 桌面版實際執行需要核准的指令，回報正常 |
 | 「今天 00:00 之後」的顯示範圍 | 已驗證：`go test` PASS；同一支測試跑改版前的 `main.go` 為 FAIL（7 筆只回 5 筆） |
 | `AgentStatus.exe` 執行結果 | 已驗證：只聽 `127.0.0.1:47100`，頁面、共用 UI 檔、`/api/status` 都回 200，列出的 session 與狀態檔一致 |
@@ -244,14 +244,15 @@ python agent-status\hook\test_hook.py
 | Codex 對話標題 | 已驗證：`TestCodexTitles` PASS（後出現的同 id 覆蓋前面、壞行略過、檔案不存在回空）；正式資料下 Codex 分頁顯示「用中文狠狠吐槽我」「整合 80/20 工作效率原則」，與 Codex 桌面版一致 |
 | `README.md` 當專案目的 | 已驗證：`TestReadmeGoal` PASS（BOM、標題、圖片、程式碼區塊、清單、表格、引言、HTML、截句、120 字上限、沒有檔案）；正式資料下 Lang_analy 與本 repo 都讀出第一句 |
 | README 沒有目的時提示 agent 補寫 | 已驗證：模擬 payload 13 項斷言 PASS（只提示一次、`Stop` 不提示、只有標題清單程式碼仍提示、有目的或有 `.agent-goal` 不提示、排除目錄不提示）；在沒有 README 的測試專案用 `claude -p` 送一句話，agent 回答後新建 `README.md` 並寫入一句目的 |
-| Codex 收到補寫提示 | 已寫未驗證 |
+| Codex 收到補寫提示 | 已驗證：同一次 `codex exec` 在沒有 README 的資料夾，`UserPromptSubmit` 後 `goal_prompted` 變 true，Codex 回覆提到要補 `README.md` |
 | `.agent-docs` 文件連結 | 已驗證：`TestAgentDocs`、`TestDocHandler` PASS（BOM、註解與壞行略過、`.md` 換成同名 `.html`、缺檔、中文與空白跳脫、`..` 與 `%5C` 越界、`.exe`、資料夾、不認得的 session 都回 404）；正式看板上用測試專案點開 `.html` 與 `.md` 連結，內容與中文都正常 |
 | 下一步的抽取 | 已驗證：模擬 payload 9 項斷言 PASS（取最後一行「下一步：」、`**` 與反引號、`PostToolUse` 保留、送話清除、超過 256KB 的 transcript、沒有下一步、transcript 不存在、Codex `last_assistant_message`、`Notification`、`PermissionRequest`）；用本 repo 開發 session 的真實 transcript 抽出上一輪的下一步 |
-| 詳情卡的下一步按鈕 | 已驗證：在 1280 寬的瀏覽器注入下一步資料，面板開在按鈕正下方、右緣對齊，「複製」後剪貼簿內容與那一句相同（內嵌瀏覽器拒絕 Clipboard API，走 `execCommand` 備援）；375px 寬未驗證 |
+| 詳情卡的下一步按鈕 | 已驗證：在 1280 寬的瀏覽器注入下一步資料，面板開在按鈕正下方、右緣對齊，「複製」後剪貼簿內容與那一句相同（內嵌瀏覽器拒絕 Clipboard API，走 `execCommand` 備援）；375px 寬面板落在 16–359px、沒有水平捲軸 |
+| 詳情卡標題列換行 | 已驗證：原本標題區塊 `flex:1` 基準寬 0，375px 寬時標題截斷、路徑擠成約 73px 寬。改成 `flex:1 1 220px` 後，375px 寬標題與路徑各佔 309px、狀態標籤與下一步按鈕換到下一行、面板開在按鈕下方，沒有水平捲軸；1280 寬仍是同一行 |
 | 只接受本機 Host | 已驗證：`TestLocalOnly` 改前 5 筆 FAIL、改後 PASS（`127.0.0.1:47100`、`localhost:47100` 放行；外來網域、只有 IP 沒有 port、空白都回 403） |
 | session 的專案目錄不跟著 cd 移動 | 已驗證：`test_hook.py` 改前 4 項 FAIL（含切到子目錄後誤送補寫 README 的提示），改後 PASS |
 | 兩支 hook 同時寫同一個狀態檔 | 已驗證：hook 從讀舊檔到寫新檔之間鎖住 `<狀態檔>.lock`。`test_hook.py` 先拿住鎖再啟動 hook，改前 hook 不等鎖直接寫（FAIL），改後 hook 等到鎖放開才寫，且保留另一方寫入的步驟（PASS）。另有 30 輪隨機排程的平行測試，它只能當補充，無法證明不會覆寫 |
-| Codex 的 `Stop` 是否帶 `last_assistant_message` | 已寫未驗證 |
+| Codex 的 `Stop` 是否帶 `last_assistant_message` | 已驗證：`codex exec` 的 `Stop` 後狀態檔 `next_action` 為回覆最後一行「下一步：」的內容 |
 | 開發文件自動尋找 | 已驗證：`TestProjectDocs` PASS（最淺優先、最新優先、`.md` 換 `.html`、`.agent-docs` 覆蓋、其他組、缺、略過資料夾與 `.old`／`-review`、3 層深度、排除目錄）；正式資料下 Lang_analy 沒寫 `.agent-docs` 也找到架構圖、2 份流程圖與開發步驟，自動開立PR第一階段 7 個連結都回 200，`/api/status` 80ms |
 | `docs\index.html` 連結 | 已驗證：原本 `http.ServeFile` 把 `…/index.html` 轉址成資料夾而回 404；`TestDocHandler` 先跑出 301 FAIL，改用 `http.ServeContent` 後 PASS |
 | 略過 Codex 背景工作 | 已驗證：`test_hook.py` 用 cwd 在 Codex 安裝目錄的 payload 送 4 種事件，改前寫出狀態檔與 lock 檔（FAIL），改後都沒有（PASS）；名稱相近的 `OpenAI\CodexProjects` 仍會記錄 |
@@ -260,7 +261,8 @@ python agent-status\hook\test_hook.py
 | 搜尋、釘選、摺疊 | 已驗證：1280 寬的瀏覽器搜尋 `erp` 只剩 1 筆、標題顯示「1 / 3 筆」，查無結果有提示，清空後回 3 筆；點圖釘後出現「已釘選 · 1」「其他 · 2」兩組，不會改變目前選取；摺起「其他」後重新整理仍是摺起，預設選到看得到的那筆；取消釘選後回到不分組；375px 寬沒有水平捲軸、圖釘一律顯示 |
 | 拖拉調整左邊清單寬度 | 已驗證：1280 寬的瀏覽器從 300px 拖到 450px，重新整理後仍是 450px；超出範圍時停在 200px 與 600px；雙擊還原 300px 並清掉 `side_width`；375px 寬看不到分隔線、沒有水平捲軸 |
 | 左清單右詳情畫面 | 已驗證：用正式資料在瀏覽器看過淺色、深色、375px 寬，統計卡篩選與清除篩選都操作過 |
-| `blocked`、`stale` 在看板上的呈現 | 已寫未驗證：新版畫面還沒有出現過這兩種狀態的 session |
+| 版面整理（unslop：保留原配色） | 已驗證：色碼與 v1.4.0 的 `index.html` 完全相同；字重只剩 400／500／600、字級 6 種、間距在 4px 格線、圖示 16px 線寬 1.5、步驟圖示改 SVG。`go test` PASS、重編後首頁回 200；375px 淺色與深色看過，沒有水平捲軸。1280 寬只在灰階試作版量過尺寸，換回原配色後沒有重看 |
+| `blocked`、`stale` 在看板上的呈現 | `blocked` 已驗證：用 hook 寫入 `PermissionRequest`（tool `Bash`）的測試 session，看板「卡住等人」計 1、詳情卡標「卡住等人」、下一步面板顯示「核准 Bash」，測完以 `SessionEnd` 刪除。這是模擬 payload，不是 agent 真的停在核准畫面。`stale` 未驗證 |
 | `.agent-goal` 在實際 session 的顯示 | 已寫未驗證：只跑過模擬 payload |
 | Codex `update_plan` 產生步驟 | 已寫未驗證 |
 | `AgentStatus.exe` 與 `main.go` 是否一致 | 已驗證：用 Go 1.27.4 從 repo 內的 `main.go` 重編，`go test` PASS（含 `goal`、`steps` 欄位解析） |
