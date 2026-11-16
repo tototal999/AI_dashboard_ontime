@@ -44,7 +44,7 @@ agent 沒有建立待辦清單時（短任務常常不建），右邊只顯示�
 
 頁面分成 Claude Code 與 Codex 兩個分頁，統計卡與清單只算目前分頁的 session。分頁名稱旁的數字是該工具 `blocked` 加 `waiting` 的筆數，0 時不顯示。瀏覽器分頁標題顯示兩個工具合計的筆數。
 
-頁面每 3 秒自動重新取得資料，標題列的重新整理按鈕可以立刻取一次。配色是淺色系（淡紫、淡黃、淡藍、淡粉統計卡，深藍強調色），所有樣式與圖示都內嵌在 `index.html`，不連外部網址。選過的分頁與深淺色記在瀏覽器的 `localStorage`（`agent_tool`、`dark_mode`）；深淺色沒選過時跟著 Windows 設定。
+頁面每 3 秒自動重新取得資料，標題列的重新整理按鈕可以立刻取一次。配色是淺色系（淡紫、淡黃、淡藍、淡粉統計卡，深藍強調色），所有樣式與圖示都內嵌在 `index.html`，不連外部網址。左邊清單的右緣可以拖拉調整寬度，範圍 200 到 600px，雙擊右緣還原成 300px；寬度 900px 以下時清單移到上方，不能拖拉。選過的分頁、深淺色與清單寬度記在瀏覽器的 `localStorage`（`agent_tool`、`dark_mode`、`side_width`）；深淺色沒選過時跟著 Windows 設定。
 
 ### 下一步按鈕
 
@@ -120,6 +120,8 @@ README 第一段寫的不是目的時，放一個 `.agent-goal` 蓋過它。
 `.agent-goal` 與 README 目的都沒有時，hook 在 `UserPromptSubmit` 對該 session 的 agent 送出一段提示：完成這次要求後，在 `README.md` 第一個標題下補一句專案目的；檔案不存在就新建；不清楚專案在做什麼就先問使用者。同一個 session 只提示一次，狀態檔用 `goal_prompted` 記錄。下列目錄不提示：使用者目錄本身、`%USERPROFILE%\.claude`、`%USERPROFILE%\.codex`、`%USERPROFILE%\Documents\Codex`（Codex 桌面版自動建立的對話資料夾）。
 
 這是 hook 唯一會輸出內容的情況，格式是 `hookSpecificOutput.additionalContext`。
+
+cwd 在 `%LOCALAPPDATA%\OpenAI\Codex` 底下的 session，hook 不寫狀態檔。那是 Codex 桌面版在背景跑的工作，cwd 是它自己的安裝目錄，`session_index.jsonl` 與 `sessions` 底下都沒有它的紀錄，看板上只會顯示一串沒有名稱的 id，而且它不會等你回應。
 
 `SessionEnd` 會刪掉該 session 的狀態檔。只顯示今天 00:00（本機時間）之後更新過的 session。更早的狀態檔不顯示，但不會被刪除。
 
@@ -233,6 +235,8 @@ python agent-status\hook\test_hook.py
 | Codex 的 `Stop` 是否帶 `last_assistant_message` | 已寫未驗證 |
 | 開發文件自動尋找 | 已驗證：`TestProjectDocs` PASS（最淺優先、最新優先、`.md` 換 `.html`、`.agent-docs` 覆蓋、其他組、缺、略過資料夾與 `.old`／`-review`、3 層深度、排除目錄）；正式資料下 Lang_analy 沒寫 `.agent-docs` 也找到架構圖、2 份流程圖與開發步驟，自動開立PR第一階段 7 個連結都回 200，`/api/status` 80ms |
 | `docs\index.html` 連結 | 已驗證：原本 `http.ServeFile` 把 `…/index.html` 轉址成資料夾而回 404；`TestDocHandler` 先跑出 301 FAIL，改用 `http.ServeContent` 後 PASS |
+| 略過 Codex 背景工作 | 已驗證：`test_hook.py` 用 cwd 在 Codex 安裝目錄的 payload 送 4 種事件，改前寫出狀態檔與 lock 檔（FAIL），改後都沒有（PASS）；名稱相近的 `OpenAI\CodexProjects` 仍會記錄 |
+| 拖拉調整左邊清單寬度 | 已驗證：1280 寬的瀏覽器從 300px 拖到 450px，重新整理後仍是 450px；超出範圍時停在 200px 與 600px；雙擊還原 300px 並清掉 `side_width`；375px 寬看不到分隔線、沒有水平捲軸 |
 | 左清單右詳情畫面 | 已驗證：用正式資料在瀏覽器看過淺色、深色、375px 寬，統計卡篩選與清除篩選都操作過 |
 | `blocked`、`stale` 在看板上的呈現 | 已寫未驗證：新版畫面還沒有出現過這兩種狀態的 session |
 | `.agent-goal` 在實際 session 的顯示 | 已寫未驗證：只跑過模擬 payload |

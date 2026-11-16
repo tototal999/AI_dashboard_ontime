@@ -10,6 +10,11 @@
     const m = localStorage.getItem("dark_mode");
     if (m === "1" || (m === null && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.dataset.theme = "dark";
   } catch (_) {}
+  // Sidebar width the user dragged to last time.
+  try {
+    const w = Number(localStorage.getItem("side_width"));
+    if (w >= 200 && w <= 600) document.documentElement.style.setProperty("--side-w", w + "px");
+  } catch (_) {}
 </script>
 <style>
   :root {
@@ -35,7 +40,9 @@
   button { font: inherit; }
   button:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 
-  .shell { display: grid; grid-template-columns: 300px 1fr; min-height: 100vh; }
+  .shell { display: grid; grid-template-columns: var(--side-w, 300px) 1fr; min-height: 100vh; }
+  .resizer { position: absolute; top: 0; right: -3px; width: 6px; height: 100%; cursor: col-resize; z-index: 5; }
+  .resizer:hover, .resizer.drag { background: var(--navy); opacity: .3; }
   aside { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; background: var(--surface); border-right: 1px solid var(--border); }
   aside .brand { padding: 24px 20px 12px; }
   .content { min-width: 0; }
@@ -152,6 +159,7 @@
     aside { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--border); }
     aside .brand { padding: 16px 16px 4px; }
     #list { max-height: 260px; }
+    .resizer { display: none; }
   }
   @media (max-width: 640px) {
     header { padding: 16px 16px 4px; gap: 12px; }
@@ -172,6 +180,7 @@
   <div class="brand"><h1><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M4 18V10M10 18V6M16 18v-5M22 18H2"/></svg></span>Agent Status</h1></div>
   <div class="panel-head"><h2>Sessions</h2><span class="sub" id="list-sub"></span><button class="clear" id="clear-filter" onclick="toggleFilter(filterState)" hidden>清除篩選</button></div>
   <div id="list"></div>
+  <div class="resizer" id="resizer" title="拖拉調整寬度，雙擊還原"></div>
 </aside>
 <div class="content">
 <header>
@@ -435,6 +444,34 @@ function manualRefresh() {
 }
 
 render();
+// Drag the sidebar's right edge to resize it (200-600px); the width is kept in localStorage.
+// Double-click the edge to go back to 300px.
+function setSideWidth(w) {
+  w = Math.min(600, Math.max(200, Math.round(w)));
+  document.documentElement.style.setProperty("--side-w", w + "px");
+  return w;
+}
+const resizer = document.getElementById("resizer");
+resizer.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  resizer.setPointerCapture(e.pointerId);
+  resizer.classList.add("drag");
+  const move = ev => setSideWidth(ev.clientX);
+  const up = ev => {
+    resizer.removeEventListener("pointermove", move);
+    resizer.removeEventListener("pointerup", up);
+    resizer.classList.remove("drag");
+    const w = setSideWidth(ev.clientX);
+    try { localStorage.setItem("side_width", w); } catch (_) {}
+  };
+  resizer.addEventListener("pointermove", move);
+  resizer.addEventListener("pointerup", up);
+});
+resizer.addEventListener("dblclick", () => {
+  document.documentElement.style.removeProperty("--side-w");
+  try { localStorage.removeItem("side_width"); } catch (_) {}
+});
+
 refresh();
 setInterval(refresh, 3000);
 </script>

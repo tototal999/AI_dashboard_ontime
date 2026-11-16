@@ -51,6 +51,13 @@ def read_goal(cwd):
 HOME = os.path.expanduser("~")
 # Tool folders and Codex auto-created chat folders are not projects.
 NO_README_DIRS = [os.path.join(HOME, d) for d in (".claude", ".codex", os.path.join("Documents", "Codex"))]
+# Codex desktop runs background work (no thread, no rollout) with cwd in its install folder.
+CODEX_INSTALL_DIR = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.join(HOME, "AppData", "Local"), "OpenAI", "Codex")
+
+
+def under(path, root):
+    p, r = os.path.normcase(os.path.abspath(path)), os.path.normcase(os.path.abspath(root))
+    return p == r or p.startswith(r + os.sep)
 
 GOAL_PROMPT = (
     "[Agent Status] 此專案的 README.md 沒有專案目的。"
@@ -200,6 +207,8 @@ def main():
 
     state = STATE_BY_EVENT.get(event)
     if state is None:
+        return
+    if payload.get("cwd") and under(payload["cwd"], CODEX_INSTALL_DIR):
         return
 
     # Two hooks of one session can run at once (update_plan next to another tool call).

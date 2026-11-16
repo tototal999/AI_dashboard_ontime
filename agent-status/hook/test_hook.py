@@ -197,5 +197,15 @@ with open(os.path.join(d, "claude-k1.json.lock"), "a+") as lk:
 p.wait()
 check("after the lock is released, hook keeps the other writer's steps", "新", state("claude", "k1")["steps"][0]["content"])
 
+# Codex desktop runs background work with cwd in its own install folder; not a user session.
+codex_bin = os.path.join(os.environ["LOCALAPPDATA"], "OpenAI", "Codex", "bin", "5449c1f0f26f1f98")
+for ev in ("SessionStart", "UserPromptSubmit", "PostToolUse", "Stop"):
+    run("codex", ev, {"session_id": "bg1", "cwd": codex_bin, "tool_name": "shell", "tool_input": {}})
+check("Codex install folder: no status file", False, os.path.exists(os.path.join(d, "codex-bg1.json")))
+check("Codex install folder: no lock file", False, os.path.exists(os.path.join(d, "codex-bg1.json.lock")))
+look_alike = os.path.join(os.environ["LOCALAPPDATA"], "OpenAI", "CodexProjects", "p")
+run("codex", "Stop", {"session_id": "bg2", "cwd": look_alike})
+check("similar folder name still recorded", True, os.path.exists(os.path.join(d, "codex-bg2.json")))
+
 print("FAILS:", fails)
 sys.exit(1 if fails else 0)
