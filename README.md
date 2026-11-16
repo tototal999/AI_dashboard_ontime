@@ -29,7 +29,15 @@ Claude Code 或 Codex 觸發 hook 事件時，會執行 `agent-status\hook\agent
 
 左邊是 session 清單。Codex session 顯示 Codex 桌面版的對話標題，`AgentStatus.exe` 每次回傳資料時從 `%USERPROFILE%\.codex\session_index.jsonl` 讀取（設了 `CODEX_HOME` 就讀那裡），所以在 Codex 改名後下一次重新整理就會反映；找不到標題時，以及所有 Claude Code session，顯示 cwd 最後一層資料夾名稱。色點代表狀態，有步驟清單的 session 下方多一條進度條。排序依上表順序，同一種狀態裡最近更新的排前面。
 
-點左邊一筆，右邊顯示該 session 的詳情。沒點過時預設選第一筆 `blocked`，沒有 `blocked` 就選第一筆。
+清單上方的搜尋框依名稱、路徑、分支、id 篩選目前分頁的 session，不分大小寫；搜尋時清單標題顯示「符合筆數 / 總筆數」。
+
+滑鼠移到一筆 session 上，右側會出現圖釘與 X 兩個按鈕。
+
+X 把該筆從清單關閉。它只影響看板，不會結束 Claude Code 或 Codex 的 session。關閉的 session 不出現在清單、統計卡、分頁數字與瀏覽器分頁標題的筆數裡，清單標題會顯示「已關閉 N」。搜尋時會連關閉的 session 一起找，找到的那筆標「已關閉」並淡化顯示，X 換成還原按鈕，點了就回到清單。
+
+圖釘按鈕點了就釘選。有釘選的 session 時，清單分成「已釘選」與「其他」兩組，點組標題可以摺起來或展開。沒有任何釘選時，清單不分組。
+
+點左邊一筆，右邊顯示該 session 的詳情。沒點過時，從看得到的項目裡預設選第一筆 `blocked`，沒有 `blocked` 就選第一筆；摺起來的組裡的 session 不會被預設選中。
 
 | 右邊欄位 | 資料來源 |
 |---|---|
@@ -44,7 +52,7 @@ agent 沒有建立待辦清單時（短任務常常不建），右邊只顯示�
 
 頁面分成 Claude Code 與 Codex 兩個分頁，統計卡與清單只算目前分頁的 session。分頁名稱旁的數字是該工具 `blocked` 加 `waiting` 的筆數，0 時不顯示。瀏覽器分頁標題顯示兩個工具合計的筆數。
 
-頁面每 3 秒自動重新取得資料，標題列的重新整理按鈕可以立刻取一次。配色是淺色系（淡紫、淡黃、淡藍、淡粉統計卡，深藍強調色），所有樣式與圖示都內嵌在 `index.html`，不連外部網址。左邊清單的右緣可以拖拉調整寬度，範圍 200 到 600px，雙擊右緣還原成 300px；寬度 900px 以下時清單移到上方，不能拖拉。選過的分頁、深淺色與清單寬度記在瀏覽器的 `localStorage`（`agent_tool`、`dark_mode`、`side_width`）；深淺色沒選過時跟著 Windows 設定。
+頁面每 3 秒自動重新取得資料，標題列的重新整理按鈕可以立刻取一次。配色是淺色系（淡紫、淡黃、淡藍、淡粉統計卡，深藍強調色），所有樣式與圖示都內嵌在 `index.html`，不連外部網址。左邊清單的右緣可以拖拉調整寬度，範圍 200 到 600px，雙擊右緣還原成 300px；寬度 900px 以下時清單移到上方，不能拖拉。選過的分頁、深淺色、清單寬度、釘選、摺疊與關閉狀態記在瀏覽器的 `localStorage`（`agent_tool`、`dark_mode`、`side_width`、`pinned_sessions`、`list_collapsed`、`hidden_sessions`）；深淺色沒選過時跟著 Windows 設定。
 
 ### 下一步按鈕
 
@@ -75,6 +83,17 @@ agent 的回覆沒有「下一步：」那一行時，面板顯示「這個 sess
 | 圖 | 架構圖 | 檔名含「架構」或 `architecture` 的 `.html` | 最新的 3 份 |
 | 圖 | 流程圖 | 檔名含「流程」或 `flow` 的 `.html` | 最新的 3 份 |
 | 圖 | 資料模型 | 檔名含「資料模型」、`erd`、`data-model`、`datamodel` 的 `.html` | 最新的 3 份 |
+
+「文件」組在 README 後面固定多一張 GitHub 卡片，資料全部來自本機 git，不連網：
+
+| 卡片內容 | 來源 |
+|---|---|
+| 連結與 repo 名稱 | `git remote get-url origin`，只認 github.com，換成 `https://github.com/<owner>/<repo>`；網址裡的帳號、密碼或 token 會去掉 |
+| 分支、領先／落後、未 commit 檔數 | `git status --porcelain=v2 --branch`；沒有 upstream 時顯示「沒有 upstream」 |
+| 最新 commit | `git log -1`：短 hash、訊息、多久以前 |
+| tag | `git describe --tags --abbrev=0`，HEAD 往回最近的 tag |
+
+origin 不在 github.com 時卡片顯示「沒有 GitHub remote」但仍列出本機資訊；專案不是 git repo 時顯示「不是 git repo」。git 指令以 `GIT_OPTIONAL_LOCKS=0` 執行，不會鎖住專案的 index；每個資料夾的結果快取 30 秒，所以剛 commit 或 push 後最多 30 秒才反映。
 
 檔名比對不分大小寫。自動尋找最多往下 3 層資料夾，最多看 5000 個檔案。它略過 `.git`、`node_modules`、`venv`、`.venv`、`__pycache__`、`old`、`archive`、`dist`、`build`、`bin`、`obj` 資料夾，也略過檔名含 `.old` 或 `-review` 的檔案。使用者目錄本身、`.claude`、`.codex`、`Documents\Codex` 不做自動尋找，只顯示 `.agent-docs` 寫的項目。
 
@@ -141,7 +160,7 @@ agent-status\
 ## 需求
 
 - Windows，`python` 在 `PATH` 上。
-- 要顯示分支名稱的話，`git` 也要在 `PATH` 上。
+- 要顯示分支名稱與 GitHub 卡片的話，`git` 也要在 `PATH` 上。
 
 ## 安裝
 
@@ -236,6 +255,9 @@ python agent-status\hook\test_hook.py
 | 開發文件自動尋找 | 已驗證：`TestProjectDocs` PASS（最淺優先、最新優先、`.md` 換 `.html`、`.agent-docs` 覆蓋、其他組、缺、略過資料夾與 `.old`／`-review`、3 層深度、排除目錄）；正式資料下 Lang_analy 沒寫 `.agent-docs` 也找到架構圖、2 份流程圖與開發步驟，自動開立PR第一階段 7 個連結都回 200，`/api/status` 80ms |
 | `docs\index.html` 連結 | 已驗證：原本 `http.ServeFile` 把 `…/index.html` 轉址成資料夾而回 404；`TestDocHandler` 先跑出 301 FAIL，改用 `http.ServeContent` 後 PASS |
 | 略過 Codex 背景工作 | 已驗證：`test_hook.py` 用 cwd 在 Codex 安裝目錄的 payload 送 4 種事件，改前寫出狀態檔與 lock 檔（FAIL），改後都沒有（PASS）；名稱相近的 `OpenAI\CodexProjects` 仍會記錄 |
+| GitHub 卡片 | 已驗證：`TestGithubRepo`、`TestGitInfo` 先對空殼跑出 FAIL，實作後 PASS（https、ssh、`git@`、帶 token 的網址、非 GitHub、github.com 開頭的假網域；領先 1、2 個未 commit 檔、中文 commit 訊息、tag、子資料夾、非 repo、沒有 upstream）；正式資料下本 repo 的分支、未 commit 數、commit、tag 與 git 指令結果一致，4 個顯示「不是 git repo」的專案 `git rev-parse` 都是 exit 128，沒有留下 `index.lock`；9 個資料夾第一次查詢 1.5 秒，快取命中 37 ms |
+| 用 X 關閉 session | 已驗證：10 筆時關掉第一筆，清單剩 9 筆、標題「9 筆 · 已關閉 1」，等你下一步、分頁數字、瀏覽器標題都從 9 變 8；搜尋它的名稱找得到，標「已關閉」、按鈕是還原；重新整理後仍是關閉；按還原後回到 10 筆；375px 寬按鈕一律顯示、不擋文字、沒有水平捲軸 |
+| 搜尋、釘選、摺疊 | 已驗證：1280 寬的瀏覽器搜尋 `erp` 只剩 1 筆、標題顯示「1 / 3 筆」，查無結果有提示，清空後回 3 筆；點圖釘後出現「已釘選 · 1」「其他 · 2」兩組，不會改變目前選取；摺起「其他」後重新整理仍是摺起，預設選到看得到的那筆；取消釘選後回到不分組；375px 寬沒有水平捲軸、圖釘一律顯示 |
 | 拖拉調整左邊清單寬度 | 已驗證：1280 寬的瀏覽器從 300px 拖到 450px，重新整理後仍是 450px；超出範圍時停在 200px 與 600px；雙擊還原 300px 並清掉 `side_width`；375px 寬看不到分隔線、沒有水平捲軸 |
 | 左清單右詳情畫面 | 已驗證：用正式資料在瀏覽器看過淺色、深色、375px 寬，統計卡篩選與清除篩選都操作過 |
 | `blocked`、`stale` 在看板上的呈現 | 已寫未驗證：新版畫面還沒有出現過這兩種狀態的 session |

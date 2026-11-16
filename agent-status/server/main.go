@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"encoding/json"
 	"fmt"
@@ -13,7 +14,9 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -38,7 +41,120 @@ type Session struct {
 	NextAction string `json:"next_action"` // the 下一步： line of the agent's last reply: what this session does next
 	Steps      []Step `json:"steps"`
 	Docs       []Doc  `json:"docs"`
+	Git        *GitInfo `json:"git,omitempty"` // nil when cwd is not in a git repo
 	AgeSeconds int64  `json:"age_seconds"`
+}
+
+// GitInfo is what local git says about the session's project; no network.
+type GitInfo struct {
+	Repo     string `json:"repo"` // owner/name on GitHub, "" when origin is not on github.com
+	URL      string `json:"url"`  // https://github.com/owner/name
+	Branch   string `json:"branch"`
+	Upstream bool   `json:"upstream"` // false: no upstream, so ahead/behind are unknown
+	Ahead    int    `json:"ahead"`
+	Behind   int    `json:"behind"`
+	Changes  int    `json:"changes"` // files with uncommitted changes, untracked included
+	Commit   string `json:"commit"`  // short hash of HEAD
+	Subject  string `json:"subject"`
+	Time     int64  `json:"time"` // HEAD commit time, unix seconds
+	Tag      string `json:"tag"`  // nearest tag reachable from HEAD
+}
+
+// githubRepo turns an origin URL into owner/name and its web page. Only github.com
+// counts. User and password in the URL (an embedded token) never reach the result.
+func githubRepo(remote string) (repo, url string) {
+	r := strings.TrimSpace(remote)
+	var path string
+	if strings.HasPrefix(r, "git@github.com:") {
+		path = strings.TrimPrefix(r, "git@github.com:")
+	} else {
+		u, err := neturl.Parse(r)
+		if err != nil || !strings.EqualFold(u.Hostname(), "github.com") {
+			return "", ""
+		}
+		path = strings.TrimPrefix(u.Path, "/")
+	}
+	path = strings.TrimSuffix(strings.TrimSuffix(path, "/"), ".git")
+	owner, name, ok := strings.Cut(path, "/")
+	if !ok || owner == "" || name == "" || strings.Contains(name, "/") {
+		return "", ""
+	}
+	return path, "https://github.com/" + path
+}
+
+// git runs one read-only git command in dir. GIT_OPTIONAL_LOCKS=0 keeps
+// "git status" from refreshing the index, so the board never takes index.lock.
+func git(dir string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
+	cmd.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0")
+	out, err := cmd.Output()
+	return strings.TrimRight(string(out), "\r\n"), err
+}
+
+// gitInfo reads branch, upstream distance, uncommitted files, HEAD and the
+// nearest tag from local git. nil when cwd is not inside a git repo.
+func gitInfo(cwd string) *GitInfo {
+	st, err := git(cwd, "status", "--porcelain=v2", "--branch")
+	if err != nil {
+		return nil
+	}
+	g := &GitInfo{}
+	for _, line := range strings.Split(st, "\n") {
+		switch {
+		case strings.HasPrefix(line, "# branch.head "):
+			g.Branch = strings.TrimPrefix(line, "# branch.head ")
+		case strings.HasPrefix(line, "# branch.upstream "):
+			g.Upstream = true
+		case strings.HasPrefix(line, "# branch.ab "):
+			f := strings.Fields(strings.TrimPrefix(line, "# branch.ab "))
+			if len(f) == 2 {
+				g.Ahead, _ = strconv.Atoi(strings.TrimPrefix(f[0], "+"))
+				g.Behind, _ = strconv.Atoi(strings.TrimPrefix(f[1], "-"))
+			}
+		case line != "" && !strings.HasPrefix(line, "#"):
+			g.Changes++
+		}
+	}
+	if remote, err := git(cwd, "remote", "get-url", "origin"); err == nil {
+		g.Repo, g.URL = githubRepo(remote)
+	}
+	if log, err := git(cwd, "log", "-1", "--format=%h%x1f%s%x1f%ct"); err == nil {
+		if f := strings.SplitN(log, "\x1f", 3); len(f) == 3 {
+			g.Commit, g.Subject = f[0], f[1]
+			g.Time, _ = strconv.ParseInt(f[2], 10, 64)
+		}
+	}
+	if tag, err := git(cwd, "describe", "--tags", "--abbrev=0"); err == nil {
+		g.Tag = tag
+	}
+	return g
+}
+
+// gitCache keeps gitInfo per folder for gitTTL; the page asks every 3 seconds
+// and each lookup runs four git commands.
+var gitCache = struct {
+	sync.Mutex
+	m map[string]gitEntry
+}{m: map[string]gitEntry{}}
+
+type gitEntry struct {
+	at   time.Time
+	info *GitInfo
+}
+
+const gitTTL = 30 * time.Second
+
+func cachedGitInfo(cwd string, now time.Time) *GitInfo {
+	gitCache.Lock()
+	defer gitCache.Unlock()
+	if e, ok := gitCache.m[cwd]; ok && now.Sub(e.at) < gitTTL {
+		return e.info
+	}
+	info := gitInfo(cwd)
+	gitCache.m[cwd] = gitEntry{now, info}
+	return info
 }
 
 type Doc struct {
@@ -463,6 +579,7 @@ func main() {
 			}
 			if sessions[i].Cwd != "" {
 				sessions[i].Docs = projectDocs(sessions[i], noAuto)
+				sessions[i].Git = cachedGitInfo(sessions[i].Cwd, time.Now())
 			}
 		}
 		json.NewEncoder(w).Encode(sessions)

@@ -111,6 +111,23 @@
   .item .bar { grid-column: 2 / 4; height: 4px; border-radius: 2px; background: var(--surface2); overflow: hidden; }
   .item .bar i { display: block; height: 100%; background: var(--navy); }
   .empty { text-align: center; color: var(--muted); padding: 40px 16px; }
+  .search { position: relative; margin: 0 16px 6px; }
+  .search svg { position: absolute; left: 10px; top: 9px; width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
+  .search input { width: 100%; box-sizing: border-box; height: 34px; padding: 0 10px 0 32px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface2); color: var(--text); font: inherit; font-size: 13px; }
+  .search input:focus { outline: 2px solid var(--navy); outline-offset: -1px; }
+  .group-head { width: 100%; display: flex; align-items: center; gap: 6px; padding: 10px 8px 4px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; text-align: left; }
+  .group-head svg { width: 12px; height: 12px; transition: transform .15s; }
+  .group-head.closed svg { transform: rotate(-90deg); }
+  .row { position: relative; }
+  .row .item .meta { padding-right: 56px; }
+  .acts { position: absolute; right: 8px; bottom: 6px; display: flex; gap: 2px; }
+  .pin, .close { width: 24px; height: 24px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; opacity: 0; }
+  .row:hover .pin, .row:hover .close, .pin.on, .pin:focus-visible, .close:focus-visible, .row.gone .close { opacity: 1; }
+  .pin.on { color: var(--navy); }
+  .pin:hover, .close:hover { background: var(--hover); }
+  .pin svg, .close svg { width: 14px; height: 14px; }
+  .row.gone .item { opacity: .55; }
+  @media (hover: none) { .pin, .close { opacity: 1; } }
 
   #detail { padding: 20px 24px 24px; }
   .d-top { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
@@ -132,6 +149,7 @@
   .doc .p { font-size: 12px; color: var(--muted); font-family: Consolas, "Cascadia Mono", monospace; word-break: break-all; }
   .doc.missing { border-style: dashed; }
   .doc.missing .val { color: var(--muted); font-weight: 400; }
+  .doc .g { font-size: 12px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .progress { margin-top: 20px; display: grid; grid-template-columns: 180px 1fr; gap: 24px; align-items: center; }
   .donut { position: relative; width: 180px; height: 180px; }
   .donut svg { width: 100%; height: 100%; transform: rotate(-90deg); }
@@ -179,6 +197,7 @@
 <aside>
   <div class="brand"><h1><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M4 18V10M10 18V6M16 18v-5M22 18H2"/></svg></span>Agent Status</h1></div>
   <div class="panel-head"><h2>Sessions</h2><span class="sub" id="list-sub"></span><button class="clear" id="clear-filter" onclick="toggleFilter(filterState)" hidden>清除篩選</button></div>
+  <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="search" type="search" placeholder="搜尋名稱、路徑、分支" autocomplete="off" oninput="searchText = this.value; render()"></div>
   <div id="list"></div>
   <div class="resizer" id="resizer" title="拖拉調整寬度，雙擊還原"></div>
 </aside>
@@ -223,6 +242,19 @@ try { if (localStorage.getItem("agent_tool") === "codex") currentTool = "codex";
 let lastList = [];
 let filterState = null;
 let selectedId = null;
+let searchText = "";
+// Pinned session ids and collapsed groups, kept per browser.
+let pins = new Set();
+let collapsed = { pinned: false, others: false };
+try { pins = new Set(JSON.parse(localStorage.getItem("pinned_sessions") || "[]")); } catch (_) {}
+// Sessions closed with X: left out of the list and the counts, shown again only by search.
+let hidden = new Set();
+try { hidden = new Set(JSON.parse(localStorage.getItem("hidden_sessions") || "[]")); } catch (_) {}
+const X_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
+const UNDO_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>`;
+try { Object.assign(collapsed, JSON.parse(localStorage.getItem("list_collapsed") || "{}")); } catch (_) {}
+const PIN_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5M9 3h6l-1 6 4 4H6l4-4-1-6z"/></svg>`;
+const CHEVRON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>`;
 
 function ago(sec) {
   if (sec < 60) return sec + " 秒前";
@@ -256,13 +288,38 @@ function progressOf(s) {
 
 function item(s) {
   const p = progressOf(s);
-  const meta = [s.title ? projectName(s.cwd) : "", s.branch, s.label, p.total ? `${p.done}/${p.total} 步` : ""].filter(Boolean).join(" · ");
-  return `<button class="item${s.session_id === selectedId ? " sel" : ""}" onclick="selectSession('${esc(s.session_id)}')">` +
+  const gone = hidden.has(s.session_id);
+  const meta = [gone ? "已關閉" : "", s.title ? projectName(s.cwd) : "", s.branch, s.label, p.total ? `${p.done}/${p.total} 步` : ""].filter(Boolean).join(" · ");
+  const on = pins.has(s.session_id);
+  return `<div class="row${gone ? " gone" : ""}"><button class="item${s.session_id === selectedId ? " sel" : ""}" onclick="selectSession('${esc(s.session_id)}')">` +
     `<span class="dot ${esc(s.state)}" title="${esc(STATE_TEXT[s.state] || s.state)}"></span>` +
     `<span class="proj">${esc(displayName(s))}</span><span class="age">${ago(s.age_seconds)}</span>` +
     `<span class="meta">${esc(meta)}</span>` +
     (p.total ? `<span class="bar"><i style="width:${p.pct}%"></i></span>` : "") +
-    `</button>`;
+    `</button><span class="acts"><button class="pin${on ? " on" : ""}" title="${on ? "取消釘選" : "釘選"}" onclick="togglePin('${esc(s.session_id)}')">${PIN_ICON}</button>` +
+    `<button class="close" title="${gone ? "還原到清單" : "從清單關閉，用搜尋可以找回"}" onclick="toggleHidden('${esc(s.session_id)}')">${gone ? UNDO_ICON : X_ICON}</button></span></div>`;
+}
+
+function matches(s, q) {
+  return [displayName(s), s.cwd, s.branch, s.label, s.session_id].some(v => String(v || "").toLowerCase().includes(q));
+}
+
+// Sessions not hidden in a collapsed group, pinned first.
+function visibleOf(list) {
+  const pinned = list.filter(s => pins.has(s.session_id));
+  if (!pinned.length) return list;
+  const others = list.filter(s => !pins.has(s.session_id));
+  return [...(collapsed.pinned ? [] : pinned), ...(collapsed.others ? [] : others)];
+}
+
+// With pins: two collapsible groups. Without pins: the plain list, as before.
+function listHtml(shown) {
+  const pinned = shown.filter(s => pins.has(s.session_id));
+  if (!pinned.length) return shown.map(item).join("");
+  const others = shown.filter(s => !pins.has(s.session_id));
+  const group = (key, title, arr) => arr.length ? `<button class="group-head${collapsed[key] ? " closed" : ""}" onclick="toggleGroup('${key}')">${CHEVRON}${title} · ${arr.length}</button>` +
+    (collapsed[key] ? "" : arr.map(item).join("")) : "";
+  return group("pinned", "已釘選", pinned) + group("others", "其他", others);
 }
 
 function donut(pct) {
@@ -286,12 +343,32 @@ function docCard(d) {
   return `<div class="doc missing"><div class="label">${esc(d.label)}</div><div class="val">缺</div></div>`;
 }
 
+function since(t) {
+  const sec = Math.max(0, Math.floor(Date.now() / 1000 - t));
+  return sec < 86400 ? ago(sec) : Math.floor(sec / 86400) + " 天前";
+}
+
+// Local git facts for the project; links to GitHub when origin is on github.com.
+function gitCard(g) {
+  if (!g) return `<div class="doc missing"><div class="label">GitHub</div><div class="val">不是 git repo</div></div>`;
+  const lines = [
+    [g.branch, g.upstream ? `領先 ${g.ahead} · 落後 ${g.behind}` : "沒有 upstream", g.changes ? `未 commit ${g.changes} 個檔` : "沒有未 commit 的檔"].join(" · "),
+    g.commit ? `${g.commit} ${g.subject} · ${since(g.time)}` : "還沒有 commit",
+    g.tag ? "tag " + g.tag : "",
+  ].filter(Boolean).map(l => `<div class="g">${esc(l)}</div>`).join("");
+  return g.url
+    ? `<a class="doc" href="${esc(g.url)}" target="_blank" rel="noopener" title="${esc(g.url)}"><div class="label">GitHub</div><div class="val">${LINK_ICON}${esc(g.repo)}</div>${lines}</a>`
+    : `<div class="doc missing"><div class="label">GitHub</div><div class="val">沒有 GitHub remote</div>${lines}</div>`;
+}
+
 // Fixed categories found by the server's auto search, overridden by .agent-docs; served under /doc/.
-function docsHtml(docs) {
-  if (!docs.length) return "";
+// The GitHub card goes right after README in the 文件 group.
+function docsHtml(docs, git) {
   return ["文件", "圖", "其他"].map(g => {
     const list = docs.filter(d => d.group === g);
-    return list.length ? `<div class="label" style="margin-top:16px">${g}</div><div class="docs">${list.map(docCard).join("")}</div>` : "";
+    const cards = list.map(docCard);
+    if (g === "文件") cards.splice(list.findIndex(d => d.label === "README") + 1, 0, gitCard(git));
+    return cards.length ? `<div class="label" style="margin-top:16px">${g}</div><div class="docs">${cards.join("")}</div>` : "";
   }).join("");
 }
 
@@ -308,7 +385,7 @@ function detail(s) {
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>下一步</button></div>` +
     `<div class="goal"><div class="label">專案目的</div>` +
     (s.goal ? `<div class="val">${esc(s.goal)}</div>` : `<div class="val none">沒有設定。在專案根目錄放 .agent-goal 寫一行目的，或在 README.md 標題下寫一段說明。</div>`) + `</div>`;
-  html += docsHtml(s.docs || []);
+  html += docsHtml(s.docs || [], s.git);
   if (!p.total) return html + `<div class="no-steps">此 session 沒有步驟清單</div>`;
   html += `<div class="progress">${donut(p.pct)}<div class="now-next">` +
     `<div class="box now"><div class="label">目前進度</div><div class="val">${cur ? esc(cur.content) : "沒有進行中的步驟"}</div></div>` +
@@ -323,31 +400,40 @@ function detail(s) {
 
 function render() {
   document.querySelectorAll(".seg button").forEach(b => b.classList.toggle("active", b.dataset.tool === currentTool));
+  const live = lastList.filter(s => !hidden.has(s.session_id));
   for (const tool in TOOL_TEXT) {
-    const n = lastList.filter(s => s.tool === tool && needsYou(s)).length;
+    const n = live.filter(s => s.tool === tool && needsYou(s)).length;
     const el = document.getElementById("todo-" + tool);
     el.textContent = n;
     el.hidden = n === 0;
   }
 
-  const toolList = lastList.filter(s => s.tool === currentTool);
+  const toolList = live.filter(s => s.tool === currentTool);
   const count = { blocked: 0, waiting: 0, running: 0, stale: 0 };
   for (const s of toolList) if (s.state in count) count[s.state]++;
   for (const k in count) document.getElementById("cnt-" + k).textContent = count[k];
   document.querySelectorAll(".stat").forEach(b => b.classList.toggle("on", b.dataset.state === filterState));
 
-  const list = filterState ? toolList.filter(s => s.state === filterState) : toolList;
+  // Search also looks through closed sessions.
+  const q = searchText.trim().toLowerCase();
+  const pool = q ? lastList.filter(s => s.tool === currentTool) : toolList;
+  const byState = filterState ? pool.filter(s => s.state === filterState) : pool;
+  const list = q ? byState.filter(s => matches(s, q)) : byState;
   if (!list.some(s => s.session_id === selectedId)) {
-    selectedId = (list.find(s => s.state === "blocked") || list[0] || {}).session_id ?? null;
+    const vis = visibleOf(list).length ? visibleOf(list) : list;
+    selectedId = (vis.find(s => s.state === "blocked") || vis[0] || {}).session_id ?? null;
   }
-  document.getElementById("list").innerHTML = list.length ? list.map(item).join("")
+  document.getElementById("list").innerHTML = list.length ? listHtml(list)
+    : q ? `<div class="empty">沒有符合「${esc(searchText.trim())}」的 session</div>`
     : `<div class="empty">目前沒有${filterState ? "「" + STATE_TEXT[filterState] + "」的" : " "}${TOOL_TEXT[currentTool]} session</div>`;
-  document.getElementById("list-sub").textContent = filterState ? "只看「" + STATE_TEXT[filterState] + "」" : list.length + " 筆";
+  document.getElementById("list-sub").textContent = filterState ? "只看「" + STATE_TEXT[filterState] + "」"
+    : q ? `${list.length} / ${byState.length} 筆`
+    : list.length + " 筆" + (pool.length < lastList.filter(s => s.tool === currentTool).length ? ` · 已關閉 ${lastList.filter(s => s.tool === currentTool).length - pool.length}` : "");
   document.getElementById("clear-filter").hidden = !filterState;
   const sel = list.find(s => s.session_id === selectedId);
   document.getElementById("detail").innerHTML = detail(sel);
 
-  const todo = lastList.filter(needsYou).length;
+  const todo = live.filter(needsYou).length;
   document.title = (todo ? `(${todo}) ` : "") + "Agent Status";
   renderNext(sel);
 }
@@ -406,6 +492,24 @@ function selectTool(tool) {
 
 function selectSession(id) {
   selectedId = id;
+  render();
+}
+
+function togglePin(id) {
+  if (pins.has(id)) pins.delete(id); else pins.add(id);
+  try { localStorage.setItem("pinned_sessions", JSON.stringify([...pins])); } catch (_) {}
+  render();
+}
+
+function toggleHidden(id) {
+  if (hidden.has(id)) hidden.delete(id); else hidden.add(id);
+  try { localStorage.setItem("hidden_sessions", JSON.stringify([...hidden])); } catch (_) {}
+  render();
+}
+
+function toggleGroup(key) {
+  collapsed[key] = !collapsed[key];
+  try { localStorage.setItem("list_collapsed", JSON.stringify(collapsed)); } catch (_) {}
   render();
 }
 

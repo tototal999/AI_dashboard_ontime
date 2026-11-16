@@ -2,10 +2,12 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	neturl "net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -259,6 +261,94 @@ func TestLocalOnly(t *testing.T) {
 		if rec.Code != c.code {
 			t.Errorf("Host %q: expected %d, actual %d", c.host, c.code, rec.Code)
 		}
+	}
+}
+
+func TestGithubRepo(t *testing.T) {
+	cases := []struct{ remote, repo, url string }{
+		{"https://github.com/tototal999/AI_dashboard_ontime.git", "tototal999/AI_dashboard_ontime", "https://github.com/tototal999/AI_dashboard_ontime"},
+		{"https://github.com/o/r", "o/r", "https://github.com/o/r"},
+		{"https://user:secret-token@github.com/o/r.git", "o/r", "https://github.com/o/r"},
+		{"git@github.com:o/r.git\n", "o/r", "https://github.com/o/r"},
+		{"ssh://git@github.com/o/r.git", "o/r", "https://github.com/o/r"},
+		{"https://GitHub.com/o/r/", "o/r", "https://github.com/o/r"},
+		{"https://gitlab.com/o/r.git", "", ""},
+		{"https://github.com.evil.example/o/r.git", "", ""},
+		{"https://github.com/o", "", ""},
+		{"https://github.com/o/r/extra", "", ""},
+		{`C:\repos\up.git`, "", ""},
+		{"", "", ""},
+	}
+	for _, c := range cases {
+		repo, url := githubRepo(c.remote)
+		if repo != c.repo || url != c.url {
+			t.Errorf("%q: expected %q %q, actual %q %q", c.remote, c.repo, c.url, repo, url)
+		}
+	}
+}
+
+func TestGitInfo(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not on PATH")
+	}
+	root := t.TempDir()
+	up, work := filepath.Join(root, "up.git"), filepath.Join(root, "work")
+	git := func(dir string, args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	git(root, "init", "-q", "--bare", "-b", "main", up)
+	git(root, "init", "-q", "-b", "main", work)
+	mustWrite(t, filepath.Join(work, "a.txt"), "1")
+	git(work, "add", ".")
+	git(work, "commit", "-q", "-m", "first")
+	git(work, "tag", "v0.1.0")
+	git(work, "remote", "add", "origin", up)
+	git(work, "push", "-q", "-u", "origin", "main")
+	mustWrite(t, filepath.Join(work, "a.txt"), "2")
+	git(work, "commit", "-q", "-am", "second: 中文訊息")
+	mustWrite(t, filepath.Join(work, "new.txt"), "untracked")
+	mustWrite(t, filepath.Join(work, "a.txt"), "3")
+	git(work, "remote", "set-url", "origin", "https://user:secret-token@github.com/o/r.git")
+
+	g := gitInfo(filepath.Join(work))
+	if g == nil {
+		t.Fatal("expected git info, actual nil")
+	}
+	if g.Repo != "o/r" || g.URL != "https://github.com/o/r" {
+		t.Errorf("repo/url: %q %q", g.Repo, g.URL)
+	}
+	if g.Branch != "main" || !g.Upstream || g.Ahead != 1 || g.Behind != 0 {
+		t.Errorf("branch/ahead/behind: %q upstream=%v +%d -%d", g.Branch, g.Upstream, g.Ahead, g.Behind)
+	}
+	if g.Changes != 2 {
+		t.Errorf("changes: expected 2, actual %d", g.Changes)
+	}
+	if g.Subject != "second: 中文訊息" || len(g.Commit) < 7 || g.Time < time.Now().Add(-time.Hour).Unix() {
+		t.Errorf("commit: %q %q %d", g.Commit, g.Subject, g.Time)
+	}
+	if g.Tag != "v0.1.0" {
+		t.Errorf("tag: %q", g.Tag)
+	}
+	if strings.Contains(fmt.Sprintf("%+v", *g), "secret-token") {
+		t.Errorf("token leaked: %+v", *g)
+	}
+
+	// Subfolder of a repo still reports the repo; a plain folder reports nil.
+	mustWrite(t, filepath.Join(work, "docs", "x.md"), "x")
+	if sub := gitInfo(filepath.Join(work, "docs")); sub == nil || sub.Repo != "o/r" {
+		t.Errorf("subfolder: %+v", sub)
+	}
+	if plain := gitInfo(filepath.Join(root)); plain != nil {
+		t.Errorf("plain folder: expected nil, actual %+v", *plain)
+	}
+	// A branch with no upstream: Upstream false.
+	git(work, "checkout", "-q", "-b", "local-only")
+	if lo := gitInfo(work); lo == nil || lo.Branch != "local-only" || lo.Upstream {
+		t.Errorf("no upstream: %+v", lo)
 	}
 }
 
