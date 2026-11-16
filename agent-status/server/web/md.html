@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>文件</title>
+<script src="/marked.umd.js"></script>
+<script src="/md-view.js"></script>
+<style>
+  :root {
+    --bg: #F3F3F3; --surface: #FFFFFF; --surface2: #EAEDED; --text: #0F1111; --text2: #565959; --muted: #6F7373;
+    --border: #D5D9D9; --accent: #232F3E; --link: #007185; --bar: #232F3E; --orange: #FF9900;
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --bg: #131A22; --surface: #1C2631; --surface2: #18212B; --text: #EDF0F4; --text2: #C8CFD8; --muted: #95A0AD;
+    --border: #2C3A4A; --accent: #FEBD69; --link: #77BDF0; --bar: #232F3E; --orange: #FF9900;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.7 "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif; }
+  header { background: var(--bar); border-bottom: 3px solid var(--orange); }
+  header .in { display: flex; align-items: center; gap: 12px; max-width: 920px; margin: 0 auto; padding: 12px 16px; }
+  header h1 { margin: 0; font-size: 16px; font-weight: 600; color: #FFFFFF; overflow-wrap: anywhere; }
+  header a { margin-left: auto; color: #FEBD69; font-size: 12px; white-space: nowrap; }
+  header a:hover { color: var(--orange); }
+  #doc { max-width: 920px; margin: 24px auto 32px; padding: 24px 32px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow-wrap: anywhere; }
+  #doc h1, #doc h2, #doc h3, #doc h4 { line-height: 1.4; font-weight: 600; margin: 24px 0 8px; }
+  #doc h1 { font-size: 28px; color: var(--accent); } #doc h2 { font-size: 20px; padding-bottom: 4px; border-bottom: 2px solid var(--orange); } #doc h3 { font-size: 16px; } #doc h4 { font-size: 14px; }
+  #doc > :first-child { margin-top: 0; }
+  #doc a { color: var(--link); }
+  #doc code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; background: var(--surface2); border-radius: 4px; padding: 2px 4px; }
+  #doc pre { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; overflow-x: auto; }
+  #doc pre code { background: none; padding: 0; }
+  #doc table { border-collapse: collapse; display: block; overflow-x: auto; margin: 12px 0; }
+  #doc th, #doc td { border: 1px solid var(--border); padding: 6px 12px; text-align: left; vertical-align: top; }
+  #doc th { background: var(--surface2); font-weight: 600; }
+  #doc blockquote { margin: 12px 0; padding: 4px 16px; border-left: 4px solid var(--orange); color: var(--text2); }
+  #doc img { max-width: 100%; }
+  #doc hr { border: 0; border-top: 1px solid var(--border); }
+  @media (max-width: 600px) { #doc { margin: 16px 8px 24px; padding: 16px; border-radius: 12px; } }
+</style>
+</head>
+<body>
+<header><div class="in"><h1 id="name"></h1><a id="raw">原始檔</a></div></header>
+<main id="doc">載入中</main>
+</body>
+</html>

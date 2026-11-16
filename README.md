@@ -35,7 +35,7 @@ Claude Code 或 Codex 觸發 hook 事件時，會執行 `agent-status\hook\agent
 
 X 把該筆從清單關閉。它只影響看板，不會結束 Claude Code 或 Codex 的 session。關閉的 session 不出現在清單、統計卡、分頁數字與瀏覽器分頁標題的筆數裡，清單標題會顯示「已關閉 N」。搜尋時會連關閉的 session 一起找，找到的那筆標「已關閉」並淡化顯示，X 換成還原按鈕，點了就回到清單。
 
-圖釘按鈕點了就釘選。有釘選的 session 時，清單分成「已釘選」與「其他」兩組，點組標題可以摺起來或展開。沒有任何釘選時，清單不分組。
+圖釘按鈕點了就釘選。釘選存在伺服器端的 `~/.agent-status/pinned_sessions.txt`（`/api/pins`），所以不同瀏覽器、不同 Chrome 設定檔看到的釘選都一樣；v1.6.0 以前存在瀏覽器 `localStorage` 的釘選，在伺服器還沒有釘選檔時，由第一個開啟頁面、且有舊釘選的瀏覽器搬過去。有釘選的 session 時，清單分成「已釘選」與「其他」兩組，點組標題可以摺起來或展開。沒有任何釘選時，清單不分組。
 
 點左邊一筆，右邊顯示該 session 的詳情。沒點過時，從看得到的項目裡預設選第一筆 `blocked`，沒有 `blocked` 就選第一筆；摺起來的組裡的 session 不會被預設選中。
 
@@ -57,7 +57,7 @@ agent 沒有建立待辦清單時（短任務常常不建），右邊只顯示�
 - Claude Code：`AgentStatus.exe` 啟動時與之後每 5 分鐘執行一次 `claude -p --input-format stream-json`，送出 `get_usage` 控制請求。不送提示詞，所以不消耗 token；加上 `disableAllHooks`，這次執行不會出現在看板上。`claude` 要在 PATH 裡。查詢失敗時保留上一次的數字並顯示原因。`get_usage` 沒有正式文件，Claude Code 改版可能讓它失效。
 - Codex：讀 `%USERPROFILE%\.codex\sessions`（設了 `CODEX_HOME` 就讀那裡）最新一份有 `rate_limits` 的 `rollout-*.jsonl` 的最後一筆。Codex 每跑完一回合才寫一次，沒在用 Codex 時數字停在最後一回合。
 
-頁面每 3 秒自動重新取得資料，標題列的重新整理按鈕可以立刻取一次。配色是淺色系（淡紫、淡黃、淡藍、淡粉統計卡；淺色模式是 #F3F3F3 灰底白卡、#0F1111 文字、#D5D9D9 邊框、#007185 青藍連結，強調色是深藍灰 #232F3E；深色模式強調色是淡橘 #FEBD69 配 #131A22 底，用量條與清單選取線用橘色 #FF9900），統計卡與狀態標籤另有同狀態的色點，所有樣式與圖示都內嵌在 `index.html`，不連外部網址。左邊清單的右緣可以拖拉調整寬度，範圍 200 到 600px，雙擊右緣還原成 300px；寬度 900px 以下時清單移到上方，不能拖拉。選過的分頁、深淺色、清單寬度、釘選、摺疊與關閉狀態記在瀏覽器的 `localStorage`（`agent_tool`、`dark_mode`、`side_width`、`pinned_sessions`、`list_collapsed`、`hidden_sessions`）；深淺色沒選過時跟著 Windows 設定。
+頁面每 3 秒自動重新取得資料，標題列的重新整理按鈕可以立刻取一次。配色是淺色系（淡紫、淡黃、淡藍、淡粉統計卡；淺色模式是 #F3F3F3 灰底白卡、#0F1111 文字、#D5D9D9 邊框、#007185 青藍連結，強調色是深藍灰 #232F3E；深色模式強調色是淡橘 #FEBD69 配 #131A22 底，用量條與清單選取線用橘色 #FF9900），統計卡與狀態標籤另有同狀態的色點，所有樣式與圖示都內嵌在 `index.html`，不連外部網址。左邊清單的右緣可以拖拉調整寬度，範圍 200 到 600px，雙擊右緣還原成 300px；寬度 900px 以下時清單移到上方，不能拖拉。選過的分頁、深淺色、清單寬度、摺疊與關閉狀態記在瀏覽器的 `localStorage`（`agent_tool`、`dark_mode`、`side_width`、`list_collapsed`、`hidden_sessions`）；深淺色沒選過時跟著 Windows 設定。
 
 ### 下一步按鈕
 
@@ -111,7 +111,7 @@ origin 不在 github.com 時卡片顯示「沒有 GitHub remote」但仍列出�
 
 名稱等於上表某個類別時，該類別改用 `.agent-docs` 寫的檔案，不再自動找。其他名稱放在「其他」組。`#` 開頭與沒有 `=` 的行會略過。寫的是 `.md`、旁邊又有 md2html 產生的同名 `.html` 時，連結改指向 `.html`，自動找到的 `.md` 也一樣。寫了但檔案不存在時顯示「找不到檔案」。
 
-連結由 `AgentStatus.exe` 提供，網址是 `http://127.0.0.1:47100/doc/<session_id>/<相對路徑>`，在新分頁開啟。瀏覽器不允許從 http 頁面直接開 `file://`，所以要由看板代為提供。它只提供今天看板上有的 session 的專案目錄內的檔案，路徑跳出專案目錄一律回 404。副檔名只限 `.html`、`.md`、`.css`、`.js`、`.png`、`.jpg`、`.jpeg`、`.gif`、`.svg`、`.webp`，讓 `.html` 引用的圖片與樣式也能載入。`.md` 以純文字顯示。
+連結由 `AgentStatus.exe` 提供，網址是 `http://127.0.0.1:47100/doc/<session_id>/<相對路徑>`，在新分頁開啟。瀏覽器不允許從 http 頁面直接開 `file://`，所以要由看板代為提供。它只提供今天看板上有的 session 的專案目錄內的檔案，路徑跳出專案目錄一律回 404。副檔名只限 `.html`、`.md`、`.css`、`.js`、`.png`、`.jpg`、`.jpeg`、`.gif`、`.svg`、`.webp`，讓 `.html` 引用的圖片與樣式也能載入。`.md` 會轉成 HTML 頁面顯示，深淺色跟看板一致，右上角「原始檔」連到純文字原文（網址加 `?raw=1`）。轉換用內嵌在 exe 裡的 marked v18.0.5（MIT），不連外部網址；mermaid 區塊只顯示原始碼。這個頁面帶 Content-Security-Policy，只執行看板自己的 script，Markdown 裡的 `<script>` 或 `onerror` 不會執行。
 
 `.agent-docs` 與自動尋找都在每次重新整理時執行，改了之後不用等 hook。
 
@@ -271,4 +271,6 @@ python agent-status\hook\test_hook.py
 | `.agent-goal` 在實際 session 的顯示 | 已寫未驗證：只跑過模擬 payload |
 | Codex `update_plan` 產生步驟 | 已寫未驗證 |
 | 方案使用量限制 | 已驗證：`TestParseClaudeUsage`、`TestCodexUsage` 先對空殼跑出 FAIL，實作後 PASS（略過 hook 與非 JSON 行、失敗回應、沒有限制資料、ISO 時間轉 unix、取最新紀錄的最後一筆、`rate_limits: null` 略過、較新但沒有限制的紀錄退回前一份、資料夾不存在）。正式資料：`/api/usage` 的 Claude 5 小時 61%、21:00 重設、每週 14%、週一 12:00 重設，與 Claude 桌面版用量畫面同一天的讀數相符（56%／13%，時間差約一小時）；Codex 5 小時 100%、19:27 重設、每週 42%，與最新 rollout 紀錄相同。查用量時沒有新增假 session。375px 淺色、1280 寬深色看過，沒有水平捲軸 |
+| 釘選存伺服器端 | 已驗證：`TestPinsHandler` 先對空殼跑出 FAIL，實作後 PASS（沒存過回 null、PUT 後讀回、壞 JSON 與非字串回 400 且不覆蓋、清空），連跑 50 次 0 FAIL；重啟後 Chrome 把 `localStorage` 的舊釘選搬到伺服器，內建瀏覽器（另一份 `localStorage`）看到同一份釘選；點圖釘釘選與取消都寫回伺服器，7 秒自動更新後沒有被舊資料蓋回 |
+| `.md` 轉 HTML | 已驗證：`TestDocMarkdownView` 先跑出 3 筆 FAIL，實作後 4 筆 PASS（`.md` 回 HTML 頁、載入 marked 與 `md-view.js`、CSP 只允許 `script-src 'self'`、`?raw=1` 回原文）；內建瀏覽器開本專案 README.md 轉出 11 個 h2、8 個表格、5 個程式碼區塊，深色模式，沒有水平捲軸；在該頁插入 `<img onerror>` 與 inline `<script>` 都沒有執行 |
 | `AgentStatus.exe` 與 `main.go` 是否一致 | 已驗證：用 Go 1.27.4 從 repo 內的 `main.go` 重編，`go test` PASS（含 `goal`、`steps` 欄位解析） |

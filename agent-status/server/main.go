@@ -489,6 +489,10 @@ func fileExists(p string) bool {
 	return err == nil && !info.IsDir()
 }
 
+// mdViewCSP lets the Markdown page run only this server's scripts, so a <script>
+// or onclick inside a project's Markdown does not run on the board's origin.
+const mdViewCSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:"
+
 // docHandler serves /doc/<session_id>/<path>: files under the cwd of a
 // session shown on today's board, limited to docTypes.
 func docHandler(dir string) http.HandlerFunc {
@@ -502,6 +506,14 @@ func docHandler(dir string) http.HandlerFunc {
 			ctype, ok := docTypes[strings.ToLower(filepath.Ext(full))]
 			if full == "" || !ok || !fileExists(full) {
 				break
+			}
+			// Markdown opens as a rendered page; md-view.js fetches the text again with ?raw=1.
+			if strings.EqualFold(filepath.Ext(full), ".md") && r.URL.Query().Get("raw") == "" {
+				page, _ := webFS.ReadFile("web/md.html")
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				w.Header().Set("Content-Security-Policy", mdViewCSP)
+				w.Write(page)
+				return
 			}
 			// ServeContent, not ServeFile: ServeFile redirects .../index.html to the folder.
 			f, err := os.Open(full)
@@ -590,6 +602,7 @@ func main() {
 		json.NewEncoder(w).Encode(sessions)
 	})
 	mux.HandleFunc("/doc/", docHandler(dir))
+	mux.HandleFunc("/api/pins", pinsHandler(dir))
 	mux.HandleFunc("/api/usage", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		json.NewEncoder(w).Encode(map[string]*Usage{

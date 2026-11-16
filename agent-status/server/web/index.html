@@ -258,10 +258,11 @@ let usageAt = 0;
 let filterState = null;
 let selectedId = null;
 let searchText = "";
-// Pinned session ids and collapsed groups, kept per browser.
+// Pinned session ids live on the server (/api/pins), so every browser and Chrome profile shares them.
+// Collapsed groups are kept per browser.
 let pins = new Set();
+let pinEdits = 0;  // bumped when a save starts and ends; a GET that overlapped a save is dropped
 let collapsed = { pinned: false, others: false };
-try { pins = new Set(JSON.parse(localStorage.getItem("pinned_sessions") || "[]")); } catch (_) {}
 // Sessions closed with X: left out of the list and the counts, shown again only by search.
 let hidden = new Set();
 try { hidden = new Set(JSON.parse(localStorage.getItem("hidden_sessions") || "[]")); } catch (_) {}
@@ -513,8 +514,28 @@ function selectSession(id) {
 
 function togglePin(id) {
   if (pins.has(id)) pins.delete(id); else pins.add(id);
-  try { localStorage.setItem("pinned_sessions", JSON.stringify([...pins])); } catch (_) {}
+  savePins();
   render();
+}
+
+async function savePins() {
+  pinEdits++;
+  try {
+    const res = await fetch("/api/pins", { method: "PUT", body: JSON.stringify([...pins]) });
+    pinEdits++;  // also drop a GET that started while this PUT was in flight
+    if (res.ok) try { localStorage.removeItem("pinned_sessions"); } catch (_) {}
+  } catch (_) {}
+}
+
+async function loadPins() {
+  const edits = pinEdits;
+  const ids = await (await fetch("/api/pins", { cache: "no-store" })).json();
+  if (edits !== pinEdits) return;
+  if (ids !== null) { pins = new Set(ids); return; }
+  // The server has no pins yet: move the ones this browser kept in localStorage before v1.6.0.
+  // A browser with nothing to move leaves the server empty, so another profile's pins can still move.
+  try { pins = new Set(JSON.parse(localStorage.getItem("pinned_sessions") || "[]")); } catch (_) {}
+  if (pins.size) savePins();
 }
 
 function toggleHidden(id) {
@@ -570,6 +591,7 @@ async function refresh() {
     const res = await fetch("/api/status", { cache: "no-store" });
     lastList = await res.json();
     document.getElementById("offline").hidden = true;
+    try { await loadPins(); } catch (_) {}
     if (Date.now() - usageAt > 30000) {
       usageAt = Date.now();
       try { lastUsage = await (await fetch("/api/usage", { cache: "no-store" })).json(); } catch (_) {}
