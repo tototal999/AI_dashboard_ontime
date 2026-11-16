@@ -87,8 +87,7 @@ func parseClaudeUsage(out []byte) (*Usage, error) {
 func fetchClaudeUsage() (*Usage, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json",
-		"--verbose", "--settings", `{"disableAllHooks":true}`)
+	cmd := claudeUsageCmd(ctx)
 	cmd.Stdin = strings.NewReader(`{"type":"control_request","request_id":"usage","request":{"subtype":"get_usage"}}` + "\n")
 	out, err := cmd.Output()
 	u, perr := parseClaudeUsage(out)
@@ -96,6 +95,13 @@ func fetchClaudeUsage() (*Usage, error) {
 		return nil, errors.New("執行 claude 失敗: " + err.Error())
 	}
 	return u, perr
+}
+
+func claudeUsageCmd(ctx context.Context) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, "claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json",
+		"--verbose", "--settings", `{"disableAllHooks":true}`)
+	hideWindow(cmd)
+	return cmd
 }
 
 var claudeUsage struct {

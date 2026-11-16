@@ -18,19 +18,19 @@
 </script>
 <style>
   :root {
-    --bg: #F3F5FA; --surface: #FFFFFF; --surface2: #EEF1F7; --text: #1B1B3A; --text2: #3F4060; --muted: #7A7D96;
-    --border: #E4E7F0; --accent: #23235B; --hover: #F7F8FC; --sel: #ECEBFD; --shadow: 0 2px 10px rgba(35,35,91,.06);
+    --bg: #F3F3F3; --surface: #FFFFFF; --surface2: #EAEDED; --text: #0F1111; --text2: #565959; --muted: #6F7373;
+    --border: #D5D9D9; --accent: #232F3E; --hover: #F7FAFA; --sel: #FFF1DC; --shadow: 0 2px 10px rgba(35,47,62,.06);
     --c-blocked: #F5C9EE; --c-waiting: #FCE6A4; --c-running: #C3E2F8; --c-stale: #D5D2F8;
     --d-blocked: #C2389E; --d-waiting: #D49A00; --d-running: #2F86C8; --d-stale: #8580C9;
-    --ring: #FBE3A1;
+    --ring: #FEDDB0; --orange: #FF9900; --u-fill: var(--orange); --link: #007185;
     color-scheme: light;
   }
   :root[data-theme="dark"] {
-    --bg: #15162B; --surface: #1F2039; --surface2: #191A31; --text: #ECECF6; --text2: #C6C7DA; --muted: #9093AE;
-    --border: #2E3050; --accent: #A9A6F5; --hover: #25264A; --sel: #2C2C5A; --shadow: none;
+    --bg: #131A22; --surface: #1C2631; --surface2: #18212B; --text: #EDF0F4; --text2: #C8CFD8; --muted: #95A0AD;
+    --border: #2C3A4A; --accent: #FEBD69; --hover: #24303D; --sel: #3A3324; --shadow: none;
     --c-blocked: #5A2A55; --c-waiting: #5A4A1E; --c-running: #1F4560; --c-stale: #3A3769;
     --d-blocked: #F08BDC; --d-waiting: #F5CB4E; --d-running: #77BDF0; --d-stale: #ACA8F0;
-    --ring: #4A4636;
+    --ring: #4A4636; --orange: #FF9900; --u-fill: #232F3E; --link: #77BDF0;
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
@@ -97,19 +97,19 @@
   .u-meta { display: flex; align-items: baseline; gap: 12px; font-size: 12px; font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .u-meta b { min-width: 48px; text-align: right; font-size: 20px; font-weight: 600; }
   .u-bar { height: 8px; margin-top: 4px; border-radius: 4px; background: color-mix(in srgb, var(--bg) 22%, transparent); overflow: hidden; }
-  .u-bar i { display: block; height: 100%; background: var(--bg); }
+  .u-bar i { display: block; height: 100%; background: var(--u-fill); }
   .u-bar i.hot { background: #F0506E; }
 
   .panel { background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); border: 1px solid var(--border); }
   .panel-head { padding: 16px 20px 8px; display: flex; align-items: baseline; gap: 8px; }
   .panel-head h2 { margin: 0; font-size: 14px; font-weight: 600; }
   .panel-head .sub { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-  .panel-head .clear { margin-left: auto; border: 0; background: none; color: var(--d-running); cursor: pointer; font-size: 12px; padding: 0; }
+  .panel-head .clear { margin-left: auto; border: 0; background: none; color: var(--link); cursor: pointer; font-size: 12px; padding: 0; }
 
   #list { padding: 4px 8px 12px; flex: 1; overflow-y: auto; }
   .item { width: 100%; text-align: left; display: grid; grid-template-columns: 8px 1fr auto; gap: 4px 12px; align-items: center; padding: 8px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--text); cursor: pointer; }
   .item:hover { background: var(--hover); }
-  .item.sel { background: var(--sel); }
+  .item.sel { background: var(--sel); box-shadow: inset 3px 0 0 var(--orange); }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--d-stale); }
   .dot.blocked { background: var(--d-blocked); box-shadow: 0 0 0 3px var(--c-blocked); }
   .dot.waiting { background: var(--d-waiting); }
@@ -154,7 +154,7 @@
   .doc { display: block; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--border); color: var(--text); text-decoration: none; transition: background-color .15s ease-out; }
   a.doc:hover { background: var(--hover); border-color: var(--accent); }
   .doc .val { font-weight: 500; margin-top: 4px; display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
-  .doc .val svg { width: 16px; height: 16px; flex: none; color: var(--d-running); }
+  .doc .val svg { width: 16px; height: 16px; flex: none; color: var(--link); }
   .doc .p { font-size: 12px; color: var(--muted); font-family: Consolas, "Cascadia Mono", monospace; word-break: break-all; }
   .doc.missing { border-style: dashed; }
   .doc.missing .val { color: var(--muted); font-weight: 400; }

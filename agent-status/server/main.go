@@ -87,10 +87,15 @@ func githubRepo(remote string) (repo, url string) {
 func git(dir string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
+	out, err := gitCmd(ctx, dir, args...).Output()
+	return strings.TrimRight(string(out), "\r\n"), err
+}
+
+func gitCmd(ctx context.Context, dir string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
 	cmd.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0")
-	out, err := cmd.Output()
-	return strings.TrimRight(string(out), "\r\n"), err
+	hideWindow(cmd)
+	return cmd
 }
 
 // gitInfo reads branch, upstream distance, uncommitted files, HEAD and the
