@@ -52,6 +52,11 @@ agent 沒有建立待辦清單時（短任務常常不建），右邊只顯示�
 
 頁面分成 Claude Code 與 Codex 兩個分頁，統計卡與清單只算目前分頁的 session。分頁名稱旁的數字是該工具 `blocked` 加 `waiting` 的筆數，0 時不顯示。瀏覽器分頁標題顯示兩個工具合計的筆數。
 
+統計卡上方的「方案使用量限制」卡片顯示目前分頁那個工具的 5 小時限制與每週限制：已用百分比、重設時間、方案名稱，以及資料截至幾點。90% 以上進度條變成紅色，重設時間已過就顯示 0% 與「已重設」。資料來自 `/api/usage`，頁面每 30 秒取一次，按重新整理會立刻取。
+
+- Claude Code：`AgentStatus.exe` 啟動時與之後每 5 分鐘執行一次 `claude -p --input-format stream-json`，送出 `get_usage` 控制請求。不送提示詞，所以不消耗 token；加上 `disableAllHooks`，這次執行不會出現在看板上。`claude` 要在 PATH 裡。查詢失敗時保留上一次的數字並顯示原因。`get_usage` 沒有正式文件，Claude Code 改版可能讓它失效。
+- Codex：讀 `%USERPROFILE%\.codex\sessions`（設了 `CODEX_HOME` 就讀那裡）最新一份有 `rate_limits` 的 `rollout-*.jsonl` 的最後一筆。Codex 每跑完一回合才寫一次，沒在用 Codex 時數字停在最後一回合。
+
 頁面每 3 秒自動重新取得資料，標題列的重新整理按鈕可以立刻取一次。配色是淺色系（淡紫、淡黃、淡藍、淡粉統計卡，深藍強調色），統計卡與狀態標籤另有同狀態的色點，所有樣式與圖示都內嵌在 `index.html`，不連外部網址。左邊清單的右緣可以拖拉調整寬度，範圍 200 到 600px，雙擊右緣還原成 300px；寬度 900px 以下時清單移到上方，不能拖拉。選過的分頁、深淺色、清單寬度、釘選、摺疊與關閉狀態記在瀏覽器的 `localStorage`（`agent_tool`、`dark_mode`、`side_width`、`pinned_sessions`、`list_collapsed`、`hidden_sessions`）；深淺色沒選過時跟著 Windows 設定。
 
 ### 下一步按鈕
@@ -265,4 +270,5 @@ python agent-status\hook\test_hook.py
 | `blocked`、`stale` 在看板上的呈現 | `blocked` 已驗證：用 hook 寫入 `PermissionRequest`（tool `Bash`）的測試 session，看板「卡住等人」計 1、詳情卡標「卡住等人」、下一步面板顯示「核准 Bash」，測完以 `SessionEnd` 刪除。這是模擬 payload，不是 agent 真的停在核准畫面。`stale` 未驗證 |
 | `.agent-goal` 在實際 session 的顯示 | 已寫未驗證：只跑過模擬 payload |
 | Codex `update_plan` 產生步驟 | 已寫未驗證 |
+| 方案使用量限制 | 已驗證：`TestParseClaudeUsage`、`TestCodexUsage` 先對空殼跑出 FAIL，實作後 PASS（略過 hook 與非 JSON 行、失敗回應、沒有限制資料、ISO 時間轉 unix、取最新紀錄的最後一筆、`rate_limits: null` 略過、較新但沒有限制的紀錄退回前一份、資料夾不存在）。正式資料：`/api/usage` 的 Claude 5 小時 61%、21:00 重設、每週 14%、週一 12:00 重設，與 Claude 桌面版用量畫面同一天的讀數相符（56%／13%，時間差約一小時）；Codex 5 小時 100%、19:27 重設、每週 42%，與最新 rollout 紀錄相同。查用量時沒有新增假 session。375px 淺色、1280 寬深色看過，沒有水平捲軸 |
 | `AgentStatus.exe` 與 `main.go` 是否一致 | 已驗證：用 Go 1.27.4 從 repo 內的 `main.go` 重編，`go test` PASS（含 `goal`、`steps` 欄位解析） |

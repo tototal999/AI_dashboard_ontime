@@ -585,6 +585,14 @@ func main() {
 		json.NewEncoder(w).Encode(sessions)
 	})
 	mux.HandleFunc("/doc/", docHandler(dir))
+	mux.HandleFunc("/api/usage", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		json.NewEncoder(w).Encode(map[string]*Usage{
+			"claude": currentClaudeUsage(),
+			"codex":  codexUsage(filepath.Join(codexHome, "sessions")),
+		})
+	})
+	go pollClaudeUsage()
 
 	fmt.Println("Agent Status 運作中:", url)
 	fmt.Println("狀態目錄:", dir)

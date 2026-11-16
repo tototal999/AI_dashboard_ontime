@@ -90,6 +90,16 @@
   .stat.running, .badge.running { --card: var(--c-running); --dot: var(--d-running); }
   .stat.stale, .badge.stale { --card: var(--c-stale); --dot: var(--d-stale); }
 
+  .usage { background: var(--accent); color: var(--bg); border-radius: 16px; box-shadow: var(--shadow); padding: 16px 20px; margin-bottom: 16px; }
+  .u-head { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; opacity: .8; }
+  .u-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 32px; margin-top: 8px; }
+  .u-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-weight: 500; }
+  .u-meta { display: flex; align-items: baseline; gap: 12px; font-size: 12px; font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .u-meta b { min-width: 48px; text-align: right; font-size: 20px; font-weight: 600; }
+  .u-bar { height: 8px; margin-top: 4px; border-radius: 4px; background: color-mix(in srgb, var(--bg) 22%, transparent); overflow: hidden; }
+  .u-bar i { display: block; height: 100%; background: var(--bg); }
+  .u-bar i.hot { background: #F0506E; }
+
   .panel { background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); border: 1px solid var(--border); }
   .panel-head { padding: 16px 20px 8px; display: flex; align-items: baseline; gap: 8px; }
   .panel-head h2 { margin: 0; font-size: 14px; font-weight: 600; }
@@ -186,6 +196,7 @@
     .seg button { flex: 1; justify-content: center; }
     main { padding: 12px 16px 32px; }
     .stats { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .u-rows { grid-template-columns: 1fr; }
     #detail { padding: 16px; }
     .progress { grid-template-columns: 1fr; justify-items: center; }
     .now-next { width: 100%; }
@@ -220,6 +231,8 @@
 <main>
   <div id="offline" hidden>已斷線：AgentStatus.exe 沒有在執行，下面是斷線前的資料</div>
 
+  <section class="usage" id="usage" hidden></section>
+
   <div class="stats">
     <button class="stat blocked" data-state="blocked" title="點一下只看這類" onclick="toggleFilter('blocked')"><div class="name">卡住等人</div><div class="num" id="cnt-blocked">0</div></button>
     <button class="stat waiting" data-state="waiting" title="點一下只看這類" onclick="toggleFilter('waiting')"><div class="name">等你下一步</div><div class="num" id="cnt-waiting">0</div></button>
@@ -240,6 +253,8 @@ const TOOL_TEXT = { claude: "Claude Code", codex: "Codex" };
 let currentTool = "claude";
 try { if (localStorage.getItem("agent_tool") === "codex") currentTool = "codex"; } catch (_) {}
 let lastList = [];
+let lastUsage = null;
+let usageAt = 0;
 let filterState = null;
 let selectedId = null;
 let searchText = "";
@@ -432,6 +447,7 @@ function render() {
   document.getElementById("clear-filter").hidden = !filterState;
   const sel = list.find(s => s.session_id === selectedId);
   document.getElementById("detail").innerHTML = detail(sel);
+  renderUsage();
 
   const todo = live.filter(needsYou).length;
   document.title = (todo ? `(${todo}) ` : "") + "Agent Status";
@@ -525,11 +541,39 @@ function toggleDark() {
   try { localStorage.setItem("dark_mode", dark ? "1" : "0"); } catch (_) {}
 }
 
+// Plan usage of the current tab's tool, read every 30 seconds.
+function usageRow(name, w, weekly) {
+  if (!w) return "";
+  const done = w.resets_at && w.resets_at * 1000 < Date.now();
+  const pct = done ? 0 : Math.round(w.percent);
+  const at = new Date(Math.round(w.resets_at / 60) * 60000);  // 20:59:59 shows as 21:00
+  const time = at.toLocaleTimeString("zh-TW", { hour: "numeric", minute: "2-digit" });
+  const when = done ? "已重設" : w.resets_at ? (weekly ? at.toLocaleDateString("zh-TW", { weekday: "short" }) : "於 ") + time + " 重設" : "";
+  return `<div><div class="u-line"><span>${name}</span><span class="u-meta">${esc(when)}<b>${pct}%</b></span></div>` +
+    `<div class="u-bar"><i class="${pct >= 90 ? "hot" : ""}" style="width:${Math.min(pct, 100)}%"></i></div></div>`;
+}
+
+function renderUsage() {
+  const el = document.getElementById("usage");
+  const u = lastUsage && lastUsage[currentTool];
+  el.hidden = !u;
+  if (!u) return;
+  const plan = u.plan ? " · " + u.plan.charAt(0).toUpperCase() + u.plan.slice(1) : "";
+  const note = u.error ? "讀取失敗：" + u.error
+    : u.updated_at ? "截至 " + new Date(u.updated_at * 1000).toLocaleTimeString("zh-TW", { hour12: false, hour: "2-digit", minute: "2-digit" }) : "";
+  el.innerHTML = `<div class="u-head"><span>方案使用量限制${esc(plan)}</span><span>${esc(note)}</span></div>` +
+    `<div class="u-rows">${usageRow("5 小時限制", u.five_hour, false)}${usageRow("每週 · 所有模型", u.weekly, true)}</div>`;
+}
+
 async function refresh() {
   try {
     const res = await fetch("/api/status", { cache: "no-store" });
     lastList = await res.json();
     document.getElementById("offline").hidden = true;
+    if (Date.now() - usageAt > 30000) {
+      usageAt = Date.now();
+      try { lastUsage = await (await fetch("/api/usage", { cache: "no-store" })).json(); } catch (_) {}
+    }
     document.getElementById("updated").textContent = "更新於 " + new Date().toLocaleTimeString("zh-TW", { hour12: false });
   } catch (e) {
     document.getElementById("offline").hidden = false;
@@ -544,6 +588,7 @@ function manualRefresh() {
   btn.classList.remove("spinning");
   void btn.offsetWidth;  // restart the animation on repeated clicks
   btn.classList.add("spinning");
+  usageAt = 0;
   refresh();
 }
 
