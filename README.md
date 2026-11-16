@@ -111,7 +111,7 @@ origin 不在 github.com 時卡片顯示「沒有 GitHub remote」但仍列出�
 
 名稱等於上表某個類別時，該類別改用 `.agent-docs` 寫的檔案，不再自動找。其他名稱放在「其他」組。`#` 開頭與沒有 `=` 的行會略過。寫的是 `.md`、旁邊又有 md2html 產生的同名 `.html` 時，連結改指向 `.html`，自動找到的 `.md` 也一樣。寫了但檔案不存在時顯示「找不到檔案」。
 
-連結由 `AgentStatus.exe` 提供，網址是 `http://127.0.0.1:47100/doc/<session_id>/<相對路徑>`，在新分頁開啟。瀏覽器不允許從 http 頁面直接開 `file://`，所以要由看板代為提供。它只提供今天看板上有的 session 的專案目錄內的檔案，路徑跳出專案目錄一律回 404。副檔名只限 `.html`、`.md`、`.css`、`.js`、`.png`、`.jpg`、`.jpeg`、`.gif`、`.svg`、`.webp`，讓 `.html` 引用的圖片與樣式也能載入。`.md` 會轉成 HTML 頁面顯示，深淺色跟看板一致，右上角「原始檔」連到純文字原文（網址加 `?raw=1`）。轉換用內嵌在 exe 裡的 marked v18.0.5（MIT），不連外部網址；mermaid 區塊只顯示原始碼。這個頁面帶 Content-Security-Policy，只執行看板自己的 script，Markdown 裡的 `<script>` 或 `onerror` 不會執行。
+連結由 `AgentStatus.exe` 提供，網址是 `http://127.0.0.1:47100/doc/<session_id>/<相對路徑>`，在新分頁開啟。瀏覽器不允許從 http 頁面直接開 `file://`，所以要由看板代為提供。它只提供今天看板上有的 session 的專案目錄內的檔案，路徑跳出專案目錄一律回 404。副檔名只限 `.html`、`.md`、`.css`、`.js`、`.png`、`.jpg`、`.jpeg`、`.gif`、`.svg`、`.webp`，讓 `.html` 引用的圖片與樣式也能載入。`.md` 會轉成 HTML 頁面顯示，深淺色跟看板共用同一個設定，右上角的切換鈕改了之後看板也跟著變；「原始檔」連到純文字原文（網址加 `?raw=1`）。每個標題右側有「複製本節」，複製從這個標題到下一個同級或更高級標題之前的整節，剪貼簿同時放 Markdown 原文與排好版的 HTML，貼進 Word、Outlook 是有格式的內容，貼進記事本或 AI 對話框是 Markdown；程式碼區塊是深色面板，上方標頭列顯示語言並固定有「複製」鈕。轉換用內嵌在 exe 裡的 marked v18.0.5（MIT），不連外部網址；mermaid 區塊只顯示原始碼。這個頁面帶 Content-Security-Policy，只執行看板自己的 script，Markdown 裡的 `<script>` 或 `onerror` 不會執行。
 
 `.agent-docs` 與自動尋找都在每次重新整理時執行，改了之後不用等 hook。
 

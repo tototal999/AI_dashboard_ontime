@@ -512,6 +512,7 @@ func docHandler(dir string) http.HandlerFunc {
 				page, _ := webFS.ReadFile("web/md.html")
 				w.Header().Set("Content-Type", "text/html; charset=utf-8")
 				w.Header().Set("Content-Security-Policy", mdViewCSP)
+				w.Header().Set("Cache-Control", "no-cache")
 				w.Write(page)
 				return
 			}
@@ -582,7 +583,13 @@ func main() {
 
 	mux := http.NewServeMux()
 	web, _ := fs.Sub(webFS, "web")
-	mux.Handle("/", http.FileServer(http.FS(web)))
+	files := http.FileServer(http.FS(web))
+	// Embedded files carry no modification time, so tell the browser to ask again:
+	// after a rebuild it would otherwise keep running the old page script.
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		files.ServeHTTP(w, r)
+	})
 	mux.HandleFunc("/api/status", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		sessions := readSessions(dir, time.Now())
