@@ -113,6 +113,8 @@ origin 不在 github.com 時卡片顯示「沒有 GitHub remote」但仍列出�
 
 連結由 `AgentStatus.exe` 提供，網址是 `http://127.0.0.1:47100/doc/<session_id>/<相對路徑>`，在新分頁開啟。瀏覽器不允許從 http 頁面直接開 `file://`，所以要由看板代為提供。它只提供今天看板上有的 session 的專案目錄內的檔案，路徑跳出專案目錄一律回 404。副檔名只限 `.html`、`.md`、`.css`、`.js`、`.png`、`.jpg`、`.jpeg`、`.gif`、`.svg`、`.webp`，讓 `.html` 引用的圖片與樣式也能載入。`.md` 會轉成 HTML 頁面顯示，深淺色跟看板共用同一個設定，右上角的切換鈕改了之後看板也跟著變；「原始檔」連到純文字原文（網址加 `?raw=1`）。每個標題右側有「複製本節」，複製從這個標題到下一個同級或更高級標題之前的整節，剪貼簿同時放 Markdown 原文與排好版的 HTML，貼進 Word、Outlook 是有格式的內容，貼進記事本或 AI 對話框是 Markdown；程式碼區塊是深色面板，上方標頭列顯示語言並固定有「複製」鈕。轉換用內嵌在 exe 裡的 marked v18.0.5（MIT），不連外部網址；mermaid 區塊只顯示原始碼。這個頁面帶 Content-Security-Policy，只執行看板自己的 script，Markdown 裡的 `<script>` 或 `onerror` 不會執行。
 
+其他檔案（`.html`、`.svg` 等）帶 `Content-Security-Policy: sandbox allow-scripts ...`。頁面自己的 script 照常執行，但瀏覽器給它一個獨立的 origin：它讀不到 `/api/status` 與別的專案的檔案，也改不了釘選。同一個原因讓這些頁面不能用 `localStorage`，md2html 頁面切換的深淺色、目錄收合在重新整理後不會保留。
+
 `.agent-docs` 與自動尋找都在每次重新整理時執行，改了之後不用等 hook。
 
 ### 步驟清單
@@ -153,7 +155,7 @@ cwd 在 `%LOCALAPPDATA%\OpenAI\Codex` 底下的 session，hook 不寫狀態檔�
 
 ```
 agent-status\
-  AgentStatus.exe              已編好的看板程式
+  AgentStatus.exe              看板程式，不進版控，照「建置與測試」編出來
   hook\agent_status_hook.py    hook 本體
   install\claude-hooks.json    要併入 Claude Code 設定的 hook
   install\codex-hooks.json     要併入 Codex 設定的 hook
@@ -189,7 +191,7 @@ Codex 會略過新建或變更過、還沒被信任的 hook，而且不會報錯
 
 ## 啟動看板
 
-執行 `agent-status\AgentStatus.exe`，它會開啟預設瀏覽器到 `http://127.0.0.1:47100/`。關掉它的視窗就停止。
+執行 `agent-status\AgentStatus.exe`，它會開啟預設瀏覽器到 `http://127.0.0.1:47100/`。它沒有視窗；要停止時在工作管理員結束 `AgentStatus.exe`，或執行 `Stop-Process -Name AgentStatus`。
 
 47100 port 已被佔用時，程式假設已有另一份在跑，只開啟瀏覽器後結束。
 
@@ -212,7 +214,7 @@ Codex 會略過新建或變更過、還沒被信任的 hook，而且不會報錯
 ```powershell
 cd agent-status\server
 go test ./...
-go build -o ..\AgentStatus.exe .
+go build -ldflags "-H windowsgui" -o ..\AgentStatus.exe .
 ```
 
 hook 的測試不需要 Go，失敗時 exit code 是 1：
@@ -273,4 +275,5 @@ python agent-status\hook\test_hook.py
 | 方案使用量限制 | 已驗證：`TestParseClaudeUsage`、`TestCodexUsage` 先對空殼跑出 FAIL，實作後 PASS（略過 hook 與非 JSON 行、失敗回應、沒有限制資料、ISO 時間轉 unix、取最新紀錄的最後一筆、`rate_limits: null` 略過、較新但沒有限制的紀錄退回前一份、資料夾不存在）。正式資料：`/api/usage` 的 Claude 5 小時 61%、21:00 重設、每週 14%、週一 12:00 重設，與 Claude 桌面版用量畫面同一天的讀數相符（56%／13%，時間差約一小時）；Codex 5 小時 100%、19:27 重設、每週 42%，與最新 rollout 紀錄相同。查用量時沒有新增假 session。375px 淺色、1280 寬深色看過，沒有水平捲軸 |
 | 釘選存伺服器端 | 已驗證：`TestPinsHandler` 先對空殼跑出 FAIL，實作後 PASS（沒存過回 null、PUT 後讀回、壞 JSON 與非字串回 400 且不覆蓋、清空），連跑 50 次 0 FAIL；重啟後 Chrome 把 `localStorage` 的舊釘選搬到伺服器，內建瀏覽器（另一份 `localStorage`）看到同一份釘選；點圖釘釘選與取消都寫回伺服器，7 秒自動更新後沒有被舊資料蓋回 |
 | `.md` 轉 HTML | 已驗證：`TestDocMarkdownView` 先跑出 3 筆 FAIL，實作後 4 筆 PASS（`.md` 回 HTML 頁、載入 marked 與 `md-view.js`、CSP 只允許 `script-src 'self'`、`?raw=1` 回原文）；內建瀏覽器開本專案 README.md 轉出 11 個 h2、8 個表格、5 個程式碼區塊，深色模式，沒有水平捲軸；在該頁插入 `<img onerror>` 與 inline `<script>` 都沒有執行 |
+| 專案 `.html`、`.svg` 的 sandbox | 已驗證：`TestDocSandbox` 改前 2 筆 FAIL、改後 PASS；內建瀏覽器開 md2html 產的 `todo.html`，`self.origin` 是 `null`，`fetch('/api/status')` 與 `PUT /api/pins` 都失敗，`localStorage` 丟 `SecurityError`，目錄與深淺色切換鈕仍可用 |
 | `AgentStatus.exe` 與 `main.go` 是否一致 | 已驗證：用 Go 1.27.4 從 repo 內的 `main.go` 重編，`go test` PASS（含 `goal`、`steps` 欄位解析） |

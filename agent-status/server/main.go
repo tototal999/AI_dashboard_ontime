@@ -493,6 +493,11 @@ func fileExists(p string) bool {
 // or onclick inside a project's Markdown does not run on the board's origin.
 const mdViewCSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:"
 
+// docSandboxCSP gives a project's own page an origin of its own. Its scripts still run,
+// but they cannot read /api/status or another project's files, and cannot change the pins.
+// The page also gets no localStorage, so a theme chosen inside it is not remembered.
+const docSandboxCSP = "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads allow-forms allow-modals"
+
 // docHandler serves /doc/<session_id>/<path>: files under the cwd of a
 // session shown on today's board, limited to docTypes.
 func docHandler(dir string) http.HandlerFunc {
@@ -524,6 +529,7 @@ func docHandler(dir string) http.HandlerFunc {
 			defer f.Close()
 			info, _ := f.Stat()
 			w.Header().Set("Content-Type", ctype)
+			w.Header().Set("Content-Security-Policy", docSandboxCSP)
 			http.ServeContent(w, r, info.Name(), info.ModTime(), f)
 			return
 		}
@@ -621,7 +627,6 @@ func main() {
 
 	fmt.Println("Agent Status 運作中:", url)
 	fmt.Println("狀態目錄:", dir)
-	fmt.Println("關閉此視窗即停止")
 	openBrowser(url)
 	if err := http.Serve(ln, localOnly(mux)); err != nil {
 		fmt.Println("服務停止:", err)

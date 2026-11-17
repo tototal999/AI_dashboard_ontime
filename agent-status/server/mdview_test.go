@@ -39,3 +39,27 @@ func TestDocMarkdownView(t *testing.T) {
 	check("?raw=1 回原文", raw.Code == 200 && raw.Body.String() == "# 標題\n" && strings.HasPrefix(raw.Header().Get("Content-Type"), "text/plain"),
 		fmt.Sprintf("%d %q %s", raw.Code, raw.Body.String(), raw.Header().Get("Content-Type")))
 }
+
+// A project's HTML or SVG must not run with the board's origin: its script could
+// read /api/status, other projects' files and rewrite the pins.
+func TestDocSandbox(t *testing.T) {
+	statusDir, proj := t.TempDir(), t.TempDir()
+	mustWrite(t, filepath.Join(proj, "a.html"), "<script>1</script>")
+	mustWrite(t, filepath.Join(proj, "a.svg"), "<svg xmlns='http://www.w3.org/2000/svg'/>")
+	cwd, _ := json.Marshal(proj)
+	mustWrite(t, filepath.Join(statusDir, "claude-s1.json"), `{"tool":"claude","session_id":"s1","state":"waiting","cwd":`+string(cwd)+`}`)
+	h := docHandler(statusDir)
+	for _, name := range []string{"a.html", "a.svg"} {
+		rec := httptest.NewRecorder()
+		h(rec, httptest.NewRequest("GET", "http://127.0.0.1:47100/doc/s1/"+name, nil))
+		csp := rec.Header().Get("Content-Security-Policy")
+		f := strings.Fields(csp)
+		ok := rec.Code == 200 && len(f) > 1 && f[0] == "sandbox" && strings.Contains(csp, "allow-scripts") && !strings.Contains(csp, "allow-same-origin")
+		status := "PASS"
+		if !ok {
+			status = "FAIL"
+			t.Fail()
+		}
+		fmt.Printf("QA_RESULT|STATUS:%s|EXPECTED:%s 帶 sandbox CSP、可跑 script、沒有 allow-same-origin|ACTUAL:%d %q\n", status, name, rec.Code, csp)
+	}
+}
