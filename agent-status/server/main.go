@@ -23,6 +23,7 @@ import (
 const (
 	listenAddr = "127.0.0.1:47100"
 	staleAfter = 30 * time.Minute
+	keepDays   = 7 // status files older than this are deleted
 )
 
 //go:embed web
@@ -138,27 +139,70 @@ func gitInfo(cwd string) *GitInfo {
 }
 
 // gitCache keeps gitInfo per folder for gitTTL; the page asks every 3 seconds
-// and each lookup runs four git commands.
+// and each lookup runs four git commands. An expired entry is returned as it is
+// while one goroutine reads git again, so a slow folder does not hold up the page.
 var gitCache = struct {
 	sync.Mutex
 	m map[string]gitEntry
 }{m: map[string]gitEntry{}}
 
 type gitEntry struct {
-	at   time.Time
-	info *GitInfo
+	at      time.Time
+	info    *GitInfo
+	loading bool
 }
 
 const gitTTL = 30 * time.Second
 
+// gitLoad is gitInfo; tests replace it.
+var gitLoad = gitInfo
+
+// cleanOld deletes status files not updated for keepDays, with their lock files,
+// and lock files whose status file is gone. A session that never sent SessionEnd
+// leaves both behind. A lock keeps the time it was created, so its age alone says nothing.
+func cleanOld(dir string, now time.Time) {
+	limit := now.Add(-keepDays * 24 * time.Hour)
+	old := func(p string) bool {
+		info, err := os.Stat(p)
+		return err == nil && info.ModTime().Before(limit)
+	}
+	files, _ := filepath.Glob(filepath.Join(dir, "*.json"))
+	for _, f := range files {
+		if old(f) {
+			os.Remove(f)
+			os.Remove(f + ".lock")
+		}
+	}
+	locks, _ := filepath.Glob(filepath.Join(dir, "*.json.lock"))
+	for _, l := range locks {
+		if old(l) && !fileExists(strings.TrimSuffix(l, ".lock")) {
+			os.Remove(l)
+		}
+	}
+}
+
 func cachedGitInfo(cwd string, now time.Time) *GitInfo {
 	gitCache.Lock()
-	defer gitCache.Unlock()
-	if e, ok := gitCache.m[cwd]; ok && now.Sub(e.at) < gitTTL {
+	e, ok := gitCache.m[cwd]
+	if ok && !e.loading && now.Sub(e.at) >= gitTTL {
+		e.loading = true
+		gitCache.m[cwd] = e
+		go func() {
+			info := gitLoad(cwd)
+			gitCache.Lock()
+			gitCache.m[cwd] = gitEntry{at: time.Now(), info: info}
+			gitCache.Unlock()
+		}()
+	}
+	gitCache.Unlock()
+	if ok {
 		return e.info
 	}
-	info := gitInfo(cwd)
-	gitCache.m[cwd] = gitEntry{now, info}
+	// First time for this folder: read git now, outside the lock.
+	info := gitLoad(cwd)
+	gitCache.Lock()
+	gitCache.m[cwd] = gitEntry{at: now, info: info}
+	gitCache.Unlock()
 	return info
 }
 
@@ -624,6 +668,12 @@ func main() {
 		})
 	})
 	go pollClaudeUsage()
+	go func() {
+		for {
+			cleanOld(dir, time.Now())
+			time.Sleep(24 * time.Hour)
+		}
+	}()
 
 	fmt.Println("Agent Status 運作中:", url)
 	fmt.Println("狀態目錄:", dir)

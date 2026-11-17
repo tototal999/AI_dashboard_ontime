@@ -11,8 +11,11 @@
 ## 之後（輪到才展開）
 
 - 7. 安裝腳本 — 要裝到別台機器時才做
-- 8. `/api/status` 的文件搜尋加快取 — session 多到畫面卡頓時才做
+- 8. `/api/status` 的文件搜尋加快取 — session 多到畫面卡頓時才做（2026-11-17 量過：8 個 session、git 快取有效時整個 `/api/status` 是 0.018 到 0.046 秒，還不需要）
 - 9. hook 改寫進 exe 省掉 Python 啟動 — 覺得 agent 變慢時才做
 - 10. 看板讀 `AGENT_STATUS_DIR` — 要改目錄時才做
 - 11. 實機驗證 — Codex 事件、`blocked` 畫面、375px 下一步面板已驗證（見 README）；剩 Codex `update_plan` 步驟（`codex exec` 沒有這個工具，要在桌面版驗）與 `stale`
 - [x] 12. 375px 寬詳情卡標題列被擠壓 → 標題區塊改 `flex:1 1 220px`，375px 與 1280 寬實機檢查通過
+- [x] 13. 專案 `.html`、`.svg` 帶 sandbox CSP → `TestDocSandbox` 改前 FAIL、改後 PASS
+- [x] 14. 刪掉超過 7 天的狀態檔與 `.lock` → `TestCleanOld` 改前 FAIL、改後 PASS
+- [x] 15. git 快取過期時先回舊值、背景更新 → `TestCachedGitInfo` 改前 FAIL、改後 PASS

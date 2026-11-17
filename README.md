@@ -8,7 +8,7 @@
 
 Claude Code 或 Codex 觸發 hook 事件時，會執行 `agent-status\hook\agent_status_hook.py`。這支程式把該 session 的狀態寫成一個 JSON 檔，放在 `%USERPROFILE%\.agent-status`，檔名是 `claude-<session_id>.json` 或 `codex-<session_id>.json`。
 
-`AgentStatus.exe` 讀這個目錄，在 `http://127.0.0.1:47100/` 提供一張表格，頁面每 3 秒重新抓一次。它只聽本機位址，只讀檔，不寫檔。請求的 Host 標頭不是 `127.0.0.1:47100` 或 `localhost:47100` 時回 403，避免惡意網頁把自己的網域指到 127.0.0.1 後讀取看板資料（DNS rebinding）。
+`AgentStatus.exe` 讀這個目錄，在 `http://127.0.0.1:47100/` 提供一張表格，頁面每 3 秒重新抓一次。它只聽本機位址。它不改專案裡的檔案；在這個目錄裡它只寫釘選檔，並刪掉超過 7 天沒更新的狀態檔。請求的 Host 標頭不是 `127.0.0.1:47100` 或 `localhost:47100` 時回 403，避免惡意網頁把自己的網域指到 127.0.0.1 後讀取看板資料（DNS rebinding）。
 
 同一個 session 的兩支 hook 可能同時執行，例如 agent 同時送出 `update_plan` 與另一個工具。hook 從讀舊狀態檔到寫新檔之間會鎖住同名的 `.lock` 檔，避免後寫的一方用舊步驟蓋掉新步驟。等鎖超過約 10 秒時，hook 放棄這次寫入。`SessionEnd` 會連 `.lock` 檔一起刪掉。
 
@@ -98,7 +98,7 @@ agent 的回覆沒有「下一步：」那一行時，面板顯示「這個 sess
 | 最新 commit | `git log -1`：短 hash、訊息、多久以前 |
 | tag | `git describe --tags --abbrev=0`，HEAD 往回最近的 tag |
 
-origin 不在 github.com 時卡片顯示「沒有 GitHub remote」但仍列出本機資訊；專案不是 git repo 時顯示「不是 git repo」。git 指令以 `GIT_OPTIONAL_LOCKS=0` 執行，不會鎖住專案的 index；每個資料夾的結果快取 30 秒，所以剛 commit 或 push 後最多 30 秒才反映。
+origin 不在 github.com 時卡片顯示「沒有 GitHub remote」但仍列出本機資訊；專案不是 git repo 時顯示「不是 git repo」。git 指令以 `GIT_OPTIONAL_LOCKS=0` 執行，不會鎖住專案的 index；每個資料夾的結果快取 30 秒。過期後那一次請求先回舊資料，同時在背景重新讀 git，下一次重新整理才換成新資料，所以剛 commit 或 push 後大約 35 秒內會反映；某個專案的 git 很慢時，其他專案與整個頁面不用等它。
 
 檔名比對不分大小寫。自動尋找最多往下 3 層資料夾，最多看 5000 個檔案。它略過 `.git`、`node_modules`、`venv`、`.venv`、`__pycache__`、`old`、`archive`、`dist`、`build`、`bin`、`obj` 資料夾，也略過檔名含 `.old` 或 `-review` 的檔案。使用者目錄本身、`.claude`、`.codex`、`Documents\Codex` 不做自動尋找，只顯示 `.agent-docs` 寫的項目。
 
@@ -149,7 +149,7 @@ README 第一段寫的不是目的時，放一個 `.agent-goal` 蓋過它。
 
 cwd 在 `%LOCALAPPDATA%\OpenAI\Codex` 底下的 session，hook 不寫狀態檔。那是 Codex 桌面版在背景跑的工作，cwd 是它自己的安裝目錄，`session_index.jsonl` 與 `sessions` 底下都沒有它的紀錄，看板上只會顯示一串沒有名稱的 id，而且它不會等你回應。
 
-`SessionEnd` 會刪掉該 session 的狀態檔。只顯示今天 00:00（本機時間）之後更新過的 session。更早的狀態檔不顯示，但不會被刪除。
+`SessionEnd` 會刪掉該 session 的狀態檔。只顯示今天 00:00（本機時間）之後更新過的 session。更早的狀態檔不顯示。看板啟動時與之後每 24 小時，會刪掉超過 7 天沒更新的狀態檔與它的 `.lock`，以及狀態檔已經不在的 `.lock`。
 
 ## 目錄
 
@@ -228,7 +228,7 @@ python agent-status\hook\test_hook.py
 - 專案沒有 README 目的時，agent 會在該專案新建或修改 `README.md`。不想被改的專案，先放一個 `.agent-goal`。
 - hook 遇到任何錯誤都不輸出訊息並以 exit code 0 結束，避免擋住 Claude Code 或 Codex。裝錯時看板只會顯示「目前沒有 session」。
 - `PostToolUse` 每次工具呼叫都會啟動一次 Python。
-- session 沒有正常結束（例如直接關掉視窗）時不會觸發 `SessionEnd`，狀態檔會留下來，隔天 00:00 之後才從看板消失。
+- session 沒有正常結束（例如直接關掉視窗）時不會觸發 `SessionEnd`，狀態檔會留下來，隔天 00:00 之後才從看板消失，7 天後由看板刪除。
 - 分支名稱只在 `SessionStart` 與 `UserPromptSubmit` 時重新讀取。
 - Claude Code CLI 新版的 `TaskCreate`／`TaskUpdate` 不處理。這台機器上找不到它們的實際 payload，無法核對格式；用 CLI 版時右邊不會有步驟清單。
 - Codex 的 `PostToolUse` 是否在 `update_plan` 時觸發還沒確認。不觸發的話，Codex 分頁只有狀態，沒有步驟與圓形圖。
@@ -276,4 +276,6 @@ python agent-status\hook\test_hook.py
 | 釘選存伺服器端 | 已驗證：`TestPinsHandler` 先對空殼跑出 FAIL，實作後 PASS（沒存過回 null、PUT 後讀回、壞 JSON 與非字串回 400 且不覆蓋、清空），連跑 50 次 0 FAIL；重啟後 Chrome 把 `localStorage` 的舊釘選搬到伺服器，內建瀏覽器（另一份 `localStorage`）看到同一份釘選；點圖釘釘選與取消都寫回伺服器，7 秒自動更新後沒有被舊資料蓋回 |
 | `.md` 轉 HTML | 已驗證：`TestDocMarkdownView` 先跑出 3 筆 FAIL，實作後 4 筆 PASS（`.md` 回 HTML 頁、載入 marked 與 `md-view.js`、CSP 只允許 `script-src 'self'`、`?raw=1` 回原文）；內建瀏覽器開本專案 README.md 轉出 11 個 h2、8 個表格、5 個程式碼區塊，深色模式，沒有水平捲軸；在該頁插入 `<img onerror>` 與 inline `<script>` 都沒有執行 |
 | 專案 `.html`、`.svg` 的 sandbox | 已驗證：`TestDocSandbox` 改前 2 筆 FAIL、改後 PASS；內建瀏覽器開 md2html 產的 `todo.html`，`self.origin` 是 `null`，`fetch('/api/status')` 與 `PUT /api/pins` 都失敗，`localStorage` 丟 `SecurityError`，目錄與深淺色切換鈕仍可用 |
+| 清掉舊狀態檔 | 已驗證：`TestCleanOld` 先對空殼跑出 3 筆 FAIL，實作後 7 筆 PASS（8 天前的 `.json` 與它的 `.lock` 刪除、沒有 `.json` 的舊 `.lock` 刪除；6 天前的 `.json`、它那個日期較舊的 `.lock`、釘選檔都留下） |
+| git 資料背景更新 | 已驗證：`TestCachedGitInfo` 改前 3 筆 FAIL（過期時卡住 2 秒以上、另一個資料夾也跟著等），改後 5 筆 PASS，全部測試連跑 20 輪 0 FAIL；實機 8 個 session 每 3 秒請求一次 `/api/status`，改前快取過期那次 1.9 秒，改後連續 14 次（跨過過期點）都在 0.043 秒以內 |
 | `AgentStatus.exe` 與 `main.go` 是否一致 | 已驗證：用 Go 1.27.4 從 repo 內的 `main.go` 重編，`go test` PASS（含 `goal`、`steps` 欄位解析） |
