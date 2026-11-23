@@ -597,7 +597,7 @@ function renderUsage() {
   el.hidden = !u;
   if (!u) return;
   const plan = u.plan ? " · " + u.plan.charAt(0).toUpperCase() + u.plan.slice(1) : "";
-  const note = u.error ? "讀取失敗：" + u.error
+  const note = u.loading ? "正在讀取目前帳號的用量" : u.error ? "讀取失敗：" + u.error
     : u.updated_at ? "截至 " + new Date(u.updated_at * 1000).toLocaleTimeString("zh-TW", { hour12: false, hour: "2-digit", minute: "2-digit" }) : "";
   el.innerHTML = `<div class="u-head"><span>方案使用量限制${esc(plan)}</span><span>${esc(note)}</span></div>` +
     `<div class="u-rows">${usageRow("5 小時限制", u.five_hour, false)}${usageRow("每週 · 所有模型", u.weekly, true)}</div>`;

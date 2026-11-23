@@ -660,14 +660,16 @@ func main() {
 	})
 	mux.HandleFunc("/doc/", docHandler(dir))
 	mux.HandleFunc("/api/pins", pinsHandler(dir))
+	codex := &codexLive{home: codexHome}
 	mux.HandleFunc("/api/usage", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		json.NewEncoder(w).Encode(map[string]*Usage{
 			"claude": currentClaudeUsage(),
-			"codex":  codexUsage(filepath.Join(codexHome, "sessions")),
+			"codex":  codex.get(),
 		})
 	})
 	go pollClaudeUsage()
+	go codex.poll()
 	go func() {
 		for {
 			cleanOld(dir, time.Now())

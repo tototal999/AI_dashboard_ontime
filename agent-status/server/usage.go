@@ -29,6 +29,7 @@ type Usage struct {
 	Weekly    *Window `json:"weekly,omitempty"`
 	UpdatedAt int64   `json:"updated_at"`      // unix seconds of the reading
 	Error     string  `json:"error,omitempty"` // why the last reading failed
+	Loading   bool    `json:"loading,omitempty"` // no reading for the signed-in account yet
 }
 
 const claudeUsageEvery = 5 * time.Minute

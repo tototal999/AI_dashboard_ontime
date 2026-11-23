@@ -55,7 +55,7 @@ agent 沒有建立待辦清單時（短任務常常不建），右邊只顯示�
 統計卡上方的「方案使用量限制」卡片顯示目前分頁那個工具的 5 小時限制與每週限制：已用百分比、距離重設還有多久（例如「4 小時 37 分後重設」，旁邊附重設時刻）、方案名稱，以及資料截至幾點。用到 100% 時改顯示「還要 2 小時 13 分 才能使用」。倒數每 3 秒隨頁面更新。90% 以上進度條變成紅色，重設時間已過就顯示 0% 與「已重設」。資料來自 `/api/usage`，頁面每 30 秒取一次，按重新整理會立刻取。
 
 - Claude Code：`AgentStatus.exe` 啟動時與之後每 5 分鐘執行一次 `claude -p --input-format stream-json`，送出 `get_usage` 控制請求。不送提示詞，所以不消耗 token；加上 `disableAllHooks`，這次執行不會出現在看板上。`claude` 要在 PATH 裡。查詢失敗時保留上一次的數字並顯示原因。`get_usage` 沒有正式文件，Claude Code 改版可能讓它失效。
-- Codex：讀 `%USERPROFILE%\.codex\sessions`（設了 `CODEX_HOME` 就讀那裡）最新一份有 `rate_limits` 的 `rollout-*.jsonl` 的最後一筆。Codex 每跑完一回合才寫一次，沒在用 Codex 時數字停在最後一回合。
+- Codex：`AgentStatus.exe` 啟動時與之後每 5 分鐘執行一次 `codex app-server`，送出 `account/rateLimits/read`，讀的是目前登入帳號的即時數字，不送提示詞、不建立對話串。每次 `/api/usage` 被讀取時會比對 `%USERPROFILE%\.codex\auth.json`（設了 `CODEX_HOME` 就讀那裡）的 `account_id`，只讀這個欄位；切換帳號後卡片先顯示「正在讀取目前帳號的用量」，查到新帳號的數字才換上，不會顯示另一個帳號的數字。`auth.json` 沒有 `account_id`（例如用 API key 登入）時照常顯示，只是切換帳號要等下一次 5 分鐘輪詢。app-server 60 秒沒有回應就用 `taskkill /T` 結束整個行程樹，不會留下 `node.exe`。即時查詢失敗時，改讀 `sessions` 裡最新一份有 `rate_limits` 的 `rollout-*.jsonl` 的最後一筆，並標示「可能是另一個帳號」，因為 log 的用量沒有記錄帳號。`account/rateLimits/read` 在 Codex 標為 experimental，Codex 升級後格式變了就會落到這條退回路徑。
 
 頁面每 3 秒自動重新取得資料，標題列的重新整理按鈕可以立刻取一次。配色是淺色系（淡紫、淡黃、淡藍、淡粉統計卡；淺色模式是 #F3F3F3 灰底白卡、#0F1111 文字、#D5D9D9 邊框、#007185 青藍連結，強調色是深藍灰 #232F3E；深色模式強調色是淡橘 #FEBD69 配 #131A22 底，用量條與清單選取線用橘色 #FF9900），統計卡與狀態標籤另有同狀態的色點，所有樣式與圖示都內嵌在 `index.html`，不連外部網址。左邊清單的右緣可以拖拉調整寬度，範圍 200 到 600px，雙擊右緣還原成 300px；寬度 900px 以下時清單移到上方，不能拖拉。選過的分頁、深淺色、清單寬度、摺疊與關閉狀態記在瀏覽器的 `localStorage`（`agent_tool`、`dark_mode`、`side_width`、`list_collapsed`、`hidden_sessions`）；深淺色沒選過時跟著 Windows 設定。
 
@@ -278,4 +278,6 @@ python agent-status\hook\test_hook.py
 | 專案 `.html`、`.svg` 的 sandbox | 已驗證：`TestDocSandbox` 改前 2 筆 FAIL、改後 PASS；內建瀏覽器開 md2html 產的 `todo.html`，`self.origin` 是 `null`，`fetch('/api/status')` 與 `PUT /api/pins` 都失敗，`localStorage` 丟 `SecurityError`，目錄與深淺色切換鈕仍可用 |
 | 清掉舊狀態檔 | 已驗證：`TestCleanOld` 先對空殼跑出 3 筆 FAIL，實作後 7 筆 PASS（8 天前的 `.json` 與它的 `.lock` 刪除、沒有 `.json` 的舊 `.lock` 刪除；6 天前的 `.json`、它那個日期較舊的 `.lock`、釘選檔都留下） |
 | git 資料背景更新 | 已驗證：`TestCachedGitInfo` 改前 3 筆 FAIL（過期時卡住 2 秒以上、另一個資料夾也跟著等），改後 5 筆 PASS，全部測試連跑 20 輪 0 FAIL；實機 8 個 session 每 3 秒請求一次 `/api/status`，改前快取過期那次 1.9 秒，改後連續 14 次（跨過過期點）都在 0.043 秒以內 |
+| Codex 用量跟著登入帳號 | 已驗證：`TestParseCodexRateLimits`、`TestCodexAccount`、`TestCodexLiveSwitch` 先對空殼跑出 9 筆 FAIL，實作後 10 筆 PASS（切換帳號後回「讀取中」不回舊帳號數字、重查後換成新帳號、查詢失敗退回 log 並標示、失敗後不會每次請求都重查）；全部測試連跑 10 輪 0 FAIL |
+| Gemini 審查後的修正 | 已驗證：`TestCodexLiveNoAccount`、`TestFetchCodexUsageReply`、`TestFetchCodexUsageHang` 修改前 5 筆 FAIL（`auth.json` 沒有 `account_id` 時一直停在讀取中且每次請求都重查、`jsonrpc` 欄位在前或冒號後有空白時讀不到回應、app-server 卡住時 15 秒還沒回來且孫行程還活著），修改後 PASS（逾時 2 秒回錯誤、孫行程已結束）；用測試程式本身扮演假的 app-server；全部測試連跑 10 輪 0 FAIL |
 | `AgentStatus.exe` 與 `main.go` 是否一致 | 已驗證：用 Go 1.27.4 從 repo 內的 `main.go` 重編，`go test` PASS（含 `goal`、`steps` 欄位解析） |
