@@ -94,7 +94,10 @@
   .u-head { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; opacity: .8; }
   .u-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 32px; margin-top: 8px; }
   .u-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-weight: 500; }
-  .u-meta { display: flex; align-items: baseline; gap: 12px; font-size: 12px; font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .u-meta { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 4px 12px; font-size: 12px; font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .u-line > span:first-child { white-space: nowrap; }
+  .u-left { font-size: 15px; font-weight: 600; }
+  .u-at { opacity: .75; }
   .u-meta b { min-width: 48px; text-align: right; font-size: 20px; font-weight: 600; }
   .u-bar { height: 8px; margin-top: 4px; border-radius: 4px; background: color-mix(in srgb, var(--bg) 22%, transparent); overflow: hidden; }
   .u-bar i { display: block; height: 100%; background: var(--u-fill); }
@@ -569,9 +572,23 @@ function usageRow(name, w, weekly) {
   const pct = done ? 0 : Math.round(w.percent);
   const at = new Date(Math.round(w.resets_at / 60) * 60000);  // 20:59:59 shows as 21:00
   const time = at.toLocaleTimeString("zh-TW", { hour: "numeric", minute: "2-digit" });
-  const when = done ? "已重設" : w.resets_at ? (weekly ? at.toLocaleDateString("zh-TW", { weekday: "short" }) : "於 ") + time + " 重設" : "";
-  return `<div><div class="u-line"><span>${name}</span><span class="u-meta">${esc(when)}<b>${pct}%</b></span></div>` +
+  // Countdown to the reset; at 100% it is how long until the tool can be used again.
+  let when = "";
+  if (done) when = `<span class="u-left">已重設</span>`;
+  else if (w.resets_at) {
+    const left = timeLeft(w.resets_at - Date.now() / 1000);
+    when = `<span class="u-left">${pct >= 100 ? "還要 " + left + " 才能使用" : left + "後重設"}</span>` +
+      `<span class="u-at">${esc((weekly ? at.toLocaleDateString("zh-TW", { weekday: "short" }) + " " : "") + time)}</span>`;
+  }
+  return `<div><div class="u-line"><span>${name}</span><span class="u-meta">${when}<b>${pct}%</b></span></div>` +
     `<div class="u-bar"><i class="${pct >= 90 ? "hot" : ""}" style="width:${Math.min(pct, 100)}%"></i></div></div>`;
+}
+
+// 2 天 5 小時, 4 小時 37 分, 12 分
+function timeLeft(sec) {
+  const m = Math.max(1, Math.ceil(sec / 60));
+  const d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60;
+  return d ? `${d} 天 ${h} 小時` : h ? `${h} 小時 ${mm} 分` : `${mm} 分`;
 }
 
 function renderUsage() {
