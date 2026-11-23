@@ -32,6 +32,9 @@ func TestHelperAppServer(t *testing.T) {
 	}
 	sc := bufio.NewScanner(os.Stdin)
 	for sc.Scan() {
+		if mode == "noauth" && strings.Contains(sc.Text(), "account/rateLimits/read") {
+			fmt.Println(`{"error":{"code":-32600,"message":"codex account authentication required to read rate limits"},"id":2}`)
+		}
 		if mode == "reply" && strings.Contains(sc.Text(), "account/rateLimits/read") {
 			fmt.Println(`{"method":"remoteControl/status/changed","params":{}}`)
 			fmt.Println(`{"jsonrpc":"2.0", "id": 2, "result":{"rateLimits":{"primary":{"usedPercent":40,"resetsAt":1795419488},"planType":"plus"}}}`)

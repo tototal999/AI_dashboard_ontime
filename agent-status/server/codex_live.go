@@ -5,10 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 )
@@ -44,6 +46,9 @@ func parseCodexRateLimits(line []byte) (*Usage, error) {
 		return nil, err
 	}
 	if m.Error != nil {
+		if strings.Contains(m.Error.Message, "authentication required") {
+			return nil, errors.New(msgCodexLoggedOut)
+		}
 		return nil, errors.New("account/rateLimits/read 失敗: " + m.Error.Message)
 	}
 	if m.Result == nil {
@@ -94,6 +99,9 @@ func fetchCodexUsage() (*Usage, error) {
 		return nil, err
 	}
 	if err := cmd.Start(); err != nil {
+		if errors.Is(err, exec.ErrNotFound) {
+			return nil, errors.New(msgCodexMissing)
+		}
 		return nil, errors.New("執行 codex 失敗: " + err.Error())
 	}
 	defer cmd.Wait()
@@ -112,7 +120,7 @@ func fetchCodexUsage() (*Usage, error) {
 		}
 	}
 	if ctx.Err() != nil {
-		return nil, errors.New("codex app-server 逾時沒有回應")
+		return nil, fmt.Errorf("Codex %d 秒沒有回應%s", int(codexTimeout.Seconds()), msgRetry)
 	}
 	return nil, errors.New("codex app-server 沒有回傳用量")
 }

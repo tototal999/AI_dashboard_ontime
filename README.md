@@ -52,7 +52,7 @@ agent 沒有建立待辦清單時（短任務常常不建），右邊只顯示�
 
 頁面分成 Claude Code 與 Codex 兩個分頁，統計卡與清單只算目前分頁的 session。分頁名稱旁的數字是該工具 `blocked` 加 `waiting` 的筆數，0 時不顯示。瀏覽器分頁標題顯示兩個工具合計的筆數。
 
-統計卡上方的「方案使用量限制」卡片顯示目前分頁那個工具的 5 小時限制與每週限制：已用百分比、距離重設還有多久（例如「4 小時 37 分後重設」，旁邊附重設時刻）、方案名稱，以及資料截至幾點。用到 100% 時改顯示「還要 2 小時 13 分 才能使用」。倒數每 3 秒隨頁面更新。90% 以上進度條變成紅色，重設時間已過就顯示 0% 與「已重設」。資料來自 `/api/usage`，頁面每 30 秒取一次，按重新整理會立刻取。
+統計卡上方的「方案使用量限制」卡片顯示目前分頁那個工具的 5 小時限制與每週限制：已用百分比、距離重設還有多久（例如「4 小時 37 分後重設」，旁邊附重設時刻）、方案名稱，以及資料截至幾點。用到 100% 時改顯示「還要 2 小時 13 分 才能使用」。倒數每 3 秒隨頁面更新。讀不到用量時，卡片右上角說明原因與該做什麼：找不到 `claude` 或 `codex` 時顯示「找不到 Claude Code。請安裝並打開 Claude Code 登入，看板 5 分鐘內會自動更新」（Codex 同樣寫法），沒有登入時顯示「Claude Code 沒有登入。請打開 Claude Code 登入…」，有登入但沒有方案限制（例如用 API key）時顯示「這個帳號沒有方案用量限制」，查詢逾時顯示「… 60 秒沒有回應，5 分鐘後會再試」；其他錯誤照原文顯示。90% 以上進度條變成紅色，重設時間已過就顯示 0% 與「已重設」。資料來自 `/api/usage`，頁面每 30 秒取一次，按重新整理會立刻取。
 
 - Claude Code：`AgentStatus.exe` 啟動時與之後每 5 分鐘執行一次 `claude -p --input-format stream-json`，送出 `get_usage` 控制請求。不送提示詞，所以不消耗 token；加上 `disableAllHooks`，這次執行不會出現在看板上。`claude` 要在 PATH 裡。查詢失敗時保留上一次的數字並顯示原因。`get_usage` 沒有正式文件，Claude Code 改版可能讓它失效。
 - Codex：`AgentStatus.exe` 啟動時與之後每 5 分鐘執行一次 `codex app-server`，送出 `account/rateLimits/read`，讀的是目前登入帳號的即時數字，不送提示詞、不建立對話串。每次 `/api/usage` 被讀取時會比對 `%USERPROFILE%\.codex\auth.json`（設了 `CODEX_HOME` 就讀那裡）的 `account_id`，只讀這個欄位；切換帳號後卡片先顯示「正在讀取目前帳號的用量」，查到新帳號的數字才換上，不會顯示另一個帳號的數字。`auth.json` 沒有 `account_id`（例如用 API key 登入）時照常顯示，只是切換帳號要等下一次 5 分鐘輪詢。app-server 60 秒沒有回應就用 `taskkill /T` 結束整個行程樹，不會留下 `node.exe`。即時查詢失敗時，改讀 `sessions` 裡最新一份有 `rate_limits` 的 `rollout-*.jsonl` 的最後一筆，並標示「可能是另一個帳號」，因為 log 的用量沒有記錄帳號。`account/rateLimits/read` 在 Codex 標為 experimental，Codex 升級後格式變了就會落到這條退回路徑。
@@ -280,4 +280,5 @@ python agent-status\hook\test_hook.py
 | git 資料背景更新 | 已驗證：`TestCachedGitInfo` 改前 3 筆 FAIL（過期時卡住 2 秒以上、另一個資料夾也跟著等），改後 5 筆 PASS，全部測試連跑 20 輪 0 FAIL；實機 8 個 session 每 3 秒請求一次 `/api/status`，改前快取過期那次 1.9 秒，改後連續 14 次（跨過過期點）都在 0.043 秒以內 |
 | Codex 用量跟著登入帳號 | 已驗證：`TestParseCodexRateLimits`、`TestCodexAccount`、`TestCodexLiveSwitch` 先對空殼跑出 9 筆 FAIL，實作後 10 筆 PASS（切換帳號後回「讀取中」不回舊帳號數字、重查後換成新帳號、查詢失敗退回 log 並標示、失敗後不會每次請求都重查）；全部測試連跑 10 輪 0 FAIL |
 | Gemini 審查後的修正 | 已驗證：`TestCodexLiveNoAccount`、`TestFetchCodexUsageReply`、`TestFetchCodexUsageHang` 修改前 5 筆 FAIL（`auth.json` 沒有 `account_id` 時一直停在讀取中且每次請求都重查、`jsonrpc` 欄位在前或冒號後有空白時讀不到回應、app-server 卡住時 15 秒還沒回來且孫行程還活著），修改後 PASS（逾時 2 秒回錯誤、孫行程已結束）；用測試程式本身扮演假的 app-server；全部測試連跑 10 輪 0 FAIL |
+| 讀不到用量時的提示文字 | 已驗證：`TestFriendlyErrors`、`TestFriendlyCodexErrors` 修改前 6 筆 FAIL（畫面上是 `exec: "claude": executable file not found` 這類原始錯誤），修改後 PASS；「沒有登入」的判斷依據是實測：`CLAUDE_CONFIG_DIR`、`CODEX_HOME` 指到空目錄時，Claude 的 `get_usage` 回 `subscription_type: null`，Codex 回錯誤 `codex account authentication required to read rate limits` |
 | `AgentStatus.exe` 與 `main.go` 是否一致 | 已驗證：用 Go 1.27.4 從 repo 內的 `main.go` 重編，`go test` PASS（含 `goal`、`steps` 欄位解析） |

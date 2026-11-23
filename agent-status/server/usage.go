@@ -27,12 +27,22 @@ type Usage struct {
 	Plan      string  `json:"plan"`
 	FiveHour  *Window `json:"five_hour,omitempty"`
 	Weekly    *Window `json:"weekly,omitempty"`
-	UpdatedAt int64   `json:"updated_at"`      // unix seconds of the reading
-	Error     string  `json:"error,omitempty"` // why the last reading failed
+	UpdatedAt int64   `json:"updated_at"`        // unix seconds of the reading
+	Error     string  `json:"error,omitempty"`   // why the last reading failed
 	Loading   bool    `json:"loading,omitempty"` // no reading for the signed-in account yet
 }
 
 const claudeUsageEvery = 5 * time.Minute
+
+// Messages for the usage card that tell the user what to do.
+const (
+	msgClaudeMissing   = "找不到 Claude Code。請安裝並打開 Claude Code 登入，看板 5 分鐘內會自動更新"
+	msgClaudeLoggedOut = "Claude Code 沒有登入。請打開 Claude Code 登入，看板 5 分鐘內會自動更新"
+	msgClaudeNoLimits  = "這個帳號沒有方案用量限制（例如用 API key 登入）"
+	msgCodexMissing    = "找不到 Codex。請安裝並打開 Codex 登入，看板 5 分鐘內會自動更新"
+	msgCodexLoggedOut  = "Codex 沒有登入。請打開 Codex 登入，看板 5 分鐘內會自動更新"
+	msgRetry           = "，5 分鐘後會再試"
+)
 
 // parseClaudeUsage reads the get_usage control response from `claude -p` stream-json output.
 func parseClaudeUsage(out []byte) (*Usage, error) {
@@ -66,7 +76,11 @@ func parseClaudeUsage(out []byte) (*Usage, error) {
 		}
 		r := msg.Response.Response
 		if !r.Available {
-			return nil, errors.New("這個帳號沒有用量限制資料")
+			// Without a login get_usage still succeeds, with no plan.
+			if r.Plan == "" {
+				return nil, errors.New(msgClaudeLoggedOut)
+			}
+			return nil, errors.New(msgClaudeNoLimits)
 		}
 		window := func(l *limit) *Window {
 			if l == nil {
@@ -93,6 +107,12 @@ func fetchClaudeUsage() (*Usage, error) {
 	out, err := cmd.Output()
 	u, perr := parseClaudeUsage(out)
 	if perr != nil && err != nil {
+		if errors.Is(err, exec.ErrNotFound) {
+			return nil, errors.New(msgClaudeMissing)
+		}
+		if ctx.Err() != nil {
+			return nil, errors.New("Claude Code 60 秒沒有回應" + msgRetry)
+		}
 		return nil, errors.New("執行 claude 失敗: " + err.Error())
 	}
 	return u, perr
