@@ -621,7 +621,7 @@ func main() {
 	}
 	// Same folders the hook skips: not projects, and too large to search.
 	noAuto := []string{home, filepath.Join(home, ".claude"), filepath.Join(home, ".codex"),
-		filepath.Join(home, "Documents", "Codex")}
+		filepath.Join(home, "Documents", "Codex"), filepath.Join(home, ".gemini")}
 	url := "http://" + listenAddr + "/"
 
 	ln, err := net.Listen("tcp", listenAddr)
@@ -664,11 +664,13 @@ func main() {
 	mux.HandleFunc("/api/usage", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		json.NewEncoder(w).Encode(map[string]*Usage{
-			"claude": currentClaudeUsage(),
-			"codex":  codex.get(),
+			"claude":      currentClaudeUsage(),
+			"codex":       codex.get(),
+			"antigravity": currentAgyUsage(),
 		})
 	})
 	go pollClaudeUsage()
+	go pollAgyUsage()
 	go codex.poll()
 	go func() {
 		for {

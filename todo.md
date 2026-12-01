@@ -19,3 +19,5 @@
 - [x] 13. 專案 `.html`、`.svg` 帶 sandbox CSP → `TestDocSandbox` 改前 FAIL、改後 PASS
 - [x] 14. 刪掉超過 7 天的狀態檔與 `.lock` → `TestCleanOld` 改前 FAIL、改後 PASS
 - [x] 15. git 快取過期時先回舊值、背景更新 → `TestCachedGitInfo` 改前 FAIL、改後 PASS
+- [x] 16. Antigravity 分頁（狀態檔由 `claude_hook_adapter.py` 寫入）→ 瀏覽器 1280／375 寬檢查通過
+- [x] 17. Antigravity 用量卡片（`agy -p /usage`）→ `TestParseAgyUsage`、`TestFetchAgyUsageMissing` 改前 FAIL、改後 PASS

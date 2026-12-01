@@ -1,6 +1,6 @@
 # Agent Status
 
-在一個瀏覽器分頁裡列出本機所有 Claude Code 與 Codex session 目前的狀態，讓你知道哪一個 session 正在等你。
+在一個瀏覽器分頁裡列出本機所有 Claude Code、Codex 與 Antigravity session 目前的狀態，讓你知道哪一個 session 正在等你。
 
 這份是 Windows 原生版：Claude Code、Codex、看板都跑在 Windows，不經過 WSL。
 
@@ -11,6 +11,8 @@ Claude Code 或 Codex 觸發 hook 事件時，會執行 `agent-status\hook\agent
 `AgentStatus.exe` 讀這個目錄，在 `http://127.0.0.1:47100/` 提供一張表格，頁面每 3 秒重新抓一次。它只聽本機位址。它不改專案裡的檔案；在這個目錄裡它只寫釘選檔，並刪掉超過 7 天沒更新的狀態檔。請求的 Host 標頭不是 `127.0.0.1:47100` 或 `localhost:47100` 時回 403，避免惡意網頁把自己的網域指到 127.0.0.1 後讀取看板資料（DNS rebinding）。
 
 同一個 session 的兩支 hook 可能同時執行，例如 agent 同時送出 `update_plan` 與另一個工具。hook 從讀舊狀態檔到寫新檔之間會鎖住同名的 `.lock` 檔，避免後寫的一方用舊步驟蓋掉新步驟。等鎖超過約 10 秒時，hook 放棄這次寫入。`SessionEnd` 會連 `.lock` 檔一起刪掉。
+
+Antigravity（桌面版與 `agy` CLI）的狀態檔不是由本 repo 的 hook 設定寫的。這台機器上的 `%USERPROFILE%\.gemini\config\plugins\migrated-settings\hooks\claude_hook_adapter.py` 把 Antigravity 的 `SessionStart`、`PreInvocation`、`PostToolUse`、`Stop` 轉成 Claude Code 格式，再以 `python agent_status_hook.py antigravity <事件>` 呼叫本 repo 的 hook，寫出 `antigravity-<conversationId>.json`。`PreInvocation` 對應 `UserPromptSubmit`，專案目錄取 `workspacePaths` 的第一個。這支 adapter 不在本 repo 裡，換機器時要另外搬。
 
 狀態檔裡的專案目錄取自 session 的第一個事件，之後只有 `SessionStart` 會更新。agent 在 shell 裡 `cd` 到子目錄時，hook 收到的 cwd 會跟著變，所以其他事件沿用狀態檔原本的值。
 
@@ -50,12 +52,13 @@ X 把該筆從清單關閉。它只影響看板，不會結束 Claude Code 或 C
 
 agent 沒有建立待辦清單時（短任務常常不建），右邊只顯示「此 session 沒有步驟清單」，不畫圓形圖。
 
-頁面分成 Claude Code 與 Codex 兩個分頁，統計卡與清單只算目前分頁的 session。分頁名稱旁的數字是該工具 `blocked` 加 `waiting` 的筆數，0 時不顯示。瀏覽器分頁標題顯示兩個工具合計的筆數。
+頁面分成 Claude Code、Codex、Antigravity 三個分頁，統計卡與清單只算目前分頁的 session。分頁名稱旁的數字是該工具 `blocked` 加 `waiting` 的筆數，0 時不顯示。瀏覽器分頁標題顯示兩個工具合計的筆數。
 
 統計卡上方的「方案使用量限制」卡片顯示目前分頁那個工具的 5 小時限制與每週限制：已用百分比、距離重設還有多久（例如「4 小時 37 分後重設」，旁邊附重設時刻）、方案名稱，以及資料截至幾點。用到 100% 時改顯示「還要 2 小時 13 分 才能使用」。倒數每 3 秒隨頁面更新。讀不到用量時，卡片右上角說明原因與該做什麼：找不到 `claude` 或 `codex` 時顯示「找不到 Claude Code。請安裝並打開 Claude Code 登入，看板 5 分鐘內會自動更新」（Codex 同樣寫法），沒有登入時顯示「Claude Code 沒有登入。請打開 Claude Code 登入…」，有登入但沒有方案限制（例如用 API key）時顯示「這個帳號沒有方案用量限制」，查詢逾時顯示「… 60 秒沒有回應，5 分鐘後會再試」；其他錯誤照原文顯示。90% 以上進度條變成紅色，重設時間已過就顯示 0% 與「已重設」。資料來自 `/api/usage`，頁面每 30 秒取一次，按重新整理會立刻取。
 
 - Claude Code：`AgentStatus.exe` 啟動時與之後每 5 分鐘執行一次 `claude -p --input-format stream-json`，送出 `get_usage` 控制請求。不送提示詞，所以不消耗 token；加上 `disableAllHooks`，這次執行不會出現在看板上。`claude` 要在 PATH 裡。查詢失敗時保留上一次的數字並顯示原因。`get_usage` 沒有正式文件，Claude Code 改版可能讓它失效。
 - Codex：`AgentStatus.exe` 啟動時與之後每 5 分鐘執行一次 `codex app-server`，送出 `account/rateLimits/read`，讀的是目前登入帳號的即時數字，不送提示詞、不建立對話串。每次 `/api/usage` 被讀取時會比對 `%USERPROFILE%\.codex\auth.json`（設了 `CODEX_HOME` 就讀那裡）的 `account_id`，只讀這個欄位；切換帳號後卡片先顯示「正在讀取目前帳號的用量」，查到新帳號的數字才換上，不會顯示另一個帳號的數字。`auth.json` 沒有 `account_id`（例如用 API key 登入）時照常顯示，只是切換帳號要等下一次 5 分鐘輪詢。app-server 60 秒沒有回應就用 `taskkill /T` 結束整個行程樹，不會留下 `node.exe`。即時查詢失敗時，改讀 `sessions` 裡最新一份有 `rate_limits` 的 `rollout-*.jsonl` 的最後一筆，並標示「可能是另一個帳號」，因為 log 的用量沒有記錄帳號。`account/rateLimits/read` 在 Codex 標為 experimental，Codex 升級後格式變了就會落到這條退回路徑。
+- Antigravity：`AgentStatus.exe` 啟動時與之後每 5 分鐘執行一次 `agy -p /usage --output-format json`。這是 `agy` 的唯讀指令，不啟動 agent、不消耗 token、不觸發 hook。`agy` 要在 PATH 裡。Antigravity 的用量分成「Gemini Models」與「Claude and GPT models」兩組，各有 5 小時與每週限制，卡片每組一行。`agy` 回傳的是剩餘比例，卡片顯示 100 減剩餘的已用百分比。`agy` 不回傳方案名稱，所以標題沒有方案。查詢失敗時保留上一次的數字並顯示原因。
 
 頁面每 3 秒自動重新取得資料，標題列的重新整理按鈕可以立刻取一次。配色是淺色系（淡紫、淡黃、淡藍、淡粉統計卡；淺色模式是 #F3F3F3 灰底白卡、#0F1111 文字、#D5D9D9 邊框、#007185 青藍連結，強調色是深藍灰 #232F3E；深色模式強調色是淡橘 #FEBD69 配 #131A22 底，用量條與清單選取線用橘色 #FF9900），統計卡與狀態標籤另有同狀態的色點，所有樣式與圖示都內嵌在 `index.html`，不連外部網址。左邊清單的右緣可以拖拉調整寬度，範圍 200 到 600px，雙擊右緣還原成 300px；寬度 900px 以下時清單移到上方，不能拖拉。選過的分頁、深淺色、清單寬度、摺疊與關閉狀態記在瀏覽器的 `localStorage`（`agent_tool`、`dark_mode`、`side_width`、`list_collapsed`、`hidden_sessions`）；深淺色沒選過時跟著 Windows 設定。
 
@@ -100,7 +103,7 @@ agent 的回覆沒有「下一步：」那一行時，面板顯示「這個 sess
 
 origin 不在 github.com 時卡片顯示「沒有 GitHub remote」但仍列出本機資訊；專案不是 git repo 時顯示「不是 git repo」。git 指令以 `GIT_OPTIONAL_LOCKS=0` 執行，不會鎖住專案的 index；每個資料夾的結果快取 30 秒。過期後那一次請求先回舊資料，同時在背景重新讀 git，下一次重新整理才換成新資料，所以剛 commit 或 push 後大約 35 秒內會反映；某個專案的 git 很慢時，其他專案與整個頁面不用等它。
 
-檔名比對不分大小寫。自動尋找最多往下 3 層資料夾，最多看 5000 個檔案。它略過 `.git`、`node_modules`、`venv`、`.venv`、`__pycache__`、`old`、`archive`、`dist`、`build`、`bin`、`obj` 資料夾，也略過檔名含 `.old` 或 `-review` 的檔案。使用者目錄本身、`.claude`、`.codex`、`Documents\Codex` 不做自動尋找，只顯示 `.agent-docs` 寫的項目。
+檔名比對不分大小寫。自動尋找最多往下 3 層資料夾，最多看 5000 個檔案。它略過 `.git`、`node_modules`、`venv`、`.venv`、`__pycache__`、`old`、`archive`、`dist`、`build`、`bin`、`obj` 資料夾，也略過檔名含 `.old` 或 `-review` 的檔案。使用者目錄本身、`.claude`、`.codex`、`.gemini`、`Documents\Codex` 不做自動尋找，只顯示 `.agent-docs` 寫的項目。
 
 自動找錯或要指定別份時，在專案根目錄放 `.agent-docs`，一行一份文件，格式是「名稱=相對路徑」：
 
@@ -233,6 +236,7 @@ python agent-status\hook\test_hook.py
 - Claude Code CLI 新版的 `TaskCreate`／`TaskUpdate` 不處理。這台機器上找不到它們的實際 payload，無法核對格式；用 CLI 版時右邊不會有步驟清單。
 - Codex 的 `PostToolUse` 是否在 `update_plan` 時觸發還沒確認。不觸發的話，Codex 分頁只有狀態，沒有步驟與圓形圖。
 - 步驟文字是 agent 自己寫的待辦內容，會原樣存進狀態檔。
+- Antigravity 沒有 `SessionEnd`、`Notification`、`PermissionRequest` 事件，所以它的 session 不會出現「卡住等人」，結束後狀態檔也不會被刪，隔天才從看板消失。Antigravity 分頁顯示資料夾名稱，不顯示對話標題。
 
 ## 驗證狀態
 
@@ -281,4 +285,6 @@ python agent-status\hook\test_hook.py
 | Codex 用量跟著登入帳號 | 已驗證：`TestParseCodexRateLimits`、`TestCodexAccount`、`TestCodexLiveSwitch` 先對空殼跑出 9 筆 FAIL，實作後 10 筆 PASS（切換帳號後回「讀取中」不回舊帳號數字、重查後換成新帳號、查詢失敗退回 log 並標示、失敗後不會每次請求都重查）；全部測試連跑 10 輪 0 FAIL |
 | Gemini 審查後的修正 | 已驗證：`TestCodexLiveNoAccount`、`TestFetchCodexUsageReply`、`TestFetchCodexUsageHang` 修改前 5 筆 FAIL（`auth.json` 沒有 `account_id` 時一直停在讀取中且每次請求都重查、`jsonrpc` 欄位在前或冒號後有空白時讀不到回應、app-server 卡住時 15 秒還沒回來且孫行程還活著），修改後 PASS（逾時 2 秒回錯誤、孫行程已結束）；用測試程式本身扮演假的 app-server；全部測試連跑 10 輪 0 FAIL |
 | 讀不到用量時的提示文字 | 已驗證：`TestFriendlyErrors`、`TestFriendlyCodexErrors` 修改前 6 筆 FAIL（畫面上是 `exec: "claude": executable file not found` 這類原始錯誤），修改後 PASS；「沒有登入」的判斷依據是實測：`CLAUDE_CONFIG_DIR`、`CODEX_HOME` 指到空目錄時，Claude 的 `get_usage` 回 `subscription_type: null`，Codex 回錯誤 `codex account authentication required to read rate limits` |
+| Antigravity 分頁 | 已驗證：`agy` CLI 0.64.0 在測試資料夾跑兩輪，側錄到 `SessionStart`、`PreInvocation`、`PostInvocation`、`Stop` 的 payload（`invocationNum` 每輪從 0 開始），adapter 寫出 `antigravity-*.json` 並帶 `next_action`；看板 Antigravity 分頁列出 2 筆、分頁數字 1，重新整理後仍停在該分頁；`.gemini` 底下的 session 沒有自動找文件；375px 寬三個分頁按鈕都是一行、沒有水平捲軸，1280 寬 Claude Code 分頁的用量卡片照常顯示。`go test` PASS |
+| Antigravity 用量 | 已驗證：`TestParseAgyUsage`、`TestFetchAgyUsageMissing` 先對空殼跑出 2 筆 FAIL，實作後 PASS（兩組、剩餘比例換成已用百分比、ISO 時間轉 unix、看不懂的輸出、`status` 不是 `SUCCESS`、沒有用量資料、找不到 `agy`）。正式資料：`/api/usage` 的 Gemini 5 小時 19%、每週 7%，與同時執行 `agy -p /usage` 的剩餘 81%、93% 相符；查完沒有殘留的 `agy` 行程，也沒有新增狀態檔。375px 與 1280 寬卡片內容都在卡片內、沒有水平捲軸 |
 | `AgentStatus.exe` 與 `main.go` 是否一致 | 已驗證：用 Go 1.27.4 從 repo 內的 `main.go` 重編，`go test` PASS（含 `goal`、`steps` 欄位解析） |

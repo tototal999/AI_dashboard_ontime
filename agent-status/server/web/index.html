@@ -95,6 +95,7 @@
   .u-head > span:first-child { white-space: nowrap; }
   .u-head > span:last-child { text-align: right; }
   .u-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 32px; margin-top: 8px; }
+  .u-group { grid-column: 1 / -1; margin-bottom: -4px; font-size: 13px; opacity: .8; }
   .u-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-weight: 500; }
   .u-meta { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 4px 12px; font-size: 12px; font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .u-line > span:first-child { white-space: nowrap; }
@@ -198,7 +199,7 @@
     header { padding: 16px 16px 4px; gap: 12px; }
     .updated { display: none; }
     .seg { order: 3; width: 100%; }
-    .seg button { flex: 1; justify-content: center; }
+    .seg button { flex: 1 1 auto; justify-content: center; padding: 0 8px; white-space: nowrap; }
     main { padding: 12px 16px 32px; }
     .stats { grid-template-columns: repeat(2, 1fr); gap: 12px; }
     .u-rows { grid-template-columns: 1fr; }
@@ -222,6 +223,7 @@
   <nav class="seg">
     <button data-tool="claude" onclick="selectTool('claude')">Claude Code<span class="count" id="todo-claude" hidden></span></button>
     <button data-tool="codex" onclick="selectTool('codex')">Codex<span class="count" id="todo-codex" hidden></span></button>
+    <button data-tool="antigravity" onclick="selectTool('antigravity')">Antigravity<span class="count" id="todo-antigravity" hidden></span></button>
   </nav>
   <span class="updated" id="updated"></span>
   <button class="icon-btn" id="refresh-btn" title="立即重新取得資料" onclick="manualRefresh()">
@@ -253,10 +255,10 @@
 
 <script>
 const STATE_TEXT = { blocked: "卡住等人", waiting: "等你下一步", running: "執行中", stale: "可能已中斷" };
-const TOOL_TEXT = { claude: "Claude Code", codex: "Codex" };
+const TOOL_TEXT = { claude: "Claude Code", codex: "Codex", antigravity: "Antigravity" };
 
 let currentTool = "claude";
-try { if (localStorage.getItem("agent_tool") === "codex") currentTool = "codex"; } catch (_) {}
+try { const t = localStorage.getItem("agent_tool"); if (t in TOOL_TEXT) currentTool = t; } catch (_) {}
 let lastList = [];
 let lastUsage = null;
 let usageAt = 0;
@@ -601,8 +603,11 @@ function renderUsage() {
   const plan = u.plan ? " · " + u.plan.charAt(0).toUpperCase() + u.plan.slice(1) : "";
   const note = u.loading ? "正在讀取目前帳號的用量" : u.error ? "讀取失敗：" + u.error
     : u.updated_at ? "截至 " + new Date(u.updated_at * 1000).toLocaleTimeString("zh-TW", { hour12: false, hour: "2-digit", minute: "2-digit" }) : "";
+  // Antigravity has one pair of limits per model group.
+  const rows = u.groups ? u.groups.map(g => `<div class="u-group">${esc(g.name)}</div>` + usageRow("5 小時限制", g.five_hour, false) + usageRow("每週", g.weekly, true)).join("")
+    : usageRow("5 小時限制", u.five_hour, false) + usageRow("每週 · 所有模型", u.weekly, true);
   el.innerHTML = `<div class="u-head"><span>方案使用量限制${esc(plan)}</span><span>${esc(note)}</span></div>` +
-    `<div class="u-rows">${usageRow("5 小時限制", u.five_hour, false)}${usageRow("每週 · 所有模型", u.weekly, true)}</div>`;
+    `<div class="u-rows">${rows}</div>`;
 }
 
 async function refresh() {

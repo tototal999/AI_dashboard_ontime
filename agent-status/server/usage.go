@@ -22,11 +22,19 @@ type Window struct {
 	ResetsAt int64   `json:"resets_at"` // unix seconds
 }
 
+// Group is the limits shared by one group of models.
+type Group struct {
+	Name     string  `json:"name"`
+	FiveHour *Window `json:"five_hour,omitempty"`
+	Weekly   *Window `json:"weekly,omitempty"`
+}
+
 // Usage is the plan usage of one tool.
 type Usage struct {
 	Plan      string  `json:"plan"`
 	FiveHour  *Window `json:"five_hour,omitempty"`
 	Weekly    *Window `json:"weekly,omitempty"`
+	Groups    []Group `json:"groups,omitempty"`  // Antigravity: one pair of limits per model group
 	UpdatedAt int64   `json:"updated_at"`        // unix seconds of the reading
 	Error     string  `json:"error,omitempty"`   // why the last reading failed
 	Loading   bool    `json:"loading,omitempty"` // no reading for the signed-in account yet
