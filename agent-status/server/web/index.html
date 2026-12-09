@@ -23,6 +23,7 @@
     --c-blocked: #F5C9EE; --c-waiting: #FCE6A4; --c-running: #C3E2F8; --c-stale: #D5D2F8;
     --d-blocked: #C2389E; --d-waiting: #D49A00; --d-running: #2F86C8; --d-stale: #8580C9;
     --ring: #FEDDB0; --orange: #FF9900; --u-fill: var(--orange); --link: #007185;
+    --g-doc: #E6F4EA; --g-doc-t: #2E7D4F; --g-fig: #E0F2F1; --g-fig-t: #00796B; --g-etc: #F2EEE8; --g-etc-t: #7A6450;
     color-scheme: light;
   }
   :root[data-theme="dark"] {
@@ -31,6 +32,7 @@
     --c-blocked: #5A2A55; --c-waiting: #5A4A1E; --c-running: #1F4560; --c-stale: #3A3769;
     --d-blocked: #F08BDC; --d-waiting: #F5CB4E; --d-running: #77BDF0; --d-stale: #ACA8F0;
     --ring: #4A4636; --orange: #FF9900; --u-fill: #232F3E; --link: #77BDF0;
+    --g-doc: #1D3326; --g-doc-t: #8FD3A8; --g-fig: #173433; --g-fig-t: #7DD3C8; --g-etc: #2E2924; --g-etc-t: #CDB79E;
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
@@ -48,6 +50,7 @@
   .content { min-width: 0; }
   .next-btn { height: 36px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--c-waiting); color: var(--text); font-weight: 500; cursor: pointer; }
   .next-btn:hover { filter: brightness(.97); }
+  .next-btn:disabled { opacity: .5; cursor: not-allowed; }
   .next-btn svg { width: 16px; height: 16px; }
   .next-panel { position: absolute; z-index: 10; width: min(460px, calc(100vw - 32px)); max-height: 70vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 32px rgba(20,20,60,.18); padding: 8px; }
   .next-panel h3 { margin: 4px 12px 8px; font-size: 14px; font-weight: 600; }
@@ -163,7 +166,9 @@
   .doc .val svg { width: 16px; height: 16px; flex: none; color: var(--link); }
   .doc .p { font-size: 12px; color: var(--muted); font-family: Consolas, "Cascadia Mono", monospace; word-break: break-all; }
   .doc.missing { border-style: dashed; }
-  .doc.missing .val { color: var(--muted); font-weight: 400; }
+  .dsec { margin-top: 16px; padding: 12px; border-radius: 16px; background: var(--g); }
+  .dsec > .label { color: var(--gt); font-weight: 600; }
+  .dsec .doc { background: var(--surface); }  .doc.missing .val { color: var(--muted); font-weight: 400; }
   .doc .g { font-size: 12px; color: var(--muted); margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .progress { margin-top: 20px; display: grid; grid-template-columns: 180px 1fr; gap: 24px; align-items: center; }
   .donut { position: relative; width: 180px; height: 180px; }
@@ -198,7 +203,7 @@
   @media (max-width: 640px) {
     header { padding: 16px 16px 4px; gap: 12px; }
     .updated { display: none; }
-    .seg { order: 3; width: 100%; }
+    .seg { order: 3; width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
     .seg button { flex: 1 1 auto; justify-content: center; padding: 0 8px; white-space: nowrap; }
     main { padding: 12px 16px 32px; }
     .stats { grid-template-columns: repeat(2, 1fr); gap: 12px; }
@@ -224,6 +229,7 @@
     <button data-tool="claude" onclick="selectTool('claude')">Claude Code<span class="count" id="todo-claude" hidden></span></button>
     <button data-tool="codex" onclick="selectTool('codex')">Codex<span class="count" id="todo-codex" hidden></span></button>
     <button data-tool="antigravity" onclick="selectTool('antigravity')">Antigravity<span class="count" id="todo-antigravity" hidden></span></button>
+    <button data-tool="tasks" onclick="selectTool('tasks')">Win排程<span class="count" id="todo-tasks" hidden></span></button>
   </nav>
   <span class="updated" id="updated"></span>
   <button class="icon-btn" id="refresh-btn" title="立即重新取得資料" onclick="manualRefresh()">
@@ -258,7 +264,15 @@ const STATE_TEXT = { blocked: "卡住等人", waiting: "等你下一步", runnin
 const TOOL_TEXT = { claude: "Claude Code", codex: "Codex", antigravity: "Antigravity" };
 
 let currentTool = "claude";
-try { const t = localStorage.getItem("agent_tool"); if (t in TOOL_TEXT) currentTool = t; } catch (_) {}
+try { const t = localStorage.getItem("agent_tool"); if (t in TOOL_TEXT || t === "tasks") currentTool = t; } catch (_) {}
+// Win排程 tab: scheduled tasks outside \Microsoft\, from /api/tasks. Their state uses the same four keys.
+const TASK_TEXT = { blocked: "上次失敗", waiting: "正常", running: "執行中", stale: "已停用" };
+let lastTasks = null;
+let tasksAt = 0;
+let selectedTask = null;
+let taskNote = null;  // { id, text } after 立即執行
+const isTasks = () => currentTool === "tasks";
+function stateText(k) { return (isTasks() ? TASK_TEXT : STATE_TEXT)[k] || k; }
 let lastList = [];
 let lastUsage = null;
 let usageAt = 0;
@@ -282,7 +296,13 @@ const CHEVRON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 function ago(sec) {
   if (sec < 60) return sec + " 秒前";
   if (sec < 3600) return Math.floor(sec / 60) + " 分前";
-  return Math.floor(sec / 3600) + " 小時前";
+  if (sec < 86400) return Math.floor(sec / 3600) + " 小時前";
+  return Math.floor(sec / 86400) + " 天前";
+}
+
+// 12/05 06:00
+function when(sec) {
+  return new Date(sec * 1000).toLocaleString("zh-TW", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
 function esc(s) {
@@ -387,11 +407,11 @@ function gitCard(g) {
 // Fixed categories found by the server's auto search, overridden by .agent-docs; served under /doc/.
 // The GitHub card goes right after README in the 文件 group.
 function docsHtml(docs, git) {
-  return ["文件", "圖", "其他"].map(g => {
+  return [["文件", "doc"], ["圖", "fig"], ["其他", "etc"]].map(([g, k]) => {
     const list = docs.filter(d => d.group === g);
     const cards = list.map(docCard);
     if (g === "文件") cards.splice(list.findIndex(d => d.label === "README") + 1, 0, gitCard(git));
-    return cards.length ? `<div class="label" style="margin-top:16px">${g}</div><div class="docs">${cards.join("")}</div>` : "";
+    return cards.length ? `<div class="dsec" style="--g:var(--g-${k});--gt:var(--g-${k}-t)"><div class="label">${g}</div><div class="docs">${cards.join("")}</div></div>` : "";
   }).join("");
 }
 
@@ -421,6 +441,71 @@ function detail(s) {
   return html;
 }
 
+// Task ids hold backslashes, so they go into onclick as a JSON string.
+function taskItem(t) {
+  const meta = [t.path !== "\\" ? t.path : "", t.result_text, t.next_run ? "下次 " + when(t.next_run) : ""].filter(Boolean).join(" · ");
+  return `<div class="row"><button class="item${t.id === selectedTask ? " sel" : ""}" onclick="selectTask(${esc(JSON.stringify(t.id))})">` +
+    `<span class="dot ${esc(t.state)}" title="${esc(stateText(t.state))}"></span>` +
+    `<span class="proj">${esc(t.name)}</span><span class="age">${t.last_run ? ago(Math.max(0, Math.round(Date.now() / 1000 - t.last_run))) : ""}</span>` +
+    `<span class="meta">${esc(meta)}</span></button></div>`;
+}
+
+function taskDetail(t) {
+  if (!t) return `<div class="empty">左邊沒有排程可以顯示</div>`;
+  const field = (label, val, none) => `<div class="goal"><div class="label">${label}</div><div class="val${none ? " none" : ""}">${val}</div></div>`;
+  const canRun = t.task_state !== "Running" && t.task_state !== "Disabled";
+  const note = taskNote && taskNote.id === t.id ? `<span class="d-meta">${esc(taskNote.text)}</span>` : "";
+  return `<div class="d-top"><div style="flex:1 1 220px;min-width:0"><h2>${esc(t.name)}</h2>` +
+    `<div class="d-meta">Windows 工作排程器 · ${esc(t.path)} · ${esc(t.task_state)}</div></div>` +
+    `<span class="badge ${esc(t.state)}">${esc(stateText(t.state))}</span>${note}` +
+    `<button class="next-btn" id="run-btn" title="${canRun ? "立即執行這個排程" : "執行中或已停用的排程不能立即執行"}" onclick="runTask(${esc(JSON.stringify(t.id))})"${canRun ? "" : " disabled"}>` +
+    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M7 5l12 7-12 7z"/></svg>立即執行</button></div>` +
+    field("說明", t.description ? esc(t.description) : "沒有說明", !t.description) +
+    field("上次執行", t.last_run ? `${when(t.last_run)} · ${esc(t.result_text)}` : "從未執行", !t.last_run) +
+    field("下次執行", t.next_run ? when(t.next_run) : "沒有排定", !t.next_run) +
+    field("執行的程式", `<span style="font-family:Consolas, 'Cascadia Mono', monospace;white-space:pre-wrap;word-break:break-all">${esc(t.action)}</span>`, false);
+}
+
+function renderTasks() {
+  const all = lastTasks ? lastTasks.tasks || [] : [];
+  const count = { blocked: 0, waiting: 0, running: 0, stale: 0 };
+  for (const t of all) if (t.state in count) count[t.state]++;
+  for (const k in count) document.getElementById("cnt-" + k).textContent = count[k];
+  const q = searchText.trim().toLowerCase();
+  const byState = filterState ? all.filter(t => t.state === filterState) : all;
+  const list = q ? byState.filter(t => [t.name, t.path, t.action, t.description].some(v => String(v || "").toLowerCase().includes(q))) : byState;
+  if (!list.some(t => t.id === selectedTask)) selectedTask = (list.find(t => t.state === "blocked") || list[0] || {}).id ?? null;
+  document.getElementById("list").innerHTML = list.length ? list.map(taskItem).join("")
+    : !lastTasks ? `<div class="empty">正在讀取排程</div>`
+    : q ? `<div class="empty">沒有符合「${esc(searchText.trim())}」的排程</div>`
+    : `<div class="empty">目前沒有${filterState ? "「" + stateText(filterState) + "」的" : "自訂的"}排程</div>`;
+  document.getElementById("list-sub").textContent = filterState ? "只看「" + stateText(filterState) + "」"
+    : q ? `${list.length} / ${byState.length} 筆` : list.length + " 筆";
+  document.getElementById("clear-filter").hidden = !filterState;
+  document.getElementById("detail").innerHTML = (lastTasks && lastTasks.error ? `<div class="empty">${esc(lastTasks.error)}</div>` : "") +
+    taskDetail(list.find(t => t.id === selectedTask));
+  document.getElementById("usage").hidden = true;
+}
+
+function selectTask(id) {
+  selectedTask = id;
+  render();
+}
+
+async function runTask(id) {
+  const t = ((lastTasks && lastTasks.tasks) || []).find(x => x.id === id);
+  if (!t || !confirm(`立即執行排程「${t.name}」？\n\n${t.action}`)) return;
+  document.getElementById("run-btn").disabled = true;
+  let text = "已送出執行 · " + new Date().toLocaleTimeString("zh-TW", { hour12: false });
+  try {
+    const r = await fetch("/api/tasks/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+    if (!r.ok) text = (await r.text()).trim() || "啟動失敗";
+  } catch (_) { text = "啟動失敗：看板沒有回應"; }
+  taskNote = { id, text };
+  tasksAt = 0;
+  refresh();
+}
+
 function render() {
   document.querySelectorAll(".seg button").forEach(b => b.classList.toggle("active", b.dataset.tool === currentTool));
   const live = lastList.filter(s => !hidden.has(s.session_id));
@@ -430,12 +515,27 @@ function render() {
     el.textContent = n;
     el.hidden = n === 0;
   }
+  const failed = lastTasks ? (lastTasks.tasks || []).filter(t => t.state === "blocked").length : 0;
+  document.getElementById("todo-tasks").textContent = failed;
+  document.getElementById("todo-tasks").hidden = failed === 0;
+  document.querySelector(".panel-head h2").textContent = isTasks() ? "排程清單" : "Session 清單";
+  document.getElementById("search").placeholder = isTasks() ? "搜尋名稱、資料夾、程式" : "搜尋名稱、路徑、分支";
+  document.querySelectorAll(".stat").forEach(b => {
+    b.querySelector(".name").textContent = stateText(b.dataset.state);
+    b.classList.toggle("on", b.dataset.state === filterState);
+  });
+  if (isTasks()) {
+    renderTasks();
+    const todo = live.filter(needsYou).length;
+    document.title = (todo ? `(${todo}) ` : "") + "Agent Status";
+    document.getElementById("next-panel").hidden = true;
+    return;
+  }
 
   const toolList = live.filter(s => s.tool === currentTool);
   const count = { blocked: 0, waiting: 0, running: 0, stale: 0 };
   for (const s of toolList) if (s.state in count) count[s.state]++;
   for (const k in count) document.getElementById("cnt-" + k).textContent = count[k];
-  document.querySelectorAll(".stat").forEach(b => b.classList.toggle("on", b.dataset.state === filterState));
 
   // Search also looks through closed sessions.
   const q = searchText.trim().toLowerCase();
@@ -620,6 +720,11 @@ async function refresh() {
       usageAt = Date.now();
       try { lastUsage = await (await fetch("/api/usage", { cache: "no-store" })).json(); } catch (_) {}
     }
+    // The tab number needs the list too, so other tabs read it every 30 seconds.
+    if (isTasks() || Date.now() - tasksAt > 30000) {
+      tasksAt = Date.now();
+      try { lastTasks = await (await fetch("/api/tasks", { cache: "no-store" })).json(); } catch (_) {}
+    }
     document.getElementById("updated").textContent = "更新於 " + new Date().toLocaleTimeString("zh-TW", { hour12: false });
   } catch (e) {
     document.getElementById("offline").hidden = false;
@@ -635,6 +740,7 @@ function manualRefresh() {
   void btn.offsetWidth;  // restart the animation on repeated clicks
   btn.classList.add("spinning");
   usageAt = 0;
+  tasksAt = 0;
   refresh();
 }
 

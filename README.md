@@ -12,7 +12,7 @@ Claude Code 或 Codex 觸發 hook 事件時，會執行 `agent-status\hook\agent
 
 同一個 session 的兩支 hook 可能同時執行，例如 agent 同時送出 `update_plan` 與另一個工具。hook 從讀舊狀態檔到寫新檔之間會鎖住同名的 `.lock` 檔，避免後寫的一方用舊步驟蓋掉新步驟。等鎖超過約 10 秒時，hook 放棄這次寫入。`SessionEnd` 會連 `.lock` 檔一起刪掉。
 
-Antigravity（桌面版與 `agy` CLI）的狀態檔不是由本 repo 的 hook 設定寫的。這台機器上的 `%USERPROFILE%\.gemini\config\plugins\migrated-settings\hooks\claude_hook_adapter.py` 把 Antigravity 的 `SessionStart`、`PreInvocation`、`PostToolUse`、`Stop` 轉成 Claude Code 格式，再以 `python agent_status_hook.py antigravity <事件>` 呼叫本 repo 的 hook，寫出 `antigravity-<conversationId>.json`。`PreInvocation` 對應 `UserPromptSubmit`，專案目錄取 `workspacePaths` 的第一個。這支 adapter 不在本 repo 裡，換機器時要另外搬。
+Antigravity（桌面版與 `agy` CLI）執行 `agent-status\hook\antigravity_status.py`。它把 Antigravity 的 payload 轉成 Claude Code 格式，再以 `antigravity` 身分呼叫 `agent_status_hook.py`，寫出 `antigravity-<conversationId>.json`：`conversationId` 當 session id，專案目錄取 `workspacePaths` 的第一個，每一輪第一個 `PreInvocation`（`invocationNum` 為 0）當成 `UserPromptSubmit`，同一輪後面的 `PreInvocation` 略過。`Stop` 時讀 `transcriptPath` 檔尾 256KB，取最後一筆有內容的 `PLANNER_RESPONSE` 抽「下一步：」。它對每個事件都只輸出 `{}`（README 補寫提示除外），不擋也不改工具呼叫。
 
 狀態檔裡的專案目錄取自 session 的第一個事件，之後只有 `SessionStart` 會更新。agent 在 shell 裡 `cd` 到子目錄時，hook 收到的 cwd 會跟著變，所以其他事件沿用狀態檔原本的值。
 
@@ -43,7 +43,7 @@ X 把該筆從清單關閉。它只影響看板，不會結束 Claude Code 或 C
 
 | 右邊欄位 | 資料來源 |
 |---|---|
-| 開發文件 | 7 個固定類別，看板依檔名自動找，`.agent-docs` 可以覆蓋，見下方「開發文件連結」 |
+| 開發文件 | 8 個固定類別，看板依檔名自動找，`.agent-docs` 可以覆蓋，見下方「開發文件連結」 |
 | 專案目的 | 專案根目錄 `.agent-goal` 檔的第一個非空行；沒有這個檔時改用 `README.md` 第一段正文的第一句。兩者都沒有就顯示空白提示 |
 | 處理步驟 | agent 自己的待辦清單，見下方「步驟清單」 |
 | 目前進度 | 狀態是 `in_progress` 的第一步 |
@@ -52,7 +52,7 @@ X 把該筆從清單關閉。它只影響看板，不會結束 Claude Code 或 C
 
 agent 沒有建立待辦清單時（短任務常常不建），右邊只顯示「此 session 沒有步驟清單」，不畫圓形圖。
 
-頁面分成 Claude Code、Codex、Antigravity 三個分頁，統計卡與清單只算目前分頁的 session。分頁名稱旁的數字是該工具 `blocked` 加 `waiting` 的筆數，0 時不顯示。瀏覽器分頁標題顯示兩個工具合計的筆數。
+頁面分成 Claude Code、Codex、Antigravity 三個分頁，統計卡與清單只算目前分頁的 session。分頁名稱旁的數字是該工具 `blocked` 加 `waiting` 的筆數，0 時不顯示。瀏覽器分頁標題顯示三個工具合計的筆數。最右邊另有「Win排程」分頁，見下方「Win排程」。
 
 統計卡上方的「方案使用量限制」卡片顯示目前分頁那個工具的 5 小時限制與每週限制：已用百分比、距離重設還有多久（例如「4 小時 37 分後重設」，旁邊附重設時刻）、方案名稱，以及資料截至幾點。用到 100% 時改顯示「還要 2 小時 13 分 才能使用」。倒數每 3 秒隨頁面更新。讀不到用量時，卡片右上角說明原因與該做什麼：找不到 `claude` 或 `codex` 時顯示「找不到 Claude Code。請安裝並打開 Claude Code 登入，看板 5 分鐘內會自動更新」（Codex 同樣寫法），沒有登入時顯示「Claude Code 沒有登入。請打開 Claude Code 登入…」，有登入但沒有方案限制（例如用 API key）時顯示「這個帳號沒有方案用量限制」，查詢逾時顯示「… 60 秒沒有回應，5 分鐘後會再試」；其他錯誤照原文顯示。90% 以上進度條變成紅色，重設時間已過就顯示 0% 與「已重設」。資料來自 `/api/usage`，頁面每 30 秒取一次，按重新整理會立刻取。
 
@@ -61,6 +61,23 @@ agent 沒有建立待辦清單時（短任務常常不建），右邊只顯示�
 - Antigravity：`AgentStatus.exe` 啟動時與之後每 5 分鐘執行一次 `agy -p /usage --output-format json`。這是 `agy` 的唯讀指令，不啟動 agent、不消耗 token、不觸發 hook。`agy` 要在 PATH 裡。Antigravity 的用量分成「Gemini Models」與「Claude and GPT models」兩組，各有 5 小時與每週限制，卡片每組一行。`agy` 回傳的是剩餘比例，卡片顯示 100 減剩餘的已用百分比。`agy` 不回傳方案名稱，所以標題沒有方案。查詢失敗時保留上一次的數字並顯示原因。
 
 頁面每 3 秒自動重新取得資料，標題列的重新整理按鈕可以立刻取一次。配色是淺色系（淡紫、淡黃、淡藍、淡粉統計卡；淺色模式是 #F3F3F3 灰底白卡、#0F1111 文字、#D5D9D9 邊框、#007185 青藍連結，強調色是深藍灰 #232F3E；深色模式強調色是淡橘 #FEBD69 配 #131A22 底，用量條與清單選取線用橘色 #FF9900），統計卡與狀態標籤另有同狀態的色點，所有樣式與圖示都內嵌在 `index.html`，不連外部網址。左邊清單的右緣可以拖拉調整寬度，範圍 200 到 600px，雙擊右緣還原成 300px；寬度 900px 以下時清單移到上方，不能拖拉。選過的分頁、深淺色、清單寬度、摺疊與關閉狀態記在瀏覽器的 `localStorage`（`agent_tool`、`dark_mode`、`side_width`、`list_collapsed`、`hidden_sessions`）；深淺色沒選過時跟著 Windows 設定。
+
+### Win排程
+
+列出 Windows 工作排程器裡 `\Microsoft\` 以外的排程，也就是自己或安裝的程式建立的排程，系統排程不列。`AgentStatus.exe` 用 `powershell.exe` 執行 `Get-ScheduledTask` 與 `Get-ScheduledTaskInfo` 讀取，一次約 1 秒，結果快取 10 秒。在這個分頁時頁面每 3 秒取一次，在其他分頁時每 30 秒取一次，讓分頁名稱旁的數字保持更新。
+
+版面同 session 分頁：左邊清單、右邊詳情。四張統計卡改成下表，點卡片一樣可以篩選；分頁名稱旁的數字是「上次失敗」的筆數。上方沒有用量卡片。
+
+| 統計卡 | 條件 |
+|---|---|
+| 上次失敗 | 上次執行結果不是成功、從未執行或執行中 |
+| 正常 | 其餘 |
+| 執行中 | 排程狀態是 Running |
+| 已停用 | 排程狀態是 Disabled |
+
+詳情顯示說明、上次執行時間與結果（失敗時附結果碼，例如 `0x2`）、下次執行時間、執行的程式與參數。搜尋比對名稱、資料夾、執行的程式與說明。
+
+「立即執行」按鈕先跳出確認框，列出要執行的程式，按確定後呼叫 `Start-ScheduledTask`，等同在工作排程器按「執行」。執行中或已停用的排程按鈕不能按。`/api/tasks/run` 只接受下列請求：方法是 POST、`Origin` 是 `http://127.0.0.1:47100` 或 `http://localhost:47100`、`Content-Type` 是 `application/json`，而且要執行的排程在目前的清單裡。所以別的網站與 `/doc/` 底下的專案頁面（`Origin` 是 `null`）都不能啟動排程，`\Microsoft\` 底下的排程也不能。排程的資料夾與名稱用環境變數傳給 PowerShell，不會拼進指令字串。
 
 ### 下一步按鈕
 
@@ -80,7 +97,7 @@ agent 的回覆沒有「下一步：」那一行時，面板顯示「這個 sess
 
 ### 開發文件連結
 
-右邊固定顯示 7 個類別，分成「文件」與「圖」兩組。看板依檔名自動在專案目錄裡找，找不到的類別顯示虛線框「缺」：
+右邊固定顯示 8 個類別，分成「文件」「圖」「其他」三組。看板依檔名自動在專案目錄裡找，找不到的類別顯示虛線框「缺」：
 
 | 組 | 類別 | 自動找的檔案 | 找到多份時 |
 |---|---|---|---|
@@ -91,6 +108,9 @@ agent 的回覆沒有「下一步：」那一行時，面板顯示「這個 sess
 | 圖 | 架構圖 | 檔名含「架構」或 `architecture` 的 `.html` | 最新的 3 份 |
 | 圖 | 流程圖 | 檔名含「流程」或 `flow` 的 `.html` | 最新的 3 份 |
 | 圖 | 資料模型 | 檔名含「資料模型」、`erd`、`data-model`、`datamodel` 的 `.html` | 最新的 3 份 |
+| 其他 | 最近修改 | 上面各類別沒列到的任何 `.html` | 最新的 3 份 |
+
+同一個檔只列在表中第一個列到它的類別，「最近修改」不會重複列出已經在別的類別出現的檔。
 
 「文件」組在 README 後面固定多一張 GitHub 卡片，資料全部來自本機 git，不連網：
 
@@ -103,7 +123,7 @@ agent 的回覆沒有「下一步：」那一行時，面板顯示「這個 sess
 
 origin 不在 github.com 時卡片顯示「沒有 GitHub remote」但仍列出本機資訊；專案不是 git repo 時顯示「不是 git repo」。git 指令以 `GIT_OPTIONAL_LOCKS=0` 執行，不會鎖住專案的 index；每個資料夾的結果快取 30 秒。過期後那一次請求先回舊資料，同時在背景重新讀 git，下一次重新整理才換成新資料，所以剛 commit 或 push 後大約 35 秒內會反映；某個專案的 git 很慢時，其他專案與整個頁面不用等它。
 
-檔名比對不分大小寫。自動尋找最多往下 3 層資料夾，最多看 5000 個檔案。它略過 `.git`、`node_modules`、`venv`、`.venv`、`__pycache__`、`old`、`archive`、`dist`、`build`、`bin`、`obj` 資料夾，也略過檔名含 `.old` 或 `-review` 的檔案。使用者目錄本身、`.claude`、`.codex`、`.gemini`、`Documents\Codex` 不做自動尋找，只顯示 `.agent-docs` 寫的項目。
+檔名比對不分大小寫。自動尋找最多往下 3 層資料夾，最多看 5000 個檔案。它略過 `.git`、`node_modules`、`venv`、`.venv`、`__pycache__`、`old`、`archive`、`dist`、`build`、`bin`、`obj`、`bak` 資料夾，也略過檔名含 `.old` 或 `review` 的檔案。使用者目錄本身（只限這一層，底下的專案照常尋找）、`.claude`、`.codex`、`.gemini`、`Documents\Codex` 不做自動尋找，只顯示 `.agent-docs` 寫的項目。
 
 自動找錯或要指定別份時，在專案根目錄放 `.agent-docs`，一行一份文件，格式是「名稱=相對路徑」：
 
@@ -160,9 +180,11 @@ cwd 在 `%LOCALAPPDATA%\OpenAI\Codex` 底下的 session，hook 不寫狀態檔�
 agent-status\
   AgentStatus.exe              看板程式，不進版控，照「建置與測試」編出來
   hook\agent_status_hook.py    hook 本體
+  hook\antigravity_status.py   Antigravity 用的 hook，轉成 Claude Code 格式後呼叫 hook 本體
   install\claude-hooks.json    要併入 Claude Code 設定的 hook
   install\codex-hooks.json     要併入 Codex 設定的 hook
   server\main.go               看板原始碼
+  server\tasks.go              Win排程分頁：讀排程、立即執行
   server\status_test.go        看板的測試
   server\web\index.html        看板頁面，編譯時嵌入 exe（整個 web 目錄都會嵌入）
 ```
@@ -191,6 +213,12 @@ agent-status\
 Codex 會略過新建或變更過、還沒被信任的 hook，而且不會報錯。併入設定後，要在 Codex 桌面版的「設定 → Hooks」（CLI 版用 `/hooks`）逐筆信任，信任紀錄會寫進 `%USERPROFILE%\.codex\config.toml` 的 `[hooks.state]`。
 
 **掛上 `PermissionRequest` hook 之後，先執行一個需要核准的指令，確認 Codex 仍然會問你。** 如果它沒問就直接執行，把這個事件從設定拿掉。
+
+### Antigravity
+
+在 `%USERPROFILE%\.gemini\config\hooks.json` 加一個名為 `agent-status` 的項目，掛 `SessionStart`、`PreInvocation`、`Stop`（直接放 handler 陣列）與 `PostToolUse`（要包一層 `"matcher": "*"` 與 `hooks`）。指令寫成 `python C:/app/AI_dashboard_ontime/agent-status/hook/antigravity_status.py <事件>`。
+
+**指令裡的路徑不要加雙引號。** Windows 上 Antigravity 用 `cmd /c` 執行、工作目錄是 `hooks.json` 所在的資料夾，加了引號的路徑會被接在那個資料夾後面而找不到檔案。另外 `PreToolUse` hook 執行失敗時 Antigravity 會擋掉工具呼叫，所以這裡不掛 `PreToolUse`。
 
 ## 啟動看板
 
@@ -224,6 +252,7 @@ hook 的測試不需要 Go，失敗時 exit code 是 1：
 
 ```powershell
 python agent-status\hook\test_hook.py
+python agent-status\hook\test_antigravity.py
 ```
 
 ## 已知限制
@@ -264,7 +293,7 @@ python agent-status\hook\test_hook.py
 | session 的專案目錄不跟著 cd 移動 | 已驗證：`test_hook.py` 改前 4 項 FAIL（含切到子目錄後誤送補寫 README 的提示），改後 PASS |
 | 兩支 hook 同時寫同一個狀態檔 | 已驗證：hook 從讀舊檔到寫新檔之間鎖住 `<狀態檔>.lock`。`test_hook.py` 先拿住鎖再啟動 hook，改前 hook 不等鎖直接寫（FAIL），改後 hook 等到鎖放開才寫，且保留另一方寫入的步驟（PASS）。另有 30 輪隨機排程的平行測試，它只能當補充，無法證明不會覆寫 |
 | Codex 的 `Stop` 是否帶 `last_assistant_message` | 已驗證：`codex exec` 的 `Stop` 後狀態檔 `next_action` 為回覆最後一行「下一步：」的內容 |
-| 開發文件自動尋找 | 已驗證：`TestProjectDocs` PASS（最淺優先、最新優先、`.md` 換 `.html`、`.agent-docs` 覆蓋、其他組、缺、略過資料夾與 `.old`／`-review`、3 層深度、排除目錄）；正式資料下 Lang_analy 沒寫 `.agent-docs` 也找到架構圖、2 份流程圖與開發步驟，自動開立PR第一階段 7 個連結都回 200，`/api/status` 80ms |
+| 開發文件自動尋找 | 已驗證：`TestProjectDocs` PASS（最淺優先、最新優先、`.md` 換 `.html`、`.agent-docs` 覆蓋、其他組、缺、略過資料夾與 `.old`／`-review`、3 層深度、排除目錄）；12/9 補：使用者目錄底下的專案原本整個被略過，`TestProjectDocs` 先跑出 `expected 9 docs, actual 2` 的 FAIL，修正後 PASS，Rebate 從 0 份變成列出 `STEP2\Step2_流程圖.html`；新增「最近修改」並略過 `bak` 與檔名含 `review`，先跑出 FAIL（`bak\docs\流程.html`、`_REVIEW.html` 被列入、缺最近修改），修正後 PASS，拿掉 `.md` 換 `.html` 的去重那一行時斷言 FAIL，MENU107005 列出 `9013單頁匯入匯出需求討論.html` 且沒有 `bak\` 的檔；正式資料下 Lang_analy 沒寫 `.agent-docs` 也找到架構圖、2 份流程圖與開發步驟，自動開立PR第一階段 7 個連結都回 200，`/api/status` 80ms |
 | `docs\index.html` 連結 | 已驗證：原本 `http.ServeFile` 把 `…/index.html` 轉址成資料夾而回 404；`TestDocHandler` 先跑出 301 FAIL，改用 `http.ServeContent` 後 PASS |
 | 略過 Codex 背景工作 | 已驗證：`test_hook.py` 用 cwd 在 Codex 安裝目錄的 payload 送 4 種事件，改前寫出狀態檔與 lock 檔（FAIL），改後都沒有（PASS）；名稱相近的 `OpenAI\CodexProjects` 仍會記錄 |
 | GitHub 卡片 | 已驗證：`TestGithubRepo`、`TestGitInfo` 先對空殼跑出 FAIL，實作後 PASS（https、ssh、`git@`、帶 token 的網址、非 GitHub、github.com 開頭的假網域；領先 1、2 個未 commit 檔、中文 commit 訊息、tag、子資料夾、非 repo、沒有 upstream）；正式資料下本 repo 的分支、未 commit 數、commit、tag 與 git 指令結果一致，4 個顯示「不是 git repo」的專案 `git rev-parse` 都是 exit 128，沒有留下 `index.lock`；9 個資料夾第一次查詢 1.5 秒，快取命中 37 ms |
@@ -286,5 +315,7 @@ python agent-status\hook\test_hook.py
 | Gemini 審查後的修正 | 已驗證：`TestCodexLiveNoAccount`、`TestFetchCodexUsageReply`、`TestFetchCodexUsageHang` 修改前 5 筆 FAIL（`auth.json` 沒有 `account_id` 時一直停在讀取中且每次請求都重查、`jsonrpc` 欄位在前或冒號後有空白時讀不到回應、app-server 卡住時 15 秒還沒回來且孫行程還活著），修改後 PASS（逾時 2 秒回錯誤、孫行程已結束）；用測試程式本身扮演假的 app-server；全部測試連跑 10 輪 0 FAIL |
 | 讀不到用量時的提示文字 | 已驗證：`TestFriendlyErrors`、`TestFriendlyCodexErrors` 修改前 6 筆 FAIL（畫面上是 `exec: "claude": executable file not found` 這類原始錯誤），修改後 PASS；「沒有登入」的判斷依據是實測：`CLAUDE_CONFIG_DIR`、`CODEX_HOME` 指到空目錄時，Claude 的 `get_usage` 回 `subscription_type: null`，Codex 回錯誤 `codex account authentication required to read rate limits` |
 | Antigravity 分頁 | 已驗證：`agy` CLI 0.64.0 在測試資料夾跑兩輪，側錄到 `SessionStart`、`PreInvocation`、`PostInvocation`、`Stop` 的 payload（`invocationNum` 每輪從 0 開始），adapter 寫出 `antigravity-*.json` 並帶 `next_action`；看板 Antigravity 分頁列出 2 筆、分頁數字 1，重新整理後仍停在該分頁；`.gemini` 底下的 session 沒有自動找文件；375px 寬三個分頁按鈕都是一行、沒有水平捲軸，1280 寬 Claude Code 分頁的用量卡片照常顯示。`go test` PASS |
+| Antigravity 專用 hook | 已驗證（CLI 與桌面版）：原本靠 `claude_hook_adapter.py` 寫狀態檔，12/1 那組 hook 被設成 `"enabled": false` 後看板就沒有 Antigravity session。改用 `antigravity_status.py`，`test_antigravity.py` 先對空殼跑出 12 筆 FAIL，實作後 18 項 PASS（各事件狀態、`workspacePaths` 正斜線、`.agent-goal`、同一輪第二個 `PreInvocation` 不動狀態、從 `PLANNER_RESPONSE` 抽下一步、新一輪清空、README 補寫提示轉成 `systemMessage` 且只送一次、壞輸入仍輸出 JSON）；`test_hook.py` 仍 0 FAIL。掛進 `~/.gemini/config/hooks.json` 後 `agy -p` 實跑一次，狀態檔 `waiting`、`goal`、`next_action` 正確；桌面版在「集團報價優化」對話送一句話後，看板 Antigravity 分頁出現該對話（`PostToolUse`、執行中、中文路徑正常） |
+| Win排程分頁 | 已驗證：`TestParseTasks`、`TestTasksRunHandler`、`TestTaskListCache` 先對空殼跑出 FAIL，實作後 PASS（略過 `\Microsoft\`、成功／從未執行／執行中／失敗結果碼含負數、停用；GET、沒有 Origin、別的網站、`null`、`text/plain`、壞 JSON、不在清單、系統排程都不啟動，合法請求才以環境變數傳入資料夾與名稱；10 秒快取、讀取失敗保留舊清單並附原因）。正式資料：`/api/tasks` 1.2 秒回 7 個排程，與 `Get-ScheduledTask` 一致，`LangGraph_DailyAnalyze` 標「上次失敗（0x2）」。另外暫時註冊一個只寫一個檔的測試排程，從別的 Origin 與 `null` 送出的請求都回 403 且沒有執行；從頁面按立即執行後檔案出現，詳情由「從未執行」變成「成功」，測完已刪除該排程。375、700、1280 寬都沒有水平捲軸，375 寬四個分頁按鈕排成兩列；切回 Claude Code 分頁時統計卡文字與用量卡片還原 |
 | Antigravity 用量 | 已驗證：`TestParseAgyUsage`、`TestFetchAgyUsageMissing` 先對空殼跑出 2 筆 FAIL，實作後 PASS（兩組、剩餘比例換成已用百分比、ISO 時間轉 unix、看不懂的輸出、`status` 不是 `SUCCESS`、沒有用量資料、找不到 `agy`）。正式資料：`/api/usage` 的 Gemini 5 小時 19%、每週 7%，與同時執行 `agy -p /usage` 的剩餘 81%、93% 相符；查完沒有殘留的 `agy` 行程，也沒有新增狀態檔。375px 與 1280 寬卡片內容都在卡片內、沒有水平捲軸 |
 | `AgentStatus.exe` 與 `main.go` 是否一致 | 已驗證：用 Go 1.27.4 從 repo 內的 `main.go` 重編，`go test` PASS（含 `goal`、`steps` 欄位解析） |

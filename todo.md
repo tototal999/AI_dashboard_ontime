@@ -21,3 +21,6 @@
 - [x] 15. git 快取過期時先回舊值、背景更新 → `TestCachedGitInfo` 改前 FAIL、改後 PASS
 - [x] 16. Antigravity 分頁（狀態檔由 `claude_hook_adapter.py` 寫入）→ 瀏覽器 1280／375 寬檢查通過
 - [x] 17. Antigravity 用量卡片（`agy -p /usage`）→ `TestParseAgyUsage`、`TestFetchAgyUsageMissing` 改前 FAIL、改後 PASS
+- [x] 18. Antigravity 改用 repo 內的 `antigravity_status.py` → `test_antigravity.py` 改前 12 筆 FAIL、改後 18 項 PASS；CLI 與桌面版實機通過
+- [x] 19. Win排程分頁（非系統排程、可立即執行）→ `tasks_test.go` 改前 FAIL、改後 PASS；測試排程實際執行通過
+- 20. Antigravity 訂閱到期日 — 沒有公開的唯讀介面，使用者喊停；要做時再選手動填日期或探測桌面版本機服務

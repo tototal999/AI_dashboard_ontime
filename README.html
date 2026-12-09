@@ -39,7 +39,8 @@
     .theme-toggle:hover { color: var(--fg); border-color: var(--muted); }
     .layout { display: grid; grid-template-columns: 252px minmax(0, 1fr); gap: 32px; max-width: 1560px; margin: 0 auto; padding: 32px 24px 80px; }
     nav { position: sticky; top: 76px; align-self: start; max-height: calc(100vh - 96px); overflow: auto; padding: 2px 4px 2px 0; }
-    nav strong { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px;
+    nav strong { position: sticky; top: 0; z-index: 1; background: var(--bg); padding: 2px 0 8px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px;
       font-size: 12px; letter-spacing: .1em; color: var(--muted); font-weight: 600; }
     nav ol { margin: 0; padding: 0; list-style: none; }
     nav > ol { border-left: 1px solid var(--line); }
@@ -143,15 +144,15 @@
 <body>
   <header class="topbar"><button type="button" class="toc-btn toc-show" id="tocShow" aria-controls="layout" aria-expanded="false" title="展開目錄" hidden>☰ 目錄</button><span class="doc-title">Agent Status</span><button type="button" class="theme-toggle" id="themeToggle" aria-label="切換為深色模式" title="切換為深色模式">深色</button></header>
   <div class="layout" id="layout">
-    <nav aria-label="文件目錄"><strong><span>文件目錄 <span class="toc-pos" id="tocPos" aria-live="off"></span></span><button type="button" class="toc-btn" id="tocHide" aria-controls="layout" aria-expanded="true" title="收起目錄">« 收起</button></strong><ol><li><div class="toc-item-row"><a href="#運作方式">運作方式</a></div></li><li><div class="toc-item-row"><a href="#狀態">狀態</a></div></li><li><div class="toc-item-row"><button type="button" class="toc-node-toggle" aria-controls="md2html-toc-children-0" aria-expanded="true" aria-label="收合「畫面」子目錄" title="收合子目錄">−</button><a href="#畫面">畫面</a></div><ol id="md2html-toc-children-0"><li><div class="toc-item-row"><a href="#下一步按鈕">下一步按鈕</a></div></li><li><div class="toc-item-row"><a href="#開發文件連結">開發文件連結</a></div></li><li><div class="toc-item-row"><a href="#步驟清單">步驟清單</a></div></li><li><div class="toc-item-row"><a href="#專案目的">專案目的</a></div></li></ol></li><li><div class="toc-item-row"><a href="#目錄">目錄</a></div></li><li><div class="toc-item-row"><a href="#需求">需求</a></div></li><li><div class="toc-item-row"><button type="button" class="toc-node-toggle" aria-controls="md2html-toc-children-1" aria-expanded="true" aria-label="收合「安裝」子目錄" title="收合子目錄">−</button><a href="#安裝">安裝</a></div><ol id="md2html-toc-children-1"><li><div class="toc-item-row"><a href="#claude-code">Claude Code</a></div></li><li><div class="toc-item-row"><a href="#codex">Codex</a></div></li></ol></li><li><div class="toc-item-row"><a href="#啟動看板">啟動看板</a></div></li><li><div class="toc-item-row"><a href="#設定">設定</a></div></li><li><div class="toc-item-row"><a href="#建置與測試">建置與測試</a></div></li><li><div class="toc-item-row"><a href="#已知限制">已知限制</a></div></li><li><div class="toc-item-row"><a href="#驗證狀態">驗證狀態</a></div></li></ol></nav>
-    <main><h1 id="agent-status">Agent Status</h1><p class="doc-meta"><span>約 33 分鐘</span><span>11 章</span><span>更新 2026-12-01</span></p>
+    <nav aria-label="文件目錄"><strong><span>文件目錄 <span class="toc-pos" id="tocPos" aria-live="off"></span></span><button type="button" class="toc-btn" id="tocHide" aria-controls="layout" aria-expanded="true" title="收起目錄">« 收起</button></strong><ol><li><div class="toc-item-row"><a href="#運作方式">運作方式</a></div></li><li><div class="toc-item-row"><a href="#狀態">狀態</a></div></li><li><div class="toc-item-row"><button type="button" class="toc-node-toggle" aria-controls="md2html-toc-children-0" aria-expanded="true" aria-label="收合「畫面」子目錄" title="收合子目錄">−</button><a href="#畫面">畫面</a></div><ol id="md2html-toc-children-0"><li><div class="toc-item-row"><a href="#win排程">Win排程</a></div></li><li><div class="toc-item-row"><a href="#下一步按鈕">下一步按鈕</a></div></li><li><div class="toc-item-row"><a href="#開發文件連結">開發文件連結</a></div></li><li><div class="toc-item-row"><a href="#步驟清單">步驟清單</a></div></li><li><div class="toc-item-row"><a href="#專案目的">專案目的</a></div></li></ol></li><li><div class="toc-item-row"><a href="#目錄">目錄</a></div></li><li><div class="toc-item-row"><a href="#需求">需求</a></div></li><li><div class="toc-item-row"><button type="button" class="toc-node-toggle" aria-controls="md2html-toc-children-1" aria-expanded="true" aria-label="收合「安裝」子目錄" title="收合子目錄">−</button><a href="#安裝">安裝</a></div><ol id="md2html-toc-children-1"><li><div class="toc-item-row"><a href="#claude-code">Claude Code</a></div></li><li><div class="toc-item-row"><a href="#codex">Codex</a></div></li><li><div class="toc-item-row"><a href="#antigravity">Antigravity</a></div></li></ol></li><li><div class="toc-item-row"><a href="#啟動看板">啟動看板</a></div></li><li><div class="toc-item-row"><a href="#設定">設定</a></div></li><li><div class="toc-item-row"><a href="#建置與測試">建置與測試</a></div></li><li><div class="toc-item-row"><a href="#已知限制">已知限制</a></div></li><li><div class="toc-item-row"><a href="#驗證狀態">驗證狀態</a></div></li></ol></nav>
+    <main><h1 id="agent-status">Agent Status</h1><p class="doc-meta"><span>約 38 分鐘</span><span>11 章</span><span>更新 2026-12-09</span></p>
 <p>在一個瀏覽器分頁裡列出本機所有 Claude Code、Codex 與 Antigravity session 目前的狀態，讓你知道哪一個 session 正在等你。</p>
 <p>這份是 Windows 原生版：Claude Code、Codex、看板都跑在 Windows，不經過 WSL。</p>
 <h2 id="運作方式">運作方式<a class="hash" href="#運作方式" aria-label="本段連結">#</a></h2>
 <p>Claude Code 或 Codex 觸發 hook 事件時，會執行 <code>agent-status\hook\agent_status_hook.py</code>。這支程式把該 session 的狀態寫成一個 JSON 檔，放在 <code>%USERPROFILE%\.agent-status</code>，檔名是 <code>claude-&lt;session_id&gt;.json</code> 或 <code>codex-&lt;session_id&gt;.json</code>。</p>
 <p><code>AgentStatus.exe</code> 讀這個目錄，在 <code>http://127.0.0.1:47100/</code> 提供一張表格，頁面每 3 秒重新抓一次。它只聽本機位址。它不改專案裡的檔案；在這個目錄裡它只寫釘選檔，並刪掉超過 7 天沒更新的狀態檔。請求的 Host 標頭不是 <code>127.0.0.1:47100</code> 或 <code>localhost:47100</code> 時回 403，避免惡意網頁把自己的網域指到 127.0.0.1 後讀取看板資料（DNS rebinding）。</p>
 <p>同一個 session 的兩支 hook 可能同時執行，例如 agent 同時送出 <code>update_plan</code> 與另一個工具。hook 從讀舊狀態檔到寫新檔之間會鎖住同名的 <code>.lock</code> 檔，避免後寫的一方用舊步驟蓋掉新步驟。等鎖超過約 10 秒時，hook 放棄這次寫入。<code>SessionEnd</code> 會連 <code>.lock</code> 檔一起刪掉。</p>
-<p>Antigravity（桌面版與 <code>agy</code> CLI）的狀態檔不是由本 repo 的 hook 設定寫的。這台機器上的 <code>%USERPROFILE%\.gemini\config\plugins\migrated-settings\hooks\claude_hook_adapter.py</code> 把 Antigravity 的 <code>SessionStart</code>、<code>PreInvocation</code>、<code>PostToolUse</code>、<code>Stop</code> 轉成 Claude Code 格式，再以 <code>python agent_status_hook.py antigravity &lt;事件&gt;</code> 呼叫本 repo 的 hook，寫出 <code>antigravity-&lt;conversationId&gt;.json</code>。<code>PreInvocation</code> 對應 <code>UserPromptSubmit</code>，專案目錄取 <code>workspacePaths</code> 的第一個。這支 adapter 不在本 repo 裡，換機器時要另外搬。</p>
+<p>Antigravity（桌面版與 <code>agy</code> CLI）執行 <code>agent-status\hook\antigravity_status.py</code>。它把 Antigravity 的 payload 轉成 Claude Code 格式，再以 <code>antigravity</code> 身分呼叫 <code>agent_status_hook.py</code>，寫出 <code>antigravity-&lt;conversationId&gt;.json</code>：<code>conversationId</code> 當 session id，專案目錄取 <code>workspacePaths</code> 的第一個，每一輪第一個 <code>PreInvocation</code>（<code>invocationNum</code> 為 0）當成 <code>UserPromptSubmit</code>，同一輪後面的 <code>PreInvocation</code> 略過。<code>Stop</code> 時讀 <code>transcriptPath</code> 檔尾 256KB，取最後一筆有內容的 <code>PLANNER_RESPONSE</code> 抽「下一步：」。它對每個事件都只輸出 <code>{}</code>（README 補寫提示除外），不擋也不改工具呼叫。</p>
 <p>狀態檔裡的專案目錄取自 session 的第一個事件，之後只有 <code>SessionStart</code> 會更新。agent 在 shell 裡 <code>cd</code> 到子目錄時，hook 收到的 cwd 會跟著變，所以其他事件沿用狀態檔原本的值。</p>
 <h2 id="狀態">狀態<a class="hash" href="#狀態" aria-label="本段連結">#</a></h2>
 <div class="tbl-wrap"><table>
@@ -200,7 +201,7 @@
 </thead>
 <tbody><tr>
 <td>開發文件</td>
-<td>7 個固定類別，看板依檔名自動找，<code>.agent-docs</code> 可以覆蓋，見下方「開發文件連結」</td>
+<td>8 個固定類別，看板依檔名自動找，<code>.agent-docs</code> 可以覆蓋，見下方「開發文件連結」</td>
 </tr>
 <tr>
 <td>專案目的</td>
@@ -224,7 +225,7 @@
 </tr>
 </tbody></table></div>
 <p>agent 沒有建立待辦清單時（短任務常常不建），右邊只顯示「此 session 沒有步驟清單」，不畫圓形圖。</p>
-<p>頁面分成 Claude Code、Codex、Antigravity 三個分頁，統計卡與清單只算目前分頁的 session。分頁名稱旁的數字是該工具 <code>blocked</code> 加 <code>waiting</code> 的筆數，0 時不顯示。瀏覽器分頁標題顯示兩個工具合計的筆數。</p>
+<p>頁面分成 Claude Code、Codex、Antigravity 三個分頁，統計卡與清單只算目前分頁的 session。分頁名稱旁的數字是該工具 <code>blocked</code> 加 <code>waiting</code> 的筆數，0 時不顯示。瀏覽器分頁標題顯示三個工具合計的筆數。最右邊另有「Win排程」分頁，見下方「Win排程」。</p>
 <p>統計卡上方的「方案使用量限制」卡片顯示目前分頁那個工具的 5 小時限制與每週限制：已用百分比、距離重設還有多久（例如「4 小時 37 分後重設」，旁邊附重設時刻）、方案名稱，以及資料截至幾點。用到 100% 時改顯示「還要 2 小時 13 分 才能使用」。倒數每 3 秒隨頁面更新。讀不到用量時，卡片右上角說明原因與該做什麼：找不到 <code>claude</code> 或 <code>codex</code> 時顯示「找不到 Claude Code。請安裝並打開 Claude Code 登入，看板 5 分鐘內會自動更新」（Codex 同樣寫法），沒有登入時顯示「Claude Code 沒有登入。請打開 Claude Code 登入…」，有登入但沒有方案限制（例如用 API key）時顯示「這個帳號沒有方案用量限制」，查詢逾時顯示「… 60 秒沒有回應，5 分鐘後會再試」；其他錯誤照原文顯示。90% 以上進度條變成紅色，重設時間已過就顯示 0% 與「已重設」。資料來自 <code>/api/usage</code>，頁面每 30 秒取一次，按重新整理會立刻取。</p>
 <ul>
 <li>Claude Code：<code>AgentStatus.exe</code> 啟動時與之後每 5 分鐘執行一次 <code>claude -p --input-format stream-json</code>，送出 <code>get_usage</code> 控制請求。不送提示詞，所以不消耗 token；加上 <code>disableAllHooks</code>，這次執行不會出現在看板上。<code>claude</code> 要在 PATH 裡。查詢失敗時保留上一次的數字並顯示原因。<code>get_usage</code> 沒有正式文件，Claude Code 改版可能讓它失效。</li>
@@ -232,6 +233,35 @@
 <li>Antigravity：<code>AgentStatus.exe</code> 啟動時與之後每 5 分鐘執行一次 <code>agy -p /usage --output-format json</code>。這是 <code>agy</code> 的唯讀指令，不啟動 agent、不消耗 token、不觸發 hook。<code>agy</code> 要在 PATH 裡。Antigravity 的用量分成「Gemini Models」與「Claude and GPT models」兩組，各有 5 小時與每週限制，卡片每組一行。<code>agy</code> 回傳的是剩餘比例，卡片顯示 100 減剩餘的已用百分比。<code>agy</code> 不回傳方案名稱，所以標題沒有方案。查詢失敗時保留上一次的數字並顯示原因。</li>
 </ul>
 <p>頁面每 3 秒自動重新取得資料，標題列的重新整理按鈕可以立刻取一次。配色是淺色系（淡紫、淡黃、淡藍、淡粉統計卡；淺色模式是 #F3F3F3 灰底白卡、#0F1111 文字、#D5D9D9 邊框、#007185 青藍連結，強調色是深藍灰 #232F3E；深色模式強調色是淡橘 #FEBD69 配 #131A22 底，用量條與清單選取線用橘色 #FF9900），統計卡與狀態標籤另有同狀態的色點，所有樣式與圖示都內嵌在 <code>index.html</code>，不連外部網址。左邊清單的右緣可以拖拉調整寬度，範圍 200 到 600px，雙擊右緣還原成 300px；寬度 900px 以下時清單移到上方，不能拖拉。選過的分頁、深淺色、清單寬度、摺疊與關閉狀態記在瀏覽器的 <code>localStorage</code>（<code>agent_tool</code>、<code>dark_mode</code>、<code>side_width</code>、<code>list_collapsed</code>、<code>hidden_sessions</code>）；深淺色沒選過時跟著 Windows 設定。</p>
+<h3 id="win排程">Win排程<a class="hash" href="#win排程" aria-label="本段連結">#</a></h3>
+<p>列出 Windows 工作排程器裡 <code>\Microsoft\</code> 以外的排程，也就是自己或安裝的程式建立的排程，系統排程不列。<code>AgentStatus.exe</code> 用 <code>powershell.exe</code> 執行 <code>Get-ScheduledTask</code> 與 <code>Get-ScheduledTaskInfo</code> 讀取，一次約 1 秒，結果快取 10 秒。在這個分頁時頁面每 3 秒取一次，在其他分頁時每 30 秒取一次，讓分頁名稱旁的數字保持更新。</p>
+<p>版面同 session 分頁：左邊清單、右邊詳情。四張統計卡改成下表，點卡片一樣可以篩選；分頁名稱旁的數字是「上次失敗」的筆數。上方沒有用量卡片。</p>
+<div class="tbl-wrap"><table>
+<thead>
+<tr>
+<th>統計卡</th>
+<th>條件</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>上次失敗</td>
+<td>上次執行結果不是成功、從未執行或執行中</td>
+</tr>
+<tr>
+<td>正常</td>
+<td>其餘</td>
+</tr>
+<tr>
+<td>執行中</td>
+<td>排程狀態是 Running</td>
+</tr>
+<tr>
+<td>已停用</td>
+<td>排程狀態是 Disabled</td>
+</tr>
+</tbody></table></div>
+<p>詳情顯示說明、上次執行時間與結果（失敗時附結果碼，例如 <code>0x2</code>）、下次執行時間、執行的程式與參數。搜尋比對名稱、資料夾、執行的程式與說明。</p>
+<p>「立即執行」按鈕先跳出確認框，列出要執行的程式，按確定後呼叫 <code>Start-ScheduledTask</code>，等同在工作排程器按「執行」。執行中或已停用的排程按鈕不能按。<code>/api/tasks/run</code> 只接受下列請求：方法是 POST、<code>Origin</code> 是 <code>http://127.0.0.1:47100</code> 或 <code>http://localhost:47100</code>、<code>Content-Type</code> 是 <code>application/json</code>，而且要執行的排程在目前的清單裡。所以別的網站與 <code>/doc/</code> 底下的專案頁面（<code>Origin</code> 是 <code>null</code>）都不能啟動排程，<code>\Microsoft\</code> 底下的排程也不能。排程的資料夾與名稱用環境變數傳給 PowerShell，不會拼進指令字串。</p>
 <h3 id="下一步按鈕">下一步按鈕<a class="hash" href="#下一步按鈕" aria-label="本段連結">#</a></h3>
 <p>右邊詳情標題旁的「下一步」按鈕，顯示這個 session 接下來要做的事。文字可以選取，下方的「複製」按鈕把整句複製到剪貼簿。點面板以外的地方或按 Esc 關閉。</p>
 <p>這一句由 hook 存進狀態檔的 <code>next_action</code>：</p>
@@ -265,7 +295,7 @@
 </tbody></table></div>
 <p>agent 的回覆沒有「下一步：」那一行時，面板顯示「這個 session 最後一則回覆沒有寫「下一步：」」。</p>
 <h3 id="開發文件連結">開發文件連結<a class="hash" href="#開發文件連結" aria-label="本段連結">#</a></h3>
-<p>右邊固定顯示 7 個類別，分成「文件」與「圖」兩組。看板依檔名自動在專案目錄裡找，找不到的類別顯示虛線框「缺」：</p>
+<p>右邊固定顯示 8 個類別，分成「文件」「圖」「其他」三組。看板依檔名自動在專案目錄裡找，找不到的類別顯示虛線框「缺」：</p>
 <div class="tbl-wrap"><table>
 <thead>
 <tr>
@@ -317,7 +347,14 @@
 <td>檔名含「資料模型」、<code>erd</code>、<code>data-model</code>、<code>datamodel</code> 的 <code>.html</code></td>
 <td>最新的 3 份</td>
 </tr>
+<tr>
+<td>其他</td>
+<td>最近修改</td>
+<td>上面各類別沒列到的任何 <code>.html</code></td>
+<td>最新的 3 份</td>
+</tr>
 </tbody></table></div>
+<p>同一個檔只列在表中第一個列到它的類別，「最近修改」不會重複列出已經在別的類別出現的檔。</p>
 <p>「文件」組在 README 後面固定多一張 GitHub 卡片，資料全部來自本機 git，不連網：</p>
 <div class="tbl-wrap"><table>
 <thead>
@@ -344,7 +381,7 @@
 </tr>
 </tbody></table></div>
 <p>origin 不在 github.com 時卡片顯示「沒有 GitHub remote」但仍列出本機資訊；專案不是 git repo 時顯示「不是 git repo」。git 指令以 <code>GIT_OPTIONAL_LOCKS=0</code> 執行，不會鎖住專案的 index；每個資料夾的結果快取 30 秒。過期後那一次請求先回舊資料，同時在背景重新讀 git，下一次重新整理才換成新資料，所以剛 commit 或 push 後大約 35 秒內會反映；某個專案的 git 很慢時，其他專案與整個頁面不用等它。</p>
-<p>檔名比對不分大小寫。自動尋找最多往下 3 層資料夾，最多看 5000 個檔案。它略過 <code>.git</code>、<code>node_modules</code>、<code>venv</code>、<code>.venv</code>、<code>__pycache__</code>、<code>old</code>、<code>archive</code>、<code>dist</code>、<code>build</code>、<code>bin</code>、<code>obj</code> 資料夾，也略過檔名含 <code>.old</code> 或 <code>-review</code> 的檔案。使用者目錄本身、<code>.claude</code>、<code>.codex</code>、<code>.gemini</code>、<code>Documents\Codex</code> 不做自動尋找，只顯示 <code>.agent-docs</code> 寫的項目。</p>
+<p>檔名比對不分大小寫。自動尋找最多往下 3 層資料夾，最多看 5000 個檔案。它略過 <code>.git</code>、<code>node_modules</code>、<code>venv</code>、<code>.venv</code>、<code>__pycache__</code>、<code>old</code>、<code>archive</code>、<code>dist</code>、<code>build</code>、<code>bin</code>、<code>obj</code>、<code>bak</code> 資料夾，也略過檔名含 <code>.old</code> 或 <code>review</code> 的檔案。使用者目錄本身（只限這一層，底下的專案照常尋找）、<code>.claude</code>、<code>.codex</code>、<code>.gemini</code>、<code>Documents\Codex</code> 不做自動尋找，只顯示 <code>.agent-docs</code> 寫的項目。</p>
 <p>自動找錯或要指定別份時，在專案根目錄放 <code>.agent-docs</code>，一行一份文件，格式是「名稱=相對路徑」：</p>
 <pre><code>開發計畫=docs\dev\開工順序.md
 開發步驟=docs\dev\Form1_施工單_v2.md
@@ -395,9 +432,11 @@
 <pre><code>agent-status\
   AgentStatus.exe              看板程式，不進版控，照「建置與測試」編出來
   hook\agent_status_hook.py    hook 本體
+  hook\antigravity_status.py   Antigravity 用的 hook，轉成 Claude Code 格式後呼叫 hook 本體
   install\claude-hooks.json    要併入 Claude Code 設定的 hook
   install\codex-hooks.json     要併入 Codex 設定的 hook
   server\main.go               看板原始碼
+  server\tasks.go              Win排程分頁：讀排程、立即執行
   server\status_test.go        看板的測試
   server\web\index.html        看板頁面，編譯時嵌入 exe（整個 web 目錄都會嵌入）
 </code></pre>
@@ -419,6 +458,9 @@
 <p><code>agent-status\install\codex-hooks.json</code> 要併入 <code>%USERPROFILE%\.codex\hooks.json</code>，併法同上。</p>
 <p>Codex 會略過新建或變更過、還沒被信任的 hook，而且不會報錯。併入設定後，要在 Codex 桌面版的「設定 → Hooks」（CLI 版用 <code>/hooks</code>）逐筆信任，信任紀錄會寫進 <code>%USERPROFILE%\.codex\config.toml</code> 的 <code>[hooks.state]</code>。</p>
 <p><strong>掛上 <code>PermissionRequest</code> hook 之後，先執行一個需要核准的指令，確認 Codex 仍然會問你。</strong> 如果它沒問就直接執行，把這個事件從設定拿掉。</p>
+<h3 id="antigravity">Antigravity<a class="hash" href="#antigravity" aria-label="本段連結">#</a></h3>
+<p>在 <code>%USERPROFILE%\.gemini\config\hooks.json</code> 加一個名為 <code>agent-status</code> 的項目，掛 <code>SessionStart</code>、<code>PreInvocation</code>、<code>Stop</code>（直接放 handler 陣列）與 <code>PostToolUse</code>（要包一層 <code>&quot;matcher&quot;: &quot;*&quot;</code> 與 <code>hooks</code>）。指令寫成 <code>python C:/app/AI_dashboard_ontime/agent-status/hook/antigravity_status.py &lt;事件&gt;</code>。</p>
+<p><strong>指令裡的路徑不要加雙引號。</strong> Windows 上 Antigravity 用 <code>cmd /c</code> 執行、工作目錄是 <code>hooks.json</code> 所在的資料夾，加了引號的路徑會被接在那個資料夾後面而找不到檔案。另外 <code>PreToolUse</code> hook 執行失敗時 Antigravity 會擋掉工具呼叫，所以這裡不掛 <code>PreToolUse</code>。</p>
 <h2 id="啟動看板">啟動看板<a class="hash" href="#啟動看板" aria-label="本段連結">#</a></h2>
 <p>執行 <code>agent-status\AgentStatus.exe</code>，它會開啟預設瀏覽器到 <code>http://127.0.0.1:47100/</code>。它沒有視窗；要停止時在工作管理員結束 <code>AgentStatus.exe</code>，或執行 <code>Stop-Process -Name AgentStatus</code>。</p>
 <p>47100 port 已被佔用時，程式假設已有另一份在跑，只開啟瀏覽器後結束。</p>
@@ -466,6 +508,7 @@ go build -ldflags &quot;-H windowsgui&quot; -o ..\AgentStatus.exe .
 </code></pre>
 <p>hook 的測試不需要 Go，失敗時 exit code 是 1：</p>
 <pre><code class="language-powershell">python agent-status\hook\test_hook.py
+python agent-status\hook\test_antigravity.py
 </code></pre>
 <h2 id="已知限制">已知限制<a class="hash" href="#已知限制" aria-label="本段連結">#</a></h2>
 <ul>
@@ -577,7 +620,7 @@ go build -ldflags &quot;-H windowsgui&quot; -o ..\AgentStatus.exe .
 </tr>
 <tr>
 <td>開發文件自動尋找</td>
-<td>已驗證：<code>TestProjectDocs</code> PASS（最淺優先、最新優先、<code>.md</code> 換 <code>.html</code>、<code>.agent-docs</code> 覆蓋、其他組、缺、略過資料夾與 <code>.old</code>／<code>-review</code>、3 層深度、排除目錄）；正式資料下 Lang_analy 沒寫 <code>.agent-docs</code> 也找到架構圖、2 份流程圖與開發步驟，自動開立PR第一階段 7 個連結都回 200，<code>/api/status</code> 80ms</td>
+<td>已驗證：<code>TestProjectDocs</code> PASS（最淺優先、最新優先、<code>.md</code> 換 <code>.html</code>、<code>.agent-docs</code> 覆蓋、其他組、缺、略過資料夾與 <code>.old</code>／<code>-review</code>、3 層深度、排除目錄）；12/9 補：使用者目錄底下的專案原本整個被略過，<code>TestProjectDocs</code> 先跑出 <code>expected 9 docs, actual 2</code> 的 FAIL，修正後 PASS，Rebate 從 0 份變成列出 <code>STEP2\Step2_流程圖.html</code>；新增「最近修改」並略過 <code>bak</code> 與檔名含 <code>review</code>，先跑出 FAIL（<code>bak\docs\流程.html</code>、<code>_REVIEW.html</code> 被列入、缺最近修改），修正後 PASS，拿掉 <code>.md</code> 換 <code>.html</code> 的去重那一行時斷言 FAIL，MENU107005 列出 <code>9013單頁匯入匯出需求討論.html</code> 且沒有 <code>bak\</code> 的檔；正式資料下 Lang_analy 沒寫 <code>.agent-docs</code> 也找到架構圖、2 份流程圖與開發步驟，自動開立PR第一階段 7 個連結都回 200，<code>/api/status</code> 80ms</td>
 </tr>
 <tr>
 <td><code>docs\index.html</code> 連結</td>
@@ -664,6 +707,14 @@ go build -ldflags &quot;-H windowsgui&quot; -o ..\AgentStatus.exe .
 <td>已驗證：<code>agy</code> CLI 0.64.0 在測試資料夾跑兩輪，側錄到 <code>SessionStart</code>、<code>PreInvocation</code>、<code>PostInvocation</code>、<code>Stop</code> 的 payload（<code>invocationNum</code> 每輪從 0 開始），adapter 寫出 <code>antigravity-*.json</code> 並帶 <code>next_action</code>；看板 Antigravity 分頁列出 2 筆、分頁數字 1，重新整理後仍停在該分頁；<code>.gemini</code> 底下的 session 沒有自動找文件；375px 寬三個分頁按鈕都是一行、沒有水平捲軸，1280 寬 Claude Code 分頁的用量卡片照常顯示。<code>go test</code> PASS</td>
 </tr>
 <tr>
+<td>Antigravity 專用 hook</td>
+<td>已驗證（CLI 與桌面版）：原本靠 <code>claude_hook_adapter.py</code> 寫狀態檔，12/1 那組 hook 被設成 <code>&quot;enabled&quot;: false</code> 後看板就沒有 Antigravity session。改用 <code>antigravity_status.py</code>，<code>test_antigravity.py</code> 先對空殼跑出 12 筆 FAIL，實作後 18 項 PASS（各事件狀態、<code>workspacePaths</code> 正斜線、<code>.agent-goal</code>、同一輪第二個 <code>PreInvocation</code> 不動狀態、從 <code>PLANNER_RESPONSE</code> 抽下一步、新一輪清空、README 補寫提示轉成 <code>systemMessage</code> 且只送一次、壞輸入仍輸出 JSON）；<code>test_hook.py</code> 仍 0 FAIL。掛進 <code>~/.gemini/config/hooks.json</code> 後 <code>agy -p</code> 實跑一次，狀態檔 <code>waiting</code>、<code>goal</code>、<code>next_action</code> 正確；桌面版在「集團報價優化」對話送一句話後，看板 Antigravity 分頁出現該對話（<code>PostToolUse</code>、執行中、中文路徑正常）</td>
+</tr>
+<tr>
+<td>Win排程分頁</td>
+<td>已驗證：<code>TestParseTasks</code>、<code>TestTasksRunHandler</code>、<code>TestTaskListCache</code> 先對空殼跑出 FAIL，實作後 PASS（略過 <code>\Microsoft\</code>、成功／從未執行／執行中／失敗結果碼含負數、停用；GET、沒有 Origin、別的網站、<code>null</code>、<code>text/plain</code>、壞 JSON、不在清單、系統排程都不啟動，合法請求才以環境變數傳入資料夾與名稱；10 秒快取、讀取失敗保留舊清單並附原因）。正式資料：<code>/api/tasks</code> 1.2 秒回 7 個排程，與 <code>Get-ScheduledTask</code> 一致，<code>LangGraph_DailyAnalyze</code> 標「上次失敗（0x2）」。另外暫時註冊一個只寫一個檔的測試排程，從別的 Origin 與 <code>null</code> 送出的請求都回 403 且沒有執行；從頁面按立即執行後檔案出現，詳情由「從未執行」變成「成功」，測完已刪除該排程。375、700、1280 寬都沒有水平捲軸，375 寬四個分頁按鈕排成兩列；切回 Claude Code 分頁時統計卡文字與用量卡片還原</td>
+</tr>
+<tr>
 <td>Antigravity 用量</td>
 <td>已驗證：<code>TestParseAgyUsage</code>、<code>TestFetchAgyUsageMissing</code> 先對空殼跑出 2 筆 FAIL，實作後 PASS（兩組、剩餘比例換成已用百分比、ISO 時間轉 unix、看不懂的輸出、<code>status</code> 不是 <code>SUCCESS</code>、沒有用量資料、找不到 <code>agy</code>）。正式資料：<code>/api/usage</code> 的 Gemini 5 小時 19%、每週 7%，與同時執行 <code>agy -p /usage</code> 的剩餘 81%、93% 相符；查完沒有殘留的 <code>agy</code> 行程，也沒有新增狀態檔。375px 與 1280 寬卡片內容都在卡片內、沒有水平捲軸</td>
 </tr>
@@ -673,7 +724,7 @@ go build -ldflags &quot;-H windowsgui&quot; -o ..\AgentStatus.exe .
 </tr>
 </tbody></table></div>
 
-<footer class="doc-foot">原始檔 <code>README.md</code> · 產生於 2026-12-01 11:15</footer></main>
+<footer class="doc-foot">原始檔 <code>README.md</code> · 產生於 2026-12-09 09:20</footer></main>
   </div>
 <script>
 (function () {
@@ -694,8 +745,19 @@ go build -ldflags &quot;-H windowsgui&quot; -o ..\AgentStatus.exe .
     try { saved = localStorage.getItem(KEY); } catch (e) {}
     if (saved === "1" || (saved === null && window.innerWidth <= 860)) apply(true);   // 手機預設收起，內文先出現
     else show.hidden = true;
-    hide.addEventListener("click", function () { apply(true); show.focus(); });
-    show.addEventListener("click", function () { apply(false); hide.focus(); });
+    // 收起／展開會改變內文欄寬、文字重排；記下畫面頂端的內文區塊，切換後捲回同一位置
+    var keepPlace = function (collapsed) {
+      var anchor = null, before = 0;
+      var blocks = document.querySelectorAll("main h1, main h2, main h3, main h4, main p, main li, main pre, main tr, main blockquote");
+      for (var i = 0; i < blocks.length; i++) {
+        var r = blocks[i].getBoundingClientRect();
+        if (r.height > 0 && r.bottom > 80) { anchor = blocks[i]; before = r.top; break; }
+      }
+      apply(collapsed);
+      if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - before);
+    };
+    hide.addEventListener("click", function () { keepPlace(true); show.focus({ preventScroll: true }); });
+    show.addEventListener("click", function () { keepPlace(false); hide.focus({ preventScroll: true }); });
   }
 
   // 每個有子節點的目錄項目都可獨立展開／收合；無 JavaScript 時子目錄仍完整可見。

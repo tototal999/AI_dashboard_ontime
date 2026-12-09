@@ -388,11 +388,12 @@ var docRules = []struct {
 	{"架構圖", "圖", nil, []string{"架構", "architecture"}, 3},
 	{"流程圖", "圖", nil, []string{"流程", "flow"}, 3},
 	{"資料模型", "圖", nil, []string{"資料模型", "erd", "data-model", "datamodel"}, 3},
+	{"最近修改", "其他", nil, []string{""}, 3}, // any .html not listed above
 }
 
 // Folders the auto search never enters, and its limits.
 var skipDirs = map[string]bool{".git": true, "node_modules": true, "venv": true, ".venv": true,
-	"__pycache__": true, "old": true, "archive": true, "dist": true, "build": true, "bin": true, "obj": true}
+	"__pycache__": true, "old": true, "archive": true, "bak": true, "dist": true, "build": true, "bin": true, "obj": true}
 
 const (
 	autoMaxDepth = 3 // folder levels below cwd; docs\dev\x.html is 2
@@ -424,7 +425,7 @@ func autoDocs(s Session) [][]Doc {
 			return filepath.SkipAll
 		}
 		name := strings.ToLower(d.Name())
-		if strings.Contains(name, ".old") || strings.Contains(name, "-review") {
+		if strings.Contains(name, ".old") || strings.Contains(name, "review") {
 			return nil
 		}
 		relLower := strings.ToLower(filepath.ToSlash(rel))
@@ -455,6 +456,7 @@ func autoDocs(s Session) [][]Doc {
 	})
 
 	out := make([][]Doc, len(docRules))
+	used := map[string]bool{} // a file goes in the first category that lists it
 	for i, r := range docRules {
 		hs := hits[i]
 		if len(r.exact) > 0 {
@@ -462,11 +464,16 @@ func autoDocs(s Session) [][]Doc {
 		} else {
 			sort.SliceStable(hs, func(a, b int) bool { return hs[a].mod.After(hs[b].mod) })
 		}
-		for j := 0; j < len(hs) && j < r.max; j++ {
+		for j := 0; j < len(hs) && len(out[i]) < r.max; j++ {
 			full := hs[j].path
+			if used[full] {
+				continue
+			}
+			used[full] = true
 			if strings.EqualFold(filepath.Ext(full), ".md") {
 				if h := strings.TrimSuffix(full, filepath.Ext(full)) + ".html"; fileExists(h) {
 					full = h
+					used[full] = true
 				}
 			}
 			out[i] = append(out[i], docLink(s, r.label, full))
@@ -478,13 +485,13 @@ func autoDocs(s Session) [][]Doc {
 // projectDocs merges .agent-docs with the auto search. A .agent-docs label that
 // equals a category replaces that category; other labels go to group 其他.
 // Categories with no file come back with an empty Path. Folders in noAuto
-// (and their subfolders) get only their .agent-docs entries.
-func projectDocs(s Session, noAuto []string) []Doc {
+// (and their subfolders) and the home folder itself get only their .agent-docs entries.
+func projectDocs(s Session, home string, noAuto []string) []Doc {
 	manual := agentDocs(s)
 	c := filepath.Clean(s.Cwd)
-	for _, d := range noAuto {
+	for _, d := range append([]string{home}, noAuto...) {
 		d = filepath.Clean(d)
-		if strings.EqualFold(c, d) || strings.HasPrefix(strings.ToLower(c), strings.ToLower(d)+string(filepath.Separator)) {
+		if strings.EqualFold(c, d) || (d != filepath.Clean(home) && strings.HasPrefix(strings.ToLower(c), strings.ToLower(d)+string(filepath.Separator))) {
 			for i := range manual {
 				manual[i].Group = "其他"
 			}
@@ -620,7 +627,7 @@ func main() {
 		codexHome = filepath.Join(home, ".codex")
 	}
 	// Same folders the hook skips: not projects, and too large to search.
-	noAuto := []string{home, filepath.Join(home, ".claude"), filepath.Join(home, ".codex"),
+	noAuto := []string{filepath.Join(home, ".claude"), filepath.Join(home, ".codex"),
 		filepath.Join(home, "Documents", "Codex"), filepath.Join(home, ".gemini")}
 	url := "http://" + listenAddr + "/"
 
@@ -652,7 +659,7 @@ func main() {
 				sessions[i].Goal = readmeGoal(sessions[i].Cwd)
 			}
 			if sessions[i].Cwd != "" {
-				sessions[i].Docs = projectDocs(sessions[i], noAuto)
+				sessions[i].Docs = projectDocs(sessions[i], home, noAuto)
 				sessions[i].Git = cachedGitInfo(sessions[i].Cwd, time.Now())
 			}
 		}
@@ -660,6 +667,9 @@ func main() {
 	})
 	mux.HandleFunc("/doc/", docHandler(dir))
 	mux.HandleFunc("/api/pins", pinsHandler(dir))
+	tasks := &taskList{ps: runPowerShell}
+	mux.HandleFunc("/api/tasks", tasksHandler(tasks))
+	mux.HandleFunc("/api/tasks/run", tasksRunHandler(tasks))
 	codex := &codexLive{home: codexHome}
 	mux.HandleFunc("/api/usage", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")

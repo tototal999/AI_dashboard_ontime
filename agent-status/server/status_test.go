@@ -159,8 +159,20 @@ func TestProjectDocs(t *testing.T) {
 	mustWrite(t, filepath.Join(proj, "a", "b", "c", "d", "流程.html"), "too deep")
 	mustWrite(t, filepath.Join(proj, "docs", "my.md"), "manual step")
 	mustWrite(t, filepath.Join(proj, ".agent-docs"), "開發步驟=docs\\my.md\n測試報告=docs\\none.html\n")
+	// 最近修改: newest 3 .html not already listed; bak\ and *review* are skipped everywhere.
+	for i, name := range []string{"需求討論.html", filepath.Join("docs", "x1.html"), "x2.html", "x3.html"} {
+		mustWrite(t, filepath.Join(proj, name), "recent")
+		// x2, x3 are older than plan.html, which must not show again as its plan.md's html.
+		at := time.Now().Add([]time.Duration{10, 9, -120, -121}[i] * time.Minute)
+		os.Chtimes(filepath.Join(proj, name), at, at)
+	}
+	future := time.Now().Add(time.Hour)
+	for _, name := range []string{filepath.Join("bak", "docs", "流程.html"), filepath.Join("docs", "使用者流程_REVIEW.html")} {
+		mustWrite(t, filepath.Join(proj, name), "skip")
+		os.Chtimes(filepath.Join(proj, name), future, future)
+	}
 
-	got := projectDocs(Session{SessionID: "s1", Cwd: proj}, nil)
+	got := projectDocs(Session{SessionID: "s1", Cwd: proj}, "", nil)
 	type row struct{ label, group, path string }
 	want := []row{
 		{"README", "文件", "README.md"},
@@ -171,6 +183,9 @@ func TestProjectDocs(t *testing.T) {
 		{"架構圖", "圖", filepath.Join(".archify", "v1", "app-architecture-v1.html")},
 		{"流程圖", "圖", filepath.Join("docs", "使用者流程.html")},
 		{"資料模型", "圖", ""},
+		{"最近修改", "其他", "需求討論.html"},
+		{"最近修改", "其他", filepath.Join("docs", "x1.html")},
+		{"最近修改", "其他", "x2.html"},
 		{"測試報告", "其他", filepath.Join("docs", "none.html")},
 	}
 	if len(got) != len(want) {
@@ -187,13 +202,24 @@ func TestProjectDocs(t *testing.T) {
 	}
 
 	// A folder listed in noAuto (or under it) gets only its .agent-docs entries.
-	got = projectDocs(Session{SessionID: "s1", Cwd: filepath.Join(proj, "docs")}, []string{proj})
+	got = projectDocs(Session{SessionID: "s1", Cwd: filepath.Join(proj, "docs")}, "", []string{proj})
 	if len(got) != 0 {
 		t.Errorf("noAuto subfolder: expected 0 docs, actual %+v", got)
 	}
-	got = projectDocs(Session{SessionID: "s1", Cwd: proj}, []string{proj})
+	got = projectDocs(Session{SessionID: "s1", Cwd: proj}, "", []string{proj})
 	if len(got) != 2 || got[0].Group != "其他" {
 		t.Errorf("noAuto: expected 2 manual docs in 其他, actual %+v", got)
+	}
+
+	// Only the home folder itself is skipped: a project under home is still searched.
+	home := filepath.Dir(proj)
+	got = projectDocs(Session{SessionID: "s1", Cwd: proj}, home, nil)
+	if len(got) != len(want) {
+		t.Errorf("project under home: expected %d docs, actual %d", len(want), len(got))
+	}
+	got = projectDocs(Session{SessionID: "s1", Cwd: home}, home, nil)
+	if len(got) != 0 {
+		t.Errorf("home itself: expected 0 docs, actual %+v", got)
 	}
 }
 
