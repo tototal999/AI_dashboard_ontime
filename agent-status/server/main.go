@@ -292,7 +292,7 @@ func readmeGoal(cwd string) string {
 		return ""
 	}
 	inCode := false
-	for _, line := range strings.Split(strings.TrimPrefix(string(b), "\xef\xbb\xbf"), "\n") {
+	for _, line := range strings.Split(strings.TrimPrefix(fromANSI(b), "\xef\xbb\xbf"), "\n") {
 		line = strings.TrimSpace(line)
 		if strings.HasPrefix(line, "```") {
 			inCode = !inCode
