@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -30,6 +32,8 @@ type Task struct {
 	ResultText  string `json:"result_text"`
 	Action      string `json:"action"`
 	Description string `json:"description"`
+	Author      string `json:"author"` // who created it, e.g. SUNON\TF000054
+	User        string `json:"user"`   // the account it runs as
 }
 
 type TaskReply struct {
@@ -41,6 +45,7 @@ type TaskReply struct {
 const (
 	resultRunning  = 0x41301
 	resultNeverRun = 0x41303
+	resultKilled   = 0x40010004 // DBG_TERMINATE_PROCESS: closed from outside, e.g. at log off
 )
 
 // listTasksScript prints every task outside \Microsoft\ as one JSON array.
@@ -53,12 +58,41 @@ $r = foreach ($t in Get-ScheduledTask | Where-Object { $_.TaskPath -notlike '\Mi
     last_run = U $i.LastRunTime; next_run = U $i.NextRunTime; result = [int64]$i.LastTaskResult
     action = (($t.Actions | ForEach-Object { ($_.Execute + ' ' + $_.Arguments).Trim() }) -join "` + "`" + `n")
     description = [string]$t.Description
+    author = [string]$t.Author; user = [string]$t.Principal.UserId
   }
 }
 ConvertTo-Json -InputObject @($r) -Compress -Depth 3`
 
 // startTaskScript takes the task from environment variables, so no request text is put into the script.
 const startTaskScript = `Start-ScheduledTask -TaskPath $env:AS_TASK_PATH -TaskName $env:AS_TASK_NAME -ErrorAction Stop`
+
+// Another computer is read through the Schedule.Service COM object (RPC, the same way
+// "schtasks /s" works), because Get-ScheduledTask -CimSession needs WinRM on that computer.
+// It prints the same JSON as listTasksScript. The computer name comes from $env:AS_HOST.
+const remoteListScript = `$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+function U($d) { if ($d -and $d.Year -gt 2000) { [DateTimeOffset]::new($d).ToUnixTimeSeconds() } else { 0 } }
+$states = @{ 0 = 'Unknown'; 1 = 'Disabled'; 2 = 'Queued'; 3 = 'Ready'; 4 = 'Running' }
+$s = New-Object -ComObject Schedule.Service
+$s.Connect($env:AS_HOST)
+function W($f) { foreach ($t in $f.GetTasks(1)) { $t }; foreach ($sub in $f.GetFolders(0)) { if ($sub.Path -ne '\Microsoft') { W $sub } } }
+$r = foreach ($t in W $s.GetFolder('\')) {
+  [pscustomobject]@{
+    path = $t.Path.Substring(0, $t.Path.Length - $t.Name.Length); name = $t.Name; task_state = $states[[int]$t.State]
+    last_run = U $t.LastRunTime; next_run = U $t.NextRunTime; result = [int64]$t.LastTaskResult
+    action = (($t.Definition.Actions | Where-Object { $_.Type -eq 0 } | ForEach-Object { ($_.Path + ' ' + $_.Arguments).Trim() }) -join "` + "`" + `n")
+    description = [string]$t.Definition.RegistrationInfo.Description
+    author = [string]$t.Definition.RegistrationInfo.Author; user = [string]$t.Definition.Principal.UserId
+  }
+}
+ConvertTo-Json -InputObject @($r) -Compress -Depth 3`
+
+// remoteStartScript starts one task on $env:AS_HOST; folder and name come from the environment too.
+const remoteStartScript = `$ErrorActionPreference = 'Stop'
+$s = New-Object -ComObject Schedule.Service
+$s.Connect($env:AS_HOST)
+$f = $env:AS_TASK_PATH.TrimEnd('\'); if (-not $f) { $f = '\' }
+[void]$s.GetFolder($f).GetTask($env:AS_TASK_NAME).Run($null)`
 
 func parseTasks(out []byte) ([]Task, error) {
 	var raw []Task
@@ -78,6 +112,8 @@ func parseTasks(out []byte) ([]Task, error) {
 			t.ResultText = "從未執行"
 		case t.Result == resultRunning:
 			t.ResultText = "執行中"
+		case t.Result == resultKilled:
+			t.ResultText = "被終止（0x40010004）"
 		default:
 			t.ResultText = fmt.Sprintf("失敗（0x%X）", uint32(t.Result))
 		}
@@ -86,7 +122,7 @@ func parseTasks(out []byte) ([]Task, error) {
 			t.State = "stale"
 		case t.TaskState == "Running":
 			t.State = "running"
-		case t.Result == 0 || t.Result == resultNeverRun || t.Result == resultRunning:
+		case t.Result == 0 || t.Result == resultNeverRun || t.Result == resultRunning || t.Result == resultKilled:
 			t.State = "waiting"
 		default:
 			t.State = "blocked"
@@ -112,7 +148,10 @@ func runPowerShell(ctx context.Context, script string, env ...string) ([]byte, e
 
 // taskList caches the list for 10 seconds; reading it takes PowerShell about a second.
 type taskList struct {
-	ps func(ctx context.Context, script string, env ...string) ([]byte, error)
+	ps   func(ctx context.Context, script string, env ...string) ([]byte, error)
+	host string // "" = this computer
+	// domain and user are the board's own Windows account; empty lists every task.
+	domain, user string
 	sync.Mutex
 	last TaskReply
 	at   time.Time
@@ -126,10 +165,23 @@ func (l *taskList) get(now time.Time) TaskReply {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	out, err := l.ps(ctx, listTasksScript)
+	script, env := listTasksScript, []string{}
+	if l.host != "" {
+		script, env = remoteListScript, []string{"AS_HOST=" + l.host}
+	}
+	out, err := l.ps(ctx, script, env...)
 	var tasks []Task
 	if err == nil {
 		tasks, err = parseTasks(out)
+	}
+	if err == nil && l.user != "" {
+		mine := []Task{}
+		for _, t := range tasks {
+			if l.isMine(t) {
+				mine = append(mine, t)
+			}
+		}
+		tasks = mine
 	}
 	if err != nil {
 		// Keep the last good list and say why this read failed.
@@ -141,14 +193,111 @@ func (l *taskList) get(now time.Time) TaskReply {
 	return l.last
 }
 
+// isMine: created by this account, or runs as it. Other tasks come from installers
+// (Adobe, Edge, Google) or Windows itself.
+func (l *taskList) isMine(t Task) bool {
+	me := l.domain + `\` + l.user
+	return strings.EqualFold(t.Author, me) || strings.EqualFold(t.User, me) || strings.EqualFold(t.User, l.user)
+}
+
 func (l *taskList) forget() {
 	l.Lock()
 	l.at = time.Time{}
 	l.Unlock()
 }
 
-func tasksHandler(l *taskList) http.HandlerFunc {
+// TaskHost is one other computer from remote-tasks.txt.
+type TaskHost struct {
+	Label string `json:"label"`
+	Host  string `json:"host"`
+	IP    string `json:"ip"` // filled by tasksHostsHandler only
+}
+
+// lookupIPv4 returns the first IPv4 address of host, or "" when it does not resolve in 2 seconds.
+var lookupIPv4 = func(host string) string {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	ips, _ := net.DefaultResolver.LookupIP(ctx, "ip4", host)
+	if len(ips) == 0 {
+		return ""
+	}
+	return ips[0].String()
+}
+
+var hostName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.-]*$`)
+
+// readTaskHosts reads <dir>\remote-tasks.txt: one "label=host" per line, e.g. "V:=HQ-XOAH-P37".
+// Lines starting with #, lines without =, host names with other characters and repeated labels are skipped.
+func readTaskHosts(dir string) []TaskHost {
+	hosts := []TaskHost{}
+	data, err := os.ReadFile(filepath.Join(dir, "remote-tasks.txt"))
+	if err != nil {
+		return hosts
+	}
+	seen := map[string]bool{}
+	for _, line := range strings.Split(strings.TrimPrefix(string(data), "\xef\xbb\xbf"), "\n") {
+		label, host, ok := strings.Cut(strings.TrimSpace(line), "=")
+		label, host = strings.TrimSpace(label), strings.TrimSpace(host)
+		if !ok || strings.HasPrefix(label, "#") || label == "" || !hostName.MatchString(host) || seen[label] {
+			continue
+		}
+		seen[label] = true
+		hosts = append(hosts, TaskHost{Label: label, Host: host})
+	}
+	return hosts
+}
+
+// taskLists keeps one cached list per computer: "" is this one, others come from remote-tasks.txt.
+type taskLists struct {
+	dir          string
+	domain, user string // passed to each taskList
+	ps           func(ctx context.Context, script string, env ...string) ([]byte, error)
+	sync.Mutex
+	m map[string]*taskList
+}
+
+// pick returns nil for a label that is not in remote-tasks.txt.
+func (ls *taskLists) pick(label string) *taskList {
+	host := ""
+	if label != "" {
+		for _, h := range readTaskHosts(ls.dir) {
+			if h.Label == label {
+				host = h.Host
+			}
+		}
+		if host == "" {
+			return nil
+		}
+	}
+	ls.Lock()
+	defer ls.Unlock()
+	if ls.m == nil {
+		ls.m = map[string]*taskList{}
+	}
+	if ls.m[host] == nil {
+		ls.m[host] = &taskList{ps: ls.ps, host: host, domain: ls.domain, user: ls.user}
+	}
+	return ls.m[host]
+}
+
+func tasksHostsHandler(ls *taskLists) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		hosts := readTaskHosts(ls.dir)
+		for i := range hosts {
+			hosts[i].IP = lookupIPv4(hosts[i].Host)
+		}
+		json.NewEncoder(w).Encode(hosts)
+	}
+}
+
+func tasksHandler(ls *taskLists) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		l := ls.pick(r.URL.Query().Get("host"))
+		if l == nil {
+			http.Error(w, "沒有這台主機", http.StatusNotFound)
+			return
+		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		json.NewEncoder(w).Encode(l.get(time.Now()))
 	}
@@ -157,7 +306,7 @@ func tasksHandler(l *taskList) http.HandlerFunc {
 // tasksRunHandler starts one listed task. Only this board's own page may call it:
 // another site, or a project page sandboxed under /doc/ (Origin "null"), is refused,
 // and the JSON content type makes the browser ask first before any cross-site POST.
-func tasksRunHandler(l *taskList) http.HandlerFunc {
+func tasksRunHandler(ls *taskLists) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -174,10 +323,16 @@ func tasksRunHandler(l *taskList) http.HandlerFunc {
 			return
 		}
 		var body struct {
-			ID string `json:"id"`
+			ID   string `json:"id"`
+			Host string `json:"host"`
 		}
 		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body) != nil {
 			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		l := ls.pick(body.Host)
+		if l == nil {
+			http.Error(w, "沒有這台主機", http.StatusNotFound)
 			return
 		}
 		var task *Task
@@ -193,7 +348,11 @@ func tasksRunHandler(l *taskList) http.HandlerFunc {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		if _, err := l.ps(ctx, startTaskScript, "AS_TASK_PATH="+task.Path, "AS_TASK_NAME="+task.Name); err != nil {
+		script, env := startTaskScript, []string{"AS_TASK_PATH=" + task.Path, "AS_TASK_NAME=" + task.Name}
+		if l.host != "" {
+			script, env = remoteStartScript, append([]string{"AS_HOST=" + l.host}, env...)
+		}
+		if _, err := l.ps(ctx, script, env...); err != nil {
 			http.Error(w, "啟動失敗: "+err.Error(), http.StatusInternalServerError)
 			return
 		}

@@ -64,20 +64,33 @@ agent 沒有建立待辦清單時（短任務常常不建），右邊只顯示�
 
 ### Win排程
 
-列出 Windows 工作排程器裡 `\Microsoft\` 以外的排程，也就是自己或安裝的程式建立的排程，系統排程不列。`AgentStatus.exe` 用 `powershell.exe` 執行 `Get-ScheduledTask` 與 `Get-ScheduledTaskInfo` 讀取，一次約 1 秒，結果快取 10 秒。在這個分頁時頁面每 3 秒取一次，在其他分頁時每 30 秒取一次，讓分頁名稱旁的數字保持更新。
+列出 Windows 工作排程器裡 `\Microsoft\` 以外、而且是你自己的排程：建立者（Author）是執行 `AgentStatus.exe` 的 Windows 帳號（例如 `SUNON\TF000054`），或執行帳號是這個帳號。Adobe、Edge、Google 這類安裝程式建的排程，以及別的帳號（例如 hqadm）建的排程都不列。用 PowerShell 建立的排程沒有建立者，要靠執行帳號判斷；排程以 SYSTEM 執行又沒有建立者時就不會列出。`AgentStatus.exe` 用 `powershell.exe` 執行 `Get-ScheduledTask` 與 `Get-ScheduledTaskInfo` 讀取，一次約 1 秒，結果快取 10 秒。在這個分頁時頁面每 3 秒取一次，在其他分頁時每 30 秒取一次，讓分頁名稱旁的數字保持更新。
 
 版面同 session 分頁：左邊清單、右邊詳情。四張統計卡改成下表，點卡片一樣可以篩選；分頁名稱旁的數字是「上次失敗」的筆數。上方沒有用量卡片。
 
 | 統計卡 | 條件 |
 |---|---|
-| 上次失敗 | 上次執行結果不是成功、從未執行或執行中 |
-| 正常 | 其餘 |
+| 上次失敗 | 上次執行結果不是成功、從未執行、執行中或被終止 |
+| 正常 | 其餘。被終止是結果碼 `0x40010004`（`DBG_TERMINATE_PROCESS`），程式被外部關掉，例如使用者登出，不算失敗 |
 | 執行中 | 排程狀態是 Running |
 | 已停用 | 排程狀態是 Disabled |
 
 詳情顯示說明、上次執行時間與結果（失敗時附結果碼，例如 `0x2`）、下次執行時間、執行的程式與參數。搜尋比對名稱、資料夾、執行的程式與說明。
 
 「立即執行」按鈕先跳出確認框，列出要執行的程式，按確定後呼叫 `Start-ScheduledTask`，等同在工作排程器按「執行」。執行中或已停用的排程按鈕不能按。`/api/tasks/run` 只接受下列請求：方法是 POST、`Origin` 是 `http://127.0.0.1:47100` 或 `http://localhost:47100`、`Content-Type` 是 `application/json`，而且要執行的排程在目前的清單裡。所以別的網站與 `/doc/` 底下的專案頁面（`Origin` 是 `null`）都不能啟動排程，`\Microsoft\` 底下的排程也不能。排程的資料夾與名稱用環境變數傳給 PowerShell，不會拼進指令字串。
+
+#### 其他電腦的排程
+
+在 `%USERPROFILE%\.agent-status\remote-tasks.txt` 一行寫一台電腦，格式是「分頁名稱=電腦名稱」，每台會多一個「Win排程 <分頁名稱>」分頁，排在本機「Win排程」後面：
+
+```
+# 遠端主機的 Win排程分頁：一行一台，格式 名稱=電腦名稱
+V:=HQ-XOAH-P37
+```
+
+`#` 開頭、沒有 `=`、分頁名稱重複的行會略過。電腦名稱只接受英數字、`.`、`-`。檔案改完不用重啟，重新整理頁面就會套用新的分頁。
+
+清單與立即執行都透過 `Schedule.Service` COM 物件連到那台電腦，走 RPC，與 `schtasks /s` 相同，所以那台電腦不必開 WinRM，但目前登入的 Windows 帳號要有那台電腦的管理權限。電腦名稱同樣用環境變數傳給 PowerShell。顯示內容、統計卡、篩選、搜尋、只列自己的排程都和本機分頁相同，略過的是 `\Microsoft` 資料夾。詳情與確認框會寫出「電腦：<電腦名稱> · IP <IPv4>」，IP 是 `/api/tasks/hosts` 回傳時用 DNS 查的，2 秒內查不到就不顯示 IP。每台電腦各自快取 10 秒，連不上時保留上一次的清單並顯示原因，讀取最多等 30 秒；不在目前分頁的電腦在背景讀取，不會拖慢整頁。
 
 ### 下一步按鈕
 
@@ -184,7 +197,7 @@ agent-status\
   install\claude-hooks.json    要併入 Claude Code 設定的 hook
   install\codex-hooks.json     要併入 Codex 設定的 hook
   server\main.go               看板原始碼
-  server\tasks.go              Win排程分頁：讀排程、立即執行
+  server\tasks.go              Win排程分頁：讀排程、立即執行（本機與 remote-tasks.txt 的電腦）
   server\status_test.go        看板的測試
   server\web\index.html        看板頁面，編譯時嵌入 exe（整個 web 目錄都會嵌入）
 ```
@@ -235,6 +248,7 @@ Codex 會略過新建或變更過、還沒被信任的 hook，而且不會報錯
 | 看板位址 | `127.0.0.1:47100` | 改 `main.go` 的 `listenAddr` 後重編 |
 | `stale` 門檻 | 30 分鐘 | 改 `main.go` 的 `staleAfter` 後重編 |
 | 顯示範圍 | 今天 00:00 之後 | 改 `main.go` 的 `readSessions` 後重編 |
+| 其他電腦的 Win排程分頁 | 沒有 | `%USERPROFILE%\.agent-status\remote-tasks.txt`，見「其他電腦的排程」 |
 
 `AGENT_STATUS_DIR` 只影響 hook。設了它之後看板仍讀預設目錄，兩邊會對不上。
 
@@ -317,5 +331,7 @@ python agent-status\hook\test_antigravity.py
 | Antigravity 分頁 | 已驗證：`agy` CLI 0.64.0 在測試資料夾跑兩輪，側錄到 `SessionStart`、`PreInvocation`、`PostInvocation`、`Stop` 的 payload（`invocationNum` 每輪從 0 開始），adapter 寫出 `antigravity-*.json` 並帶 `next_action`；看板 Antigravity 分頁列出 2 筆、分頁數字 1，重新整理後仍停在該分頁；`.gemini` 底下的 session 沒有自動找文件；375px 寬三個分頁按鈕都是一行、沒有水平捲軸，1280 寬 Claude Code 分頁的用量卡片照常顯示。`go test` PASS |
 | Antigravity 專用 hook | 已驗證（CLI 與桌面版）：原本靠 `claude_hook_adapter.py` 寫狀態檔，12/1 那組 hook 被設成 `"enabled": false` 後看板就沒有 Antigravity session。改用 `antigravity_status.py`，`test_antigravity.py` 先對空殼跑出 12 筆 FAIL，實作後 18 項 PASS（各事件狀態、`workspacePaths` 正斜線、`.agent-goal`、同一輪第二個 `PreInvocation` 不動狀態、從 `PLANNER_RESPONSE` 抽下一步、新一輪清空、README 補寫提示轉成 `systemMessage` 且只送一次、壞輸入仍輸出 JSON）；`test_hook.py` 仍 0 FAIL。掛進 `~/.gemini/config/hooks.json` 後 `agy -p` 實跑一次，狀態檔 `waiting`、`goal`、`next_action` 正確；桌面版在「集團報價優化」對話送一句話後，看板 Antigravity 分頁出現該對話（`PostToolUse`、執行中、中文路徑正常） |
 | Win排程分頁 | 已驗證：`TestParseTasks`、`TestTasksRunHandler`、`TestTaskListCache` 先對空殼跑出 FAIL，實作後 PASS（略過 `\Microsoft\`、成功／從未執行／執行中／失敗結果碼含負數、停用；GET、沒有 Origin、別的網站、`null`、`text/plain`、壞 JSON、不在清單、系統排程都不啟動，合法請求才以環境變數傳入資料夾與名稱；10 秒快取、讀取失敗保留舊清單並附原因）。正式資料：`/api/tasks` 1.2 秒回 7 個排程，與 `Get-ScheduledTask` 一致，`LangGraph_DailyAnalyze` 標「上次失敗（0x2）」。另外暫時註冊一個只寫一個檔的測試排程，從別的 Origin 與 `null` 送出的請求都回 403 且沒有執行；從頁面按立即執行後檔案出現，詳情由「從未執行」變成「成功」，測完已刪除該排程。375、700、1280 寬都沒有水平捲軸，375 寬四個分頁按鈕排成兩列；切回 Claude Code 分頁時統計卡文字與用量卡片還原 |
+| 其他電腦的 Win排程 | 已驗證：`TestRemoteTasks` 先對空殼跑出 FAIL（`hosts = []`），實作後 PASS（設定檔略過註解、沒有 `=`、含 `;` 的電腦名稱、重複名稱；`?host=V:` 以 `AS_HOST` 讀遠端、不帶 host 讀本機、不在設定檔的名稱回 404；立即執行帶 `AS_HOST`、不在設定檔的名稱回 404）。正式資料：`/api/tasks?host=V:` 762ms 回 HQ-XOAH-P37 的 9 個排程，與 `schtasks /s HQ-XOAH-P37 /query` 逐筆相同；本機分頁仍是 7 個。頁面出現「Win排程 V:」分頁、數字 1，重新整理後仍停在該分頁，詳情與確認框寫出 HQ-XOAH-P37，按取消沒有送出請求；1280 與 375 寬沒有水平捲軸。**對遠端電腦按確定實際執行未驗證**：沒有在那台電腦上跑任何排程 |
+| 只列自己的排程、被終止、電腦 IP | 已驗證：`TestTaskOwner` 先對空殼跑出 FAIL（Adobe、Edge、Google、hqadm 的排程都列出），實作後只剩建立者或執行帳號是自己的 3 筆；`TestParseTasks` 的 `0x40010004` 先 FAIL（失敗）後 PASS（正常、被終止）；`TestRemoteTasks` 的 `ip` 先 FAIL（空字串）後 PASS。正式資料：本機 7 筆全部保留；HQ-XOAH-P37 由 9 筆變 1 筆 `ERP_TO_EXCEL_Backup`；`/api/tasks/hosts` 的 IP 10.1.54.5 與 `Resolve-DnsName` 相同；頁面詳情與確認框顯示「電腦：HQ-XOAH-P37 · IP 10.1.54.5」，按取消沒有送出請求 |
 | Antigravity 用量 | 已驗證：`TestParseAgyUsage`、`TestFetchAgyUsageMissing` 先對空殼跑出 2 筆 FAIL，實作後 PASS（兩組、剩餘比例換成已用百分比、ISO 時間轉 unix、看不懂的輸出、`status` 不是 `SUCCESS`、沒有用量資料、找不到 `agy`）。正式資料：`/api/usage` 的 Gemini 5 小時 19%、每週 7%，與同時執行 `agy -p /usage` 的剩餘 81%、93% 相符；查完沒有殘留的 `agy` 行程，也沒有新增狀態檔。375px 與 1280 寬卡片內容都在卡片內、沒有水平捲軸 |
 | `AgentStatus.exe` 與 `main.go` 是否一致 | 已驗證：用 Go 1.27.4 從 repo 內的 `main.go` 重編，`go test` PASS（含 `goal`、`steps` 欄位解析） |

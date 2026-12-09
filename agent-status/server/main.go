@@ -667,8 +667,9 @@ func main() {
 	})
 	mux.HandleFunc("/doc/", docHandler(dir))
 	mux.HandleFunc("/api/pins", pinsHandler(dir))
-	tasks := &taskList{ps: runPowerShell}
+	tasks := &taskLists{dir: dir, ps: runPowerShell, domain: os.Getenv("USERDOMAIN"), user: os.Getenv("USERNAME")}
 	mux.HandleFunc("/api/tasks", tasksHandler(tasks))
+	mux.HandleFunc("/api/tasks/hosts", tasksHostsHandler(tasks))
 	mux.HandleFunc("/api/tasks/run", tasksRunHandler(tasks))
 	codex := &codexLive{home: codexHome}
 	mux.HandleFunc("/api/usage", func(w http.ResponseWriter, r *http.Request) {

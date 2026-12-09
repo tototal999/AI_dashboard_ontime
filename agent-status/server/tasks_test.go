@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -51,23 +52,50 @@ func TestParseTasks(t *testing.T) {
 	if _, err := parseTasks([]byte("not json")); err == nil {
 		t.Error("bad output: want error")
 	}
+	// 0x40010004 (DBG_TERMINATE_PROCESS): the program was closed from outside, e.g. at log off. Not a failure.
+	killed, _ := parseTasks([]byte(`[{"path":"\\","name":"K","task_state":"Ready","result":1073807364}]`))
+	if len(killed) != 1 || killed[0].State != "waiting" || killed[0].ResultText != "被終止（0x40010004）" {
+		t.Errorf("killed = %+v", killed)
+	}
+}
+
+// Only tasks created by, or run as, the board's own Windows account are listed.
+func TestTaskOwner(t *testing.T) {
+	const owners = `[
+{"path":"\\","name":"MadeByMe","task_state":"Ready","author":"sunon\\tf000054","user":"SYSTEM"},
+{"path":"\\","name":"RunAsMe","task_state":"Ready","author":"","user":"TF000054"},
+{"path":"\\","name":"RunAsMeFull","task_state":"Ready","author":"","user":"SUNON\\TF000054"},
+{"path":"\\","name":"Adobe","task_state":"Ready","author":"Adobe Systems Incorporated","user":""},
+{"path":"\\","name":"Edge","task_state":"Ready","author":"","user":"SYSTEM"},
+{"path":"\\Google\\","name":"Helper","task_state":"Ready","author":"HQ-XOAH-037\\user","user":"S-1-5-21-1-1001"},
+{"path":"\\","name":"Other","task_state":"Ready","author":"ExplorerShellUnelevated","user":"hqadm"}
+]`
+	tl := &taskList{ps: func(ctx context.Context, script string, env ...string) ([]byte, error) { return []byte(owners), nil },
+		domain: "SUNON", user: "TF000054"}
+	var names []string
+	for _, task := range tl.get(time.Now()).Tasks {
+		names = append(names, task.Name)
+	}
+	if strings.Join(names, ",") != "MadeByMe,RunAsMe,RunAsMeFull" {
+		t.Errorf("listed = %v", names)
+	}
 }
 
 // fakePS stands in for powershell: it returns the list and records Start-ScheduledTask calls.
-type fakePS struct{ started []string }
+type fakePS struct{ started, listed []string }
 
 func (f *fakePS) run(ctx context.Context, script string, env ...string) ([]byte, error) {
-	if strings.Contains(script, "Start-ScheduledTask") {
+	if strings.Contains(script, "Start-ScheduledTask") || strings.Contains(script, ".Run(") {
 		f.started = append(f.started, strings.Join(env, "|"))
 		return nil, nil
 	}
+	f.listed = append(f.listed, strings.Join(env, "|"))
 	return []byte(tasksJSON), nil
 }
 
 func TestTasksRunHandler(t *testing.T) {
 	f := &fakePS{}
-	tl := &taskList{ps: f.run}
-	h := tasksRunHandler(tl)
+	h := tasksRunHandler(&taskLists{dir: t.TempDir(), ps: f.run})
 	req := func(method, origin, ctype, body string) int {
 		r := httptest.NewRequest(method, "/api/tasks/run", strings.NewReader(body))
 		r.Host = "127.0.0.1:47100"
@@ -133,5 +161,72 @@ func TestTaskListCache(t *testing.T) {
 	r := tl.get(now.Add(22 * time.Second))
 	if r.Error == "" || len(r.Tasks) != 6 {
 		t.Errorf("failed read: want old list plus error, got %d tasks, error %q", len(r.Tasks), r.Error)
+	}
+}
+
+// remote-tasks.txt lists other computers, one "label=host" per line.
+func TestRemoteTasks(t *testing.T) {
+	dir := t.TempDir()
+	mustWrite(t, filepath.Join(dir, "remote-tasks.txt"),
+		"# comment\nV:=HQ-XOAH-P37\nbad=host;calc\nnoequals\nV:=dup\n W: = srv2.corp \n")
+	hosts := readTaskHosts(dir)
+	if len(hosts) != 2 || hosts[0] != (TaskHost{Label: "V:", Host: "HQ-XOAH-P37"}) || hosts[1] != (TaskHost{Label: "W:", Host: "srv2.corp"}) {
+		t.Fatalf("hosts = %+v", hosts)
+	}
+	if got := readTaskHosts(t.TempDir()); len(got) != 0 {
+		t.Errorf("no file: hosts = %+v", got)
+	}
+
+	f := &fakePS{}
+	ls := &taskLists{dir: dir, ps: f.run}
+	get := func(url string) (int, string) {
+		w := httptest.NewRecorder()
+		tasksHandler(ls)(w, httptest.NewRequest("GET", url, nil))
+		return w.Code, w.Body.String()
+	}
+	if code, _ := get("/api/tasks?host=V:"); code != http.StatusOK {
+		t.Fatalf("remote list: status %d", code)
+	}
+	if len(f.listed) != 1 || f.listed[0] != "AS_HOST=HQ-XOAH-P37" {
+		t.Errorf("remote list env = %v", f.listed)
+	}
+	if code, _ := get("/api/tasks"); code != http.StatusOK || len(f.listed) != 2 || f.listed[1] != "" {
+		t.Errorf("local list: status %d, env %v", code, f.listed)
+	}
+	if code, _ := get("/api/tasks?host=X:"); code != http.StatusNotFound {
+		t.Errorf("unknown host: status %d, want 404", code)
+	}
+
+	// The hosts reply adds each computer's IPv4 address; "" when the name does not resolve.
+	lookup := lookupIPv4
+	defer func() { lookupIPv4 = lookup }()
+	lookupIPv4 = func(host string) string {
+		if host == "HQ-XOAH-P37" {
+			return "10.1.2.3"
+		}
+		return ""
+	}
+	w := httptest.NewRecorder()
+	tasksHostsHandler(ls)(w, httptest.NewRequest("GET", "/api/tasks/hosts", nil))
+	if body := strings.TrimSpace(w.Body.String()); body != `[{"label":"V:","host":"HQ-XOAH-P37","ip":"10.1.2.3"},{"label":"W:","host":"srv2.corp","ip":""}]` {
+		t.Errorf("hosts reply = %s", body)
+	}
+
+	run := func(body string) int {
+		r := httptest.NewRequest("POST", "/api/tasks/run", strings.NewReader(body))
+		r.Header.Set("Origin", "http://127.0.0.1:47100")
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		tasksRunHandler(ls)(w, r)
+		return w.Code
+	}
+	if code := run(`{"id":"\\Claude\\Bad","host":"X:"}`); code != http.StatusNotFound {
+		t.Errorf("run on unknown host: status %d, want 404", code)
+	}
+	if code := run(`{"id":"\\Claude\\Bad","host":"V:"}`); code != http.StatusNoContent {
+		t.Fatalf("remote run: status %d, want 204", code)
+	}
+	if len(f.started) != 1 || f.started[0] != `AS_HOST=HQ-XOAH-P37|AS_TASK_PATH=\Claude\|AS_TASK_NAME=Bad` {
+		t.Errorf("started = %v", f.started)
 	}
 }

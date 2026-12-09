@@ -264,14 +264,24 @@ const STATE_TEXT = { blocked: "卡住等人", waiting: "等你下一步", runnin
 const TOOL_TEXT = { claude: "Claude Code", codex: "Codex", antigravity: "Antigravity" };
 
 let currentTool = "claude";
-try { const t = localStorage.getItem("agent_tool"); if (t in TOOL_TEXT || t === "tasks") currentTool = t; } catch (_) {}
+try { const t = localStorage.getItem("agent_tool"); if (t in TOOL_TEXT || t === "tasks" || String(t).startsWith("tasks:")) currentTool = t; } catch (_) {}
 // Win排程 tab: scheduled tasks outside \Microsoft\, from /api/tasks. Their state uses the same four keys.
 const TASK_TEXT = { blocked: "上次失敗", waiting: "正常", running: "執行中", stale: "已停用" };
+// Other computers from remote-tasks.txt get a tab each, "tasks:<label>"; tasksBy is keyed by label, "" = this one.
+let taskHosts = null;
+const tasksBy = {};
 let lastTasks = null;
 let tasksAt = 0;
 let selectedTask = null;
 let taskNote = null;  // { id, text } after 立即執行
-const isTasks = () => currentTool === "tasks";
+const isTasks = () => currentTool === "tasks" || currentTool.startsWith("tasks:");
+const taskHost = () => currentTool.startsWith("tasks:") ? currentTool.slice(6) : "";
+// "電腦：HQ-XOAH-P37 · IP 10.1.2.3" for the current remote tab; the IP is left out when the name does not resolve.
+function hostText() {
+  const h = (taskHosts || []).find(x => x.label === taskHost()) || { host: taskHost() };
+  return "電腦：" + h.host + (h.ip ? " · IP " + h.ip : "");
+}
+const tasksUrl = h =>"/api/tasks" + (h ? "?host=" + encodeURIComponent(h) : "");
 function stateText(k) { return (isTasks() ? TASK_TEXT : STATE_TEXT)[k] || k; }
 let lastList = [];
 let lastUsage = null;
@@ -456,7 +466,7 @@ function taskDetail(t) {
   const canRun = t.task_state !== "Running" && t.task_state !== "Disabled";
   const note = taskNote && taskNote.id === t.id ? `<span class="d-meta">${esc(taskNote.text)}</span>` : "";
   return `<div class="d-top"><div style="flex:1 1 220px;min-width:0"><h2>${esc(t.name)}</h2>` +
-    `<div class="d-meta">Windows 工作排程器 · ${esc(t.path)} · ${esc(t.task_state)}</div></div>` +
+    `<div class="d-meta">Windows 工作排程器${taskHost() ? " · " + esc(hostText()) : ""} · ${esc(t.path)} · ${esc(t.task_state)}</div></div>` +
     `<span class="badge ${esc(t.state)}">${esc(stateText(t.state))}</span>${note}` +
     `<button class="next-btn" id="run-btn" title="${canRun ? "立即執行這個排程" : "執行中或已停用的排程不能立即執行"}" onclick="runTask(${esc(JSON.stringify(t.id))})"${canRun ? "" : " disabled"}>` +
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M7 5l12 7-12 7z"/></svg>立即執行</button></div>` +
@@ -494,11 +504,12 @@ function selectTask(id) {
 
 async function runTask(id) {
   const t = ((lastTasks && lastTasks.tasks) || []).find(x => x.id === id);
-  if (!t || !confirm(`立即執行排程「${t.name}」？\n\n${t.action}`)) return;
+  const on = taskHost() ? "\n" + hostText() : "";
+  if (!t || !confirm(`立即執行排程「${t.name}」？${on}\n\n${t.action}`)) return;
   document.getElementById("run-btn").disabled = true;
   let text = "已送出執行 · " + new Date().toLocaleTimeString("zh-TW", { hour12: false });
   try {
-    const r = await fetch("/api/tasks/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+    const r = await fetch("/api/tasks/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, host: taskHost() }) });
     if (!r.ok) text = (await r.text()).trim() || "啟動失敗";
   } catch (_) { text = "啟動失敗：看板沒有回應"; }
   taskNote = { id, text };
@@ -507,7 +518,6 @@ async function runTask(id) {
 }
 
 function render() {
-  document.querySelectorAll(".seg button").forEach(b => b.classList.toggle("active", b.dataset.tool === currentTool));
   const live = lastList.filter(s => !hidden.has(s.session_id));
   for (const tool in TOOL_TEXT) {
     const n = live.filter(s => s.tool === tool && needsYou(s)).length;
@@ -515,10 +525,15 @@ function render() {
     el.textContent = n;
     el.hidden = n === 0;
   }
-  const failed = lastTasks ? (lastTasks.tasks || []).filter(t => t.state === "blocked").length : 0;
-  document.getElementById("todo-tasks").textContent = failed;
-  document.getElementById("todo-tasks").hidden = failed === 0;
-  document.querySelector(".panel-head h2").textContent = isTasks() ? "排程清單" : "Session 清單";
+  if (taskHosts && currentTool.startsWith("tasks:") && !taskHosts.some(h => h.label === taskHost())) currentTool = "tasks";
+  lastTasks = tasksBy[taskHost()] || null;
+  for (const h of ["", ...(taskHosts || []).map(x => x.label)]) {
+    const el = document.getElementById(h ? "todo-tasks:" + h : "todo-tasks");
+    const failed = tasksBy[h] ? (tasksBy[h].tasks || []).filter(t => t.state === "blocked").length : 0;
+    if (el) { el.textContent = failed; el.hidden = failed === 0; }
+  }
+  document.querySelectorAll(".seg button").forEach(b => b.classList.toggle("active", b.dataset.tool === currentTool));
+  document.querySelector(".panel-head h2").textContent = isTasks() ? "排程清單" + (taskHost() ? " · " + taskHost() : "") : "Session 清單";
   document.getElementById("search").placeholder = isTasks() ? "搜尋名稱、資料夾、程式" : "搜尋名稱、路徑、分支";
   document.querySelectorAll(".stat").forEach(b => {
     b.querySelector(".name").textContent = stateText(b.dataset.state);
@@ -607,11 +622,24 @@ function toggleNext(e) {
 document.addEventListener("click", () => { document.getElementById("next-panel").hidden = true; });
 document.addEventListener("keydown", e => { if (e.key === "Escape") document.getElementById("next-panel").hidden = true; });
 
+function addHostTabs() {
+  const local = document.querySelector('.seg button[data-tool="tasks"]');
+  for (const h of taskHosts.slice().reverse()) {
+    const b = document.createElement("button");
+    b.dataset.tool = "tasks:" + h.label;
+    b.title = h.host;
+    b.onclick = () => selectTool("tasks:" + h.label);
+    b.innerHTML = `Win排程 ${esc(h.label)}<span class="count" id="todo-tasks:${esc(h.label)}" hidden></span>`;
+    local.after(b);
+  }
+}
+
 function selectTool(tool) {
   currentTool = tool;
   selectedId = null;
   try { localStorage.setItem("agent_tool", tool); } catch (_) {}
   render();
+  if (isTasks() && !tasksBy[taskHost()]) refresh();
 }
 
 function selectSession(id) {
@@ -720,10 +748,17 @@ async function refresh() {
       usageAt = Date.now();
       try { lastUsage = await (await fetch("/api/usage", { cache: "no-store" })).json(); } catch (_) {}
     }
-    // The tab number needs the list too, so other tabs read it every 30 seconds.
-    if (isTasks() || Date.now() - tasksAt > 30000) {
-      tasksAt = Date.now();
-      try { lastTasks = await (await fetch("/api/tasks", { cache: "no-store" })).json(); } catch (_) {}
+    if (!taskHosts) {
+      try { taskHosts = await (await fetch("/api/tasks/hosts", { cache: "no-store" })).json(); addHostTabs(); } catch (_) {}
+    }
+    // The tab number needs the list too, so other tabs read it every 30 seconds without waiting:
+    // a slow or switched-off computer must not hold up the page.
+    const loadTasks = h => fetch(tasksUrl(h), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => { if (j) tasksBy[h] = j; }).catch(() => {});
+    const all = Date.now() - tasksAt > 30000;
+    if (all) tasksAt = Date.now();
+    for (const h of ["", ...(taskHosts || []).map(x => x.label)]) {
+      if (isTasks() && h === taskHost()) await loadTasks(h);
+      else if (all) loadTasks(h).then(() => render());
     }
     document.getElementById("updated").textContent = "更新於 " + new Date().toLocaleTimeString("zh-TW", { hour12: false });
   } catch (e) {

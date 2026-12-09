@@ -145,7 +145,7 @@
   <header class="topbar"><button type="button" class="toc-btn toc-show" id="tocShow" aria-controls="layout" aria-expanded="false" title="展開目錄" hidden>☰ 目錄</button><span class="doc-title">待辦</span><button type="button" class="theme-toggle" id="themeToggle" aria-label="切換為深色模式" title="切換為深色模式">深色</button></header>
   <div class="layout" id="layout">
     <nav aria-label="文件目錄"><strong><span>文件目錄 <span class="toc-pos" id="tocPos" aria-live="off"></span></span><button type="button" class="toc-btn" id="tocHide" aria-controls="layout" aria-expanded="true" title="收起目錄">« 收起</button></strong><ol><li><div class="toc-item-row"><a href="#第一批正確性與資料外洩-已完成v111檔案鎖於-v120-commit">第一批（正確性與資料外洩）— 已完成（v1.1.1；檔案鎖於 v1.2.0 commit）</a></div></li><li><div class="toc-item-row"><a href="#之後輪到才展開">之後（輪到才展開）</a></div></li></ol></nav>
-    <main><h1 id="待辦">待辦</h1><p class="doc-meta"><span>約 2 分鐘</span><span>2 章</span><span>更新 2026-12-04</span></p>
+    <main><h1 id="待辦">待辦</h1><p class="doc-meta"><span>約 3 分鐘</span><span>2 章</span><span>更新 2026-12-09</span></p>
 <h2 id="第一批正確性與資料外洩-已完成v111檔案鎖於-v120-commit">第一批（正確性與資料外洩）— 已完成（v1.1.1；檔案鎖於 v1.2.0 commit）<a class="hash" href="#第一批正確性與資料外洩-已完成v111檔案鎖於-v120-commit" aria-label="本段連結">#</a></h2>
 <ul>
 <li><input checked="" disabled="" type="checkbox"> 1. 看板檢查 Host 標頭 → <code>TestLocalOnly</code> 改前 5 筆 FAIL、改後 PASS；實機外來 Host 回 403</li>
@@ -184,13 +184,15 @@
 <li><input checked="" disabled="" type="checkbox"> 17. Antigravity 用量卡片（<code>agy -p /usage</code>）→ <code>TestParseAgyUsage</code>、<code>TestFetchAgyUsageMissing</code> 改前 FAIL、改後 PASS</li>
 <li><input checked="" disabled="" type="checkbox"> 18. Antigravity 改用 repo 內的 <code>antigravity_status.py</code> → <code>test_antigravity.py</code> 改前 12 筆 FAIL、改後 18 項 PASS；CLI 與桌面版實機通過</li>
 <li><input checked="" disabled="" type="checkbox"> 19. Win排程分頁（非系統排程、可立即執行）→ <code>tasks_test.go</code> 改前 FAIL、改後 PASS；測試排程實際執行通過</li>
+<li><input checked="" disabled="" type="checkbox"> 21. 其他電腦的 Win排程分頁（<code>remote-tasks.txt</code>，V: = HQ-XOAH-P37）→ <code>TestRemoteTasks</code> 改前 FAIL、改後 PASS；清單與 <code>schtasks /s</code> 一致；遠端立即執行未實測</li>
+<li><input checked="" disabled="" type="checkbox"> 22. Win排程只列自己的排程、<code>0x40010004</code> 算被終止、遠端分頁顯示電腦與 IP → <code>TestTaskOwner</code>、<code>TestParseTasks</code>、<code>TestRemoteTasks</code> 改前 FAIL、改後 PASS；HQ-XOAH-P37 只剩 <code>ERP_TO_EXCEL_Backup</code></li>
 <li><ol start="20">
 <li>Antigravity 訂閱到期日 — 沒有公開的唯讀介面，使用者喊停；要做時再選手動填日期或探測桌面版本機服務</li>
 </ol>
 </li>
 </ul>
 
-<footer class="doc-foot">原始檔 <code>todo.md</code> · 產生於 2026-12-04 16:16</footer></main>
+<footer class="doc-foot">原始檔 <code>todo.md</code> · 產生於 2026-12-09 09:33</footer></main>
   </div>
 <script>
 (function () {

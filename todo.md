@@ -23,4 +23,6 @@
 - [x] 17. Antigravity 用量卡片（`agy -p /usage`）→ `TestParseAgyUsage`、`TestFetchAgyUsageMissing` 改前 FAIL、改後 PASS
 - [x] 18. Antigravity 改用 repo 內的 `antigravity_status.py` → `test_antigravity.py` 改前 12 筆 FAIL、改後 18 項 PASS；CLI 與桌面版實機通過
 - [x] 19. Win排程分頁（非系統排程、可立即執行）→ `tasks_test.go` 改前 FAIL、改後 PASS；測試排程實際執行通過
+- [x] 21. 其他電腦的 Win排程分頁（`remote-tasks.txt`，V: = HQ-XOAH-P37）→ `TestRemoteTasks` 改前 FAIL、改後 PASS；清單與 `schtasks /s` 一致；遠端立即執行未實測
+- [x] 22. Win排程只列自己的排程、`0x40010004` 算被終止、遠端分頁顯示電腦與 IP → `TestTaskOwner`、`TestParseTasks`、`TestRemoteTasks` 改前 FAIL、改後 PASS；HQ-XOAH-P37 只剩 `ERP_TO_EXCEL_Backup`
 - 20. Antigravity 訂閱到期日 — 沒有公開的唯讀介面，使用者喊停；要做時再選手動填日期或探測桌面版本機服務
