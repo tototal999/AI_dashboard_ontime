@@ -343,25 +343,30 @@ function progressOf(s) {
   return { steps, done, total: steps.length, pct: steps.length ? Math.round(done * 100 / steps.length) : 0 };
 }
 
-function kTokens(n) { return Math.round(n / 1000) + "K"; }
+function kTokens(n) { return n >= 1e6 && n % 1e6 === 0 ? n / 1e6 + "M" : Math.round(n / 1000) + "K"; }
+
+// Context size with the window and its share when the window is known, e.g. 31K / 828K（4%）.
+function ctxSize(s) {
+  return s.context_window
+    ? `${kTokens(s.context_tokens)} / ${kTokens(s.context_window)}（${Math.round(s.context_tokens * 100 / s.context_window)}%）`
+    : kTokens(s.context_tokens);
+}
 
 // Context line in the detail view: size, share of the window when known, and the /compact advice.
 function ctxLine(s) {
   if (!s.context_tokens) return "";
-  const size = s.context_window
-    ? `${kTokens(s.context_tokens)} / ${kTokens(s.context_window)}（${Math.round(s.context_tokens * 100 / s.context_window)}%）`
-    : kTokens(s.context_tokens);
+  const size = ctxSize(s);
   const u = s.token_usage;
-  if (u) return agyCtxLine(u);
+  if (u) return agyCtxLine(u, size, s.compact);
   return s.compact
     ? `<div class="ctx-line warn">上下文 ${size}：建議在這個 session 輸入 /compact</div>`
     : `<div class="ctx-line">上下文 ${size}</div>`;
 }
 
-// Antigravity: its adapter sends the alert level and the totals of the whole conversation.
-function agyCtxLine(u) {
-  const advice = { warn: "：建議執行 /compact", critical: "：建議開新對話" }[u.alert_level] || "";
-  return `<div class="ctx-line${advice ? " warn" : ""}">上下文 ${kTokens(u.context_tokens)}${advice}</div>` +
+// Antigravity: the totals of the whole conversation from its adapter; compact follows the same 300K as Claude Code.
+function agyCtxLine(u, size, compact) {
+  const advice = compact ? "：建議執行 /compact" : "";
+  return `<div class="ctx-line${advice ? " warn" : ""}">上下文 ${size}${advice}</div>` +
     `<div class="ctx-line">${esc(u.model)} · 呼叫 ${u.model_calls} 次 · 累計輸入 ${kTokens(u.total_input_tokens)}、快取 ${kTokens(u.total_cache_read_tokens)}、輸出 ${kTokens(u.total_output_tokens)}</div>` +
     (u.cache_miss_spike ? `<div class="ctx-line warn">最後一次呼叫沒有用到快取，${kTokens(u.last_input_tokens)} 全額重算（換了模型或快取過期）</div>` : "");
 }
@@ -373,10 +378,10 @@ function item(s) {
   const on = pins.has(s.session_id);
   return `<div class="row${gone ? " gone" : ""}"><button class="item${s.session_id === selectedId ? " sel" : ""}" onclick="selectSession('${esc(s.session_id)}')">` +
     `<span class="dot ${esc(s.state)}" title="${esc(STATE_TEXT[s.state] || s.state)}"></span>` +
-    `<span class="proj">${esc(displayName(s))}</span><span class="age">` +
-    (s.context_tokens ? `<span class="ctx${s.compact ? " warn" : ""}" title="${s.compact ? "上下文偏大，建議 /compact" : "上下文大小"}">${kTokens(s.context_tokens)}</span>` : "") +
-    `${ago(s.age_seconds)}</span>` +
-    `<span class="meta">${esc(meta)}</span>` +
+    `<span class="proj">${esc(displayName(s))}</span><span class="age">${ago(s.age_seconds)}</span>` +
+    `<span class="meta">` +
+    (s.context_tokens ? `<span class="ctx${s.compact ? " warn" : ""}" title="${s.compact ? "上下文偏大，建議 /compact" : "上下文大小"}">${ctxSize(s)}</span>` : "") +
+    `${esc(meta)}</span>` +
     (p.total ? `<span class="bar"><i style="width:${p.pct}%"></i></span>` : "") +
     `</button><span class="acts"><button class="pin${on ? " on" : ""}" title="${on ? "取消釘選" : "釘選"}" onclick="togglePin('${esc(s.session_id)}')">${PIN_ICON}</button>` +
     `<button class="close" title="${gone ? "還原到清單" : "從清單關閉，用搜尋可以找回"}" onclick="toggleHidden('${esc(s.session_id)}')">${gone ? UNDO_ICON : X_ICON}</button></span></div>`;

@@ -387,24 +387,37 @@ func TestReadSessionsMissingDir(t *testing.T) {
 
 func TestCompactAdvised(t *testing.T) {
 	cases := []struct {
-		name           string
-		tokens, window int
-		want           bool
+		name, tool string
+		tokens     int
+		want       bool
 	}{
-		{"claude below 300K", 299_999, 0, false},
-		{"claude at 300K", 300_000, 0, true},
-		{"codex below 60%", 155_039, 258_400, false},
-		{"codex at 60%", 155_040, 258_400, true},
-		{"unknown", 0, 0, false},
+		{"claude below 300K", "claude", 299_999, false},
+		{"claude at 300K", "claude", 300_000, true},
+		{"codex below 100K", "codex", 99_999, false},
+		{"codex at 100K", "codex", 100_000, true},
+		{"unknown", "claude", 0, false},
 	}
 	for _, c := range cases {
-		got := compactAdvised(c.tokens, c.window)
+		got := compactAdvised(c.tool, c.tokens)
 		status := "PASS"
 		if got != c.want {
 			status = "FAIL"
 			t.Fail()
 		}
 		t.Logf("QA_RESULT|STATUS:%s|%s|EXPECTED:%v|ACTUAL:%v", status, c.name, c.want, got)
+	}
+	// Claude Code and Antigravity record no window: both are 1M. Codex keeps what it records.
+	for _, c := range []struct {
+		tool             string
+		recorded, want int
+	}{{"claude", 0, 1_000_000}, {"antigravity", 0, 1_000_000}, {"codex", 258_400, 258_400}, {"codex", 0, 0}} {
+		got := contextWindow(c.tool, c.recorded)
+		status := "PASS"
+		if got != c.want {
+			status = "FAIL"
+			t.Fail()
+		}
+		t.Logf("QA_RESULT|STATUS:%s|window %s %d|EXPECTED:%d|ACTUAL:%d", status, c.tool, c.recorded, c.want, got)
 	}
 	dir := t.TempDir()
 	now := time.Now()
@@ -420,8 +433,10 @@ func TestSessionCompactAntigravity(t *testing.T) {
 	writeStatus(t, dir, "a.json", `{"tool":"antigravity","session_id":"a","state":"waiting","context_tokens":63000,"token_usage":{"model":"m","model_calls":3,"context_tokens":63000,"cache_miss_spike":true,"alert_level":"warn"}}`, time.Minute, now)
 	writeStatus(t, dir, "b.json", `{"tool":"antigravity","session_id":"b","state":"waiting","context_tokens":50000,"token_usage":{"alert_level":"ok"}}`, 2*time.Minute, now)
 	writeStatus(t, dir, "c.json", `{"tool":"claude","session_id":"c","state":"waiting","context_tokens":63000,"token_usage":null}`, 3*time.Minute, now)
+	writeStatus(t, dir, "d.json", `{"tool":"antigravity","session_id":"d","state":"waiting","context_tokens":300000,"token_usage":{"alert_level":"ok"}}`, 4*time.Minute, now)
 	got := readSessions(dir, now)
-	want := map[string]bool{"a": true, "b": false, "c": false}
+	// Antigravity follows the same 300K as Claude Code, whatever alert level an older adapter wrote.
+	want := map[string]bool{"a": false, "b": false, "c": false, "d": true}
 	for _, s := range got {
 		actual := sessionCompact(s)
 		status := "PASS"
@@ -431,7 +446,23 @@ func TestSessionCompactAntigravity(t *testing.T) {
 		}
 		t.Logf("QA_RESULT|STATUS:%s|%s|EXPECTED:%v|ACTUAL:%v", status, s.SessionID, want[s.SessionID], actual)
 	}
-	if len(got) != 3 || got[0].TokenUsage == nil || !got[0].TokenUsage.CacheMissSpike || got[0].TokenUsage.ModelCalls != 3 {
+	if len(got) != 4 || got[0].TokenUsage == nil || !got[0].TokenUsage.CacheMissSpike || got[0].TokenUsage.ModelCalls != 3 {
 		t.Errorf("token_usage parse: actual %+v", got)
 	}
+}
+
+func TestCompactFirst(t *testing.T) {
+	in := []Session{{SessionID: "a"}, {SessionID: "b", Compact: true}, {SessionID: "c"}, {SessionID: "d", Compact: true}}
+	compactFirst(in)
+	got := []string{}
+	for _, s := range in {
+		got = append(got, s.SessionID)
+	}
+	want := "b d a c" // compacting sessions on top, each part keeps its order
+	status := "PASS"
+	if strings.Join(got, " ") != want {
+		status = "FAIL"
+		t.Fail()
+	}
+	t.Logf("QA_RESULT|STATUS:%s|EXPECTED:%s|ACTUAL:%s", status, want, strings.Join(got, " "))
 }

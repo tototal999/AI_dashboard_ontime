@@ -12,7 +12,7 @@ Claude Code 或 Codex 觸發 hook 事件時，會執行 `agent-status\hook\agent
 
 同一個 session 的兩支 hook 可能同時執行，例如 agent 同時送出 `update_plan` 與另一個工具。hook 從讀舊狀態檔到寫新檔之間會鎖住同名的 `.lock` 檔，避免後寫的一方用舊步驟蓋掉新步驟。等鎖超過約 10 秒時，hook 放棄這次寫入。`SessionEnd` 會連 `.lock` 檔一起刪掉。
 
-Antigravity（桌面版與 `agy` CLI）執行 `agent-status\hook\antigravity_status.py`。它把 Antigravity 的 payload 轉成 Claude Code 格式，再以 `antigravity` 身分呼叫 `agent_status_hook.py`，寫出 `antigravity-<conversationId>.json`：`conversationId` 當 session id，專案目錄取 `workspacePaths` 的第一個，每一輪第一個 `PreInvocation`（`invocationNum` 為 0）當成 `UserPromptSubmit`，同一輪後面的 `PreInvocation` 略過。`Stop` 時讀 `transcriptPath` 檔尾 256KB，取最後一筆有內容的 `PLANNER_RESPONSE` 抽「下一步：」。它對每個事件都只輸出 `{}`（README 補寫提示除外），不擋也不改工具呼叫。
+Antigravity（桌面版與 `agy` CLI）執行 `agent-status\hook\antigravity_status.py`。它把 Antigravity 的 payload 轉成 Claude Code 格式，再以 `antigravity` 身分呼叫 `agent_status_hook.py`，寫出 `antigravity-<conversationId>.json`：`conversationId` 當 session id，專案目錄取 `workspacePaths` 的第一個，每一輪第一個 `PreInvocation`（`invocationNum` 為 0）當成 `UserPromptSubmit`，同一輪後面的 `PreInvocation` 略過。`Stop` 時讀 `transcriptPath` 檔尾 256KB，取最後一筆有內容的 `PLANNER_RESPONSE` 抽「下一步：」，並讀同目錄的 `transcript.jsonl`（不存在就讀 `transcriptPath`）算出 `token_usage`，見下方「上下文大小」。它對每個事件都只輸出 `{}`（README 補寫提示除外），token 統計只寫進狀態檔，不注入 Antigravity 對話，也不擋、不改工具呼叫。
 
 狀態檔裡的專案目錄取自 session 的第一個事件，之後只有 `SessionStart` 會更新。agent 在 shell 裡 `cd` 到子目錄時，hook 收到的 cwd 會跟著變，所以其他事件沿用狀態檔原本的值。
 
@@ -29,7 +29,7 @@ Antigravity（桌面版與 `agy` CLI）執行 `agent-status\hook\antigravity_sta
 
 上方四張統計卡對應上表四種狀態。點一張卡，左邊清單只留該狀態的 session；再點一次或按「清除篩選」就取消。
 
-左邊是 session 清單。Codex session 顯示 Codex 桌面版的對話標題，`AgentStatus.exe` 每次回傳資料時從 `%USERPROFILE%\.codex\session_index.jsonl` 讀取（設了 `CODEX_HOME` 就讀那裡），所以在 Codex 改名後下一次重新整理就會反映；找不到標題時，以及所有 Claude Code session，顯示 cwd 最後一層資料夾名稱。色點代表狀態，有步驟清單的 session 下方多一條進度條。排序依上表順序，同一種狀態裡最近更新的排前面。
+左邊是 session 清單。Codex session 顯示 Codex 桌面版的對話標題，`AgentStatus.exe` 每次回傳資料時從 `%USERPROFILE%\.codex\session_index.jsonl` 讀取（設了 `CODEX_HOME` 就讀那裡），所以在 Codex 改名後下一次重新整理就會反映；找不到標題時，以及所有 Claude Code session，顯示 cwd 最後一層資料夾名稱。色點代表狀態，第二行最前面是上下文大小，有步驟清單的 session 下方多一條進度條。建議壓縮的 session 排最前面，其餘依上表順序，同一種狀態裡最近更新的排前面；有釘選時兩組各自這樣排。
 
 清單上方的搜尋框依名稱、路徑、分支、id 篩選目前分頁的 session，不分大小寫；搜尋時清單標題顯示「符合筆數 / 總筆數」。
 
@@ -61,6 +61,22 @@ agent 沒有建立待辦清單時（短任務常常不建），右邊只顯示�
 - Antigravity：`AgentStatus.exe` 啟動時與之後每 5 分鐘執行一次 `agy -p /usage --output-format json`。這是 `agy` 的唯讀指令，不啟動 agent、不消耗 token、不觸發 hook。`agy` 要在 PATH 裡。Antigravity 的用量分成「Gemini Models」與「Claude and GPT models」兩組，各有 5 小時與每週限制，卡片每組一行。`agy` 回傳的是剩餘比例，卡片顯示 100 減剩餘的已用百分比。`agy` 不回傳方案名稱，所以標題沒有方案。查詢失敗時保留上一次的數字並顯示原因。
 
 頁面每 3 秒自動重新取得資料，標題列的重新整理按鈕可以立刻取一次。配色是淺色系（淡紫、淡黃、淡藍、淡粉統計卡；淺色模式是 #F3F3F3 灰底白卡、#0F1111 文字、#D5D9D9 邊框、#007185 青藍連結，強調色是深藍灰 #232F3E；深色模式強調色是淡橘 #FEBD69 配 #131A22 底，用量條與清單選取線用橘色 #FF9900），統計卡與狀態標籤另有同狀態的色點，所有樣式與圖示都內嵌在 `index.html`，不連外部網址。左邊清單的右緣可以拖拉調整寬度，範圍 200 到 600px，雙擊右緣還原成 300px；寬度 900px 以下時清單移到上方，不能拖拉。選過的分頁、深淺色、清單寬度、摺疊與關閉狀態記在瀏覽器的 `localStorage`（`agent_tool`、`dark_mode`、`side_width`、`list_collapsed`、`hidden_sessions`）；深淺色沒選過時跟著 Windows 設定。
+
+### 上下文大小
+
+每個 session 停下來（`Stop`）時，hook 從 transcript 讀出最後一次模型呼叫的上下文大小，寫進狀態檔的 `context_tokens` 與 `context_window`。清單卡片第二行與詳情的專案目的下方顯示成「31K / 828K（4%）」，超過門檻時標籤變紅，詳情寫「建議在這個 session 輸入 /compact」。數字在 session 停下來之前不會變；新開或壓縮後的 session 先歸零，下一次停下來才寫入。
+
+| 工具 | 上下文怎麼算 | 上限 | 變紅門檻 |
+|---|---|---|---|
+| Claude Code | 最後一筆主線 `assistant` 的 `usage`：input + cache read + cache creation + output | transcript 沒有記錄，一律當 1M | 300K |
+| Codex | 最後一筆 `token_count` 的 `last_token_usage.total_tokens` | rollout 的 `model_context_window`（12/14 重啟後的新 session 是 828,400，之前的是 258,400） | 100K |
+| Antigravity | 最後一筆有 `input_tokens` 的模型呼叫：`input_tokens + cache_read_tokens` | 一律當 1M | 300K |
+
+Codex 門檻較低，因為每次呼叫都重讀整段上下文：12/14 一個約 150K 的 session 呼叫 119 次，5 小時用量從 0% 到 93%。Codex 的 hook 沒有帶 transcript 路徑時，用 session id 到 `%USERPROFILE%\.codex\sessions` 找檔名結尾相同的 rollout（設了 `CODEX_HOME` 就找那裡）。
+
+Antigravity 的詳情另外顯示模型、呼叫次數，以及整段對話累計的輸入、快取、輸出。最後一次呼叫沒有用到快取、輸入超過 30,000 而且不是第一次呼叫時，多一行「全額重算（換了模型或快取過期）」。在 Antigravity 執行 `/compact` 後，transcript 最後一筆是 `type: CHECKPOINT`，它的 `input_tokens` 是壓縮前讀進去的舊上下文，`output_tokens` 才是之後的上下文，看板取後者。狀態檔裡的 `alert_level`（300K 以上是 `warn`）只是記錄，變紅與否由看板依上表判斷，所以舊版 adapter 寫的 60K／100K 等級不會影響畫面。
+
+另有一支每小時寄信的排程 `\Claude\session-check-hourly`（`%USERPROFILE%\.claude\scheduled-tasks\session-check-hourly`，不在這個 repo），三個工具一律超過 300K 才寄信，算法與上表相同。
 
 ### Win排程
 
@@ -175,7 +191,7 @@ PO 核准流程加入金額檢核
 
 hook 在 `SessionStart` 與 `UserPromptSubmit` 時重新讀這個檔。改了檔案後，送下一句話給該 session 才會更新。
 
-沒有 `.agent-goal` 時，`AgentStatus.exe` 每次回傳資料時讀專案根目錄的 `README.md`。它跳過標題、圖片、清單、表格、引言、HTML 與程式碼區塊，取第一段正文，截到第一個「。」為止，最多 120 字。`**` 與反引號會拿掉。README 改了之後，下一次重新整理就會反映。
+沒有 `.agent-goal` 時，`AgentStatus.exe` 每次回傳資料時讀專案根目錄的 `README.md`；檔案不是合法 UTF-8 時當成系統 ANSI 碼頁（繁中 Windows 是 Big5）轉換。它跳過標題、圖片、清單、表格、引言、HTML 與程式碼區塊，取第一段正文，截到第一個「。」為止，最多 120 字。`**` 與反引號會拿掉。README 改了之後，下一次重新整理就會反映。
 
 README 第一段寫的不是目的時，放一個 `.agent-goal` 蓋過它。
 
@@ -198,6 +214,7 @@ agent-status\
   install\codex-hooks.json     要併入 Codex 設定的 hook
   server\main.go               看板原始碼
   server\tasks.go              Win排程分頁：讀排程、立即執行（本機與 remote-tasks.txt 的電腦）
+  server\ansi_windows.go       README 不是 UTF-8 時用系統 ANSI 碼頁讀取
   server\status_test.go        看板的測試
   server\web\index.html        看板頁面，編譯時嵌入 exe（整個 web 目錄都會嵌入）
 ```
@@ -334,4 +351,10 @@ python agent-status\hook\test_antigravity.py
 | 其他電腦的 Win排程 | 已驗證：`TestRemoteTasks` 先對空殼跑出 FAIL（`hosts = []`），實作後 PASS（設定檔略過註解、沒有 `=`、含 `;` 的電腦名稱、重複名稱；`?host=V:` 以 `AS_HOST` 讀遠端、不帶 host 讀本機、不在設定檔的名稱回 404；立即執行帶 `AS_HOST`、不在設定檔的名稱回 404）。正式資料：`/api/tasks?host=V:` 762ms 回 HQ-XOAH-P37 的 9 個排程，與 `schtasks /s HQ-XOAH-P37 /query` 逐筆相同；本機分頁仍是 7 個。頁面出現「Win排程 V:」分頁、數字 1，重新整理後仍停在該分頁，詳情與確認框寫出 HQ-XOAH-P37，按取消沒有送出請求；1280 與 375 寬沒有水平捲軸。**對遠端電腦按確定實際執行未驗證**：沒有在那台電腦上跑任何排程 |
 | 只列自己的排程、被終止、電腦 IP | 已驗證：`TestTaskOwner` 先對空殼跑出 FAIL（Adobe、Edge、Google、hqadm 的排程都列出），實作後只剩建立者或執行帳號是自己的 3 筆；`TestParseTasks` 的 `0x40010004` 先 FAIL（失敗）後 PASS（正常、被終止）；`TestRemoteTasks` 的 `ip` 先 FAIL（空字串）後 PASS。正式資料：本機 7 筆全部保留；HQ-XOAH-P37 由 9 筆變 1 筆 `ERP_TO_EXCEL_Backup`；`/api/tasks/hosts` 的 IP 10.1.54.5 與 `Resolve-DnsName` 相同；頁面詳情與確認框顯示「電腦：HQ-XOAH-P37 · IP 10.1.54.5」，按取消沒有送出請求 |
 | Antigravity 用量 | 已驗證：`TestParseAgyUsage`、`TestFetchAgyUsageMissing` 先對空殼跑出 2 筆 FAIL，實作後 PASS（兩組、剩餘比例換成已用百分比、ISO 時間轉 unix、看不懂的輸出、`status` 不是 `SUCCESS`、沒有用量資料、找不到 `agy`）。正式資料：`/api/usage` 的 Gemini 5 小時 19%、每週 7%，與同時執行 `agy -p /usage` 的剩餘 81%、93% 相符；查完沒有殘留的 `agy` 行程，也沒有新增狀態檔。375px 與 1280 寬卡片內容都在卡片內、沒有水平捲軸 |
+| README 是 Big5 時的專案目的 | 已驗證：`TestReadmeGoalBig5` 改前 FAIL（亂碼），改後 PASS；`C:\app\Import_general_supplier\readme.md`（Big5）讀出「本專案旨在讓非原物料供應商經 BPM 開單與簽核後匯入 ERP。」 |
+| 上下文大小與變紅門檻 | 已驗證：`test_hook.py` 的上下文 6 項改前 FAIL、改後 PASS（Claude 取主線最後一筆、略過 sidechain、`SessionStart` 歸零、Codex 依 session id 找 rollout、`transcript_path`、缺檔）；`TestCompactAdvised` 邊界 Claude 299,999／300,000、Codex 99,999／100,000 與上限補值 PASS；正式資料：本 repo session 143K、Codex 103K／258K 與另外手算一致，12/14 重啟後的 Codex session 顯示 31K / 828K，與 Codex 自己回報的總容量 828,400 相同 |
+| Antigravity token 監看 | 已驗證：`test_antigravity.py` 改前 9 筆 FAIL、改後 PASS（優先讀 `transcript.jsonl`、退回 `transcriptPath`、spike 邊界、壞資料與缺檔仍輸出 `{}`）；`1e38e04a` 的 24 次呼叫、上下文 69,048、累計輸入 234,525、快取 979,650、輸出 29,937 與獨立重算一致；Stop 時 stdout 是 `{}` |
+| Antigravity 壓縮後的上下文 | 已驗證：使用者 `/compact` 後仍收到超標信；`CHECKPOINT` 的測試改前 FAIL（477,941）、改後 PASS（6,364）；`47ec575e` 由 478K 變 6K、`1657e8b6` 由 400K 變 5K |
+| Antigravity 改用 300K | 已驗證：`test_antigravity.py` 改前 5 筆 FAIL（63K 是 `warn`、120K 是 `critical`）、改後 PASS（299,999 `ok`、300,000 `warn`）；`TestSessionCompactAntigravity` 改前 FAIL（帶舊 `warn` 的 63K 變紅、300K 沒變紅）、改後 PASS |
+| 建議壓縮的排最前面 | 已驗證：`TestCompactFirst` 改前編譯失敗、改後 PASS；正式資料 Codex 分頁 `13f1e4`（135K）排第一；卡片標籤移到第二行後，1280 寬專案名稱 172–193px、375 寬沒有水平捲軸 |
 | `AgentStatus.exe` 與 `main.go` 是否一致 | 已驗證：用 Go 1.27.4 從 repo 內的 `main.go` 重編，`go test` PASS（含 `goal`、`steps` 欄位解析） |

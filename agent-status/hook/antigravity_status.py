@@ -72,7 +72,8 @@ def token_usage(path):
         "total_output_tokens": sum(num(r, "output_tokens") for r in calls),
         # The whole context was sent again without cache: model switch or expired cache.
         "cache_miss_spike": not compacted and len(calls) > 1 and num(last, "cache_read_tokens") == 0 and num(last, "input_tokens") > 30000,
-        "alert_level": "critical" if ctx >= 100000 else "warn" if ctx >= 60000 else "ok",
+        # Same as Claude Code: both have a 1M window, so /compact is suggested at 300K.
+        "alert_level": "warn" if ctx >= 300000 else "ok",
     }
 
 

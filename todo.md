@@ -26,3 +26,7 @@
 - [x] 21. 其他電腦的 Win排程分頁（`remote-tasks.txt`，V: = HQ-XOAH-P37）→ `TestRemoteTasks` 改前 FAIL、改後 PASS；清單與 `schtasks /s` 一致；遠端立即執行未實測
 - [x] 22. Win排程只列自己的排程、`0x40010004` 算被終止、遠端分頁顯示電腦與 IP → `TestTaskOwner`、`TestParseTasks`、`TestRemoteTasks` 改前 FAIL、改後 PASS；HQ-XOAH-P37 只剩 `ERP_TO_EXCEL_Backup`
 - 20. Antigravity 訂閱到期日 — 沒有公開的唯讀介面，使用者喊停；要做時再選手動填日期或探測桌面版本機服務
+- [x] 23. README 是 Big5 時專案目的亂碼 → `TestReadmeGoalBig5` 改前 FAIL、改後 PASS（v1.10.1）
+- [x] 24. 每個 session 顯示上下文大小、建議 `/compact`；Antigravity token 監看 → `test_hook.py`、`test_antigravity.py` 改前 FAIL、改後 PASS（v1.11.0）
+- [x] 25. Antigravity 壓縮後仍算舊上下文 → `CHECKPOINT` 測試改前 FAIL（477,941）、改後 PASS（6,364）（v1.11.0）
+- [x] 26. 上限 Claude／Agy 1M、Codex 用 rollout 記錄值；門檻 Claude／Agy 300K、Codex 100K；卡片顯示「xxK / 上限（%）」、建議壓縮的排最前面 → `TestCompactAdvised`、`TestSessionCompactAntigravity`、`TestCompactFirst` 改前 FAIL、改後 PASS

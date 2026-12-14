@@ -102,7 +102,7 @@ check("token: transcript.jsonl preferred over transcript_full.jsonl", {
     "model": "gemini-4-neon-medium", "model_calls": 3, "context_tokens": 63000,
     "last_input_tokens": 3000, "last_cache_read_tokens": 60000,
     "total_input_tokens": 30355, "total_cache_read_tokens": 100000, "total_output_tokens": 1650,
-    "cache_miss_spike": False, "alert_level": "warn"}, state("a1").get("token_usage"))
+    "cache_miss_spike": False, "alert_level": "ok"}, state("a1").get("token_usage"))
 check("token: context_tokens for the card", 63000, state("a1").get("context_tokens"))
 run("PostToolUse", dict(base, toolCall={"name": "x", "args": {}}))
 check("token: kept until the next Stop", 63000, (state("a1").get("token_usage") or {}).get("context_tokens"))
@@ -114,12 +114,14 @@ rows(full_only, [call(5000, 0, 10), call(120000, 0, 20, "m2")])
 run("Stop", {"conversationId": "a3", "workspacePaths": [proj], "transcriptPath": full_only})
 tu = state("a3").get("token_usage") or {}
 check("token: falls back to transcriptPath", [2, 120000], [tu.get("model_calls"), tu.get("context_tokens")])
-check("token: >= 100000 is critical", "critical", tu.get("alert_level"))
+check("token: 120000 is below 300K: ok", "ok", tu.get("alert_level"))
 check("token: no cache after the first call and > 30000 is a spike", True, tu.get("cache_miss_spike"))
 
 for cid, items, want in (("a4", [call(40000, 0, 1)], [False, "ok"]),            # one call: no spike
                          ("a5", [call(1, 0, 1), call(30000, 0, 1)], [False, "ok"]),  # 30000 is not > 30000
-                         ("a6", [call(100, 59900, 1)], [False, "warn"])):            # 60000 is warn
+                         ("a6", [call(100, 59900, 1)], [False, "ok"]),               # 60000 is ok now
+                         ("a10", [call(1000, 298999, 1)], [False, "ok"]),            # 299999 is ok
+                         ("a11", [call(1000, 299000, 1)], [False, "warn"])):         # 300K suggests /compact, like Claude Code
     p = os.path.join(tempfile.mkdtemp(), "transcript.jsonl")
     rows(p, items)
     run("Stop", {"conversationId": cid, "workspacePaths": [proj], "transcriptPath": p})

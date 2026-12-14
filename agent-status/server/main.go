@@ -42,7 +42,7 @@ type Session struct {
 	NextAction string `json:"next_action"` // the 下一步： line of the agent's last reply: what this session does next
 	Steps      []Step `json:"steps"`
 	ContextTokens int  `json:"context_tokens"` // tokens in the context after the last model call; 0 when unknown
-	ContextWindow int  `json:"context_window"` // 0 when the tool does not record it (Claude Code)
+	ContextWindow int  `json:"context_window"` // as recorded; contextWindow fills 1M for Claude Code and Antigravity
 	Compact       bool `json:"compact"`        // context is large enough to suggest /compact
 	TokenUsage    *TokenUsage `json:"token_usage,omitempty"` // Antigravity only: figures from its transcript
 	Docs       []Doc  `json:"docs"`
@@ -299,24 +299,36 @@ type TokenUsage struct {
 	TotalCacheReadTokens int    `json:"total_cache_read_tokens"`
 	TotalOutputTokens    int    `json:"total_output_tokens"`
 	CacheMissSpike       bool   `json:"cache_miss_spike"`
-	AlertLevel           string `json:"alert_level"` // ok, warn (suggest /compact), critical (suggest a new conversation)
+	AlertLevel           string `json:"alert_level"` // ok, or warn at 300K (suggest /compact)
 }
 
-// sessionCompact: Antigravity sends its own alert level; the other tools use compactAdvised.
+// sessionCompact says whether to suggest /compact for the session. Antigravity's alert
+// level is not used: status files written before 300K still carry the old 60K/100K levels.
 func sessionCompact(s Session) bool {
-	if s.TokenUsage != nil {
-		return s.TokenUsage.AlertLevel == "warn" || s.TokenUsage.AlertLevel == "critical"
-	}
-	return compactAdvised(s.ContextTokens, s.ContextWindow)
+	return compactAdvised(s.Tool, s.ContextTokens)
 }
 
-// compactAdvised says when to suggest /compact: at 60% of a known context window,
-// else (Claude Code records no window) at 300K tokens.
-func compactAdvised(tokens, window int) bool {
-	if window > 0 {
-		return tokens*5 >= window*3
+// compactAdvised says when to suggest /compact: Codex at 100K, since every call
+// re-reads the whole context; Claude Code and Antigravity (1M windows) at 300K.
+func compactAdvised(tool string, tokens int) bool {
+	if tool == "codex" {
+		return tokens >= 100_000
 	}
 	return tokens >= 300_000
+}
+
+// compactFirst moves the sessions that should be compacted to the top; both parts keep their order.
+func compactFirst(sessions []Session) {
+	sort.SliceStable(sessions, func(i, j int) bool { return sessions[i].Compact && !sessions[j].Compact })
+}
+
+// contextWindow is the session's context window: what Codex records, else 1M for
+// Claude Code and Antigravity, whose transcripts record none.
+func contextWindow(tool string, recorded int) int {
+	if recorded == 0 && (tool == "claude" || tool == "antigravity") {
+		return 1_000_000
+	}
+	return recorded
 }
 
 // readmeGoal returns the first sentence of the first body paragraph in
@@ -691,6 +703,7 @@ func main() {
 				sessions[i].Title = titles[sessions[i].SessionID]
 			}
 			sessions[i].Compact = sessionCompact(sessions[i])
+			sessions[i].ContextWindow = contextWindow(sessions[i].Tool, sessions[i].ContextWindow)
 			if sessions[i].Goal == "" && sessions[i].Cwd != "" {
 				sessions[i].Goal = readmeGoal(sessions[i].Cwd)
 			}
@@ -699,6 +712,7 @@ func main() {
 				sessions[i].Git = cachedGitInfo(sessions[i].Cwd, time.Now())
 			}
 		}
+		compactFirst(sessions)
 		json.NewEncoder(w).Encode(sessions)
 	})
 	mux.HandleFunc("/doc/", docHandler(dir))
