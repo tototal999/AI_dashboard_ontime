@@ -384,3 +384,54 @@ func TestReadSessionsMissingDir(t *testing.T) {
 		t.Fatalf("expected empty non-nil slice, actual %#v", got)
 	}
 }
+
+func TestCompactAdvised(t *testing.T) {
+	cases := []struct {
+		name           string
+		tokens, window int
+		want           bool
+	}{
+		{"claude below 300K", 299_999, 0, false},
+		{"claude at 300K", 300_000, 0, true},
+		{"codex below 60%", 155_039, 258_400, false},
+		{"codex at 60%", 155_040, 258_400, true},
+		{"unknown", 0, 0, false},
+	}
+	for _, c := range cases {
+		got := compactAdvised(c.tokens, c.window)
+		status := "PASS"
+		if got != c.want {
+			status = "FAIL"
+			t.Fail()
+		}
+		t.Logf("QA_RESULT|STATUS:%s|%s|EXPECTED:%v|ACTUAL:%v", status, c.name, c.want, got)
+	}
+	dir := t.TempDir()
+	now := time.Now()
+	writeStatus(t, dir, "x.json", `{"tool":"claude","session_id":"x","state":"waiting","context_tokens":128283,"context_window":0}`, time.Minute, now)
+	if got := readSessions(dir, now); len(got) != 1 || got[0].ContextTokens != 128283 {
+		t.Errorf("context_tokens: actual %+v", got)
+	}
+}
+
+func TestSessionCompactAntigravity(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now()
+	writeStatus(t, dir, "a.json", `{"tool":"antigravity","session_id":"a","state":"waiting","context_tokens":63000,"token_usage":{"model":"m","model_calls":3,"context_tokens":63000,"cache_miss_spike":true,"alert_level":"warn"}}`, time.Minute, now)
+	writeStatus(t, dir, "b.json", `{"tool":"antigravity","session_id":"b","state":"waiting","context_tokens":50000,"token_usage":{"alert_level":"ok"}}`, 2*time.Minute, now)
+	writeStatus(t, dir, "c.json", `{"tool":"claude","session_id":"c","state":"waiting","context_tokens":63000,"token_usage":null}`, 3*time.Minute, now)
+	got := readSessions(dir, now)
+	want := map[string]bool{"a": true, "b": false, "c": false}
+	for _, s := range got {
+		actual := sessionCompact(s)
+		status := "PASS"
+		if actual != want[s.SessionID] {
+			status = "FAIL"
+			t.Fail()
+		}
+		t.Logf("QA_RESULT|STATUS:%s|%s|EXPECTED:%v|ACTUAL:%v", status, s.SessionID, want[s.SessionID], actual)
+	}
+	if len(got) != 3 || got[0].TokenUsage == nil || !got[0].TokenUsage.CacheMissSpike || got[0].TokenUsage.ModelCalls != 3 {
+		t.Errorf("token_usage parse: actual %+v", got)
+	}
+}

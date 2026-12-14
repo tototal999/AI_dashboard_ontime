@@ -143,6 +143,49 @@ check("Notification message", "Claude needs your permission to use Bash", na("n6
 run("codex", "PermissionRequest", {"session_id": "n7", "cwd": d, "tool_name": "shell"})
 check("PermissionRequest", "核准 shell", na("n7", "codex"))
 
+# Context size: Claude = last main-chain assistant usage (input + cache read/creation + output);
+# Codex = last token_count total_tokens with model_context_window.
+def ctx(sid, tool="claude"):
+    s = state(tool, sid)
+    return [s.get("context_tokens"), s.get("context_window")]
+
+
+def jsonl(path, entries):
+    with open(path, "w", encoding="utf-8") as f:
+        for e in entries:
+            f.write(json.dumps(e) + "\n")
+    return path
+
+
+u = lambda i, r, c, o: {"input_tokens": i, "cache_read_input_tokens": r, "cache_creation_input_tokens": c, "output_tokens": o}
+cp = jsonl(os.path.join(tempfile.mkdtemp(), "c.jsonl"), [
+    {"type": "assistant", "message": {"usage": u(1, 1000, 0, 5), "content": []}},
+    {"type": "assistant", "message": {"usage": u(2, 109244, 2609, 366), "content": [{"type": "text", "text": "下一步：看板"}]}},
+    {"type": "assistant", "isSidechain": True, "message": {"usage": u(9, 9, 9, 9), "content": []}},
+    {"type": "user", "message": {"content": "x"}},
+])
+run("claude", "Stop", {"session_id": "x1", "cwd": d, "transcript_path": cp})
+check("claude context from last main assistant usage", [112221, 0], ctx("x1"))
+run("claude", "PostToolUse", {"session_id": "x1", "cwd": d, "tool_name": "Bash", "tool_input": {}})
+check("PostToolUse keeps context", [112221, 0], ctx("x1"))
+run("claude", "SessionStart", {"session_id": "x1", "cwd": d})
+check("SessionStart (incl. after compact) clears context", [0, 0], ctx("x1"))
+
+tc = lambda total, win: {"type": "event_msg", "payload": {"type": "token_count", "info": {"last_token_usage": {"total_tokens": total}, "model_context_window": win}}}
+codex_home = tempfile.mkdtemp()
+env["CODEX_HOME"] = codex_home
+day = os.path.join(codex_home, "sessions", "2026", "12", "09")
+os.makedirs(day)
+jsonl(os.path.join(day, "rollout-2026-12-09T11-08-09-cx-1.jsonl"),
+      [tc(5000, 258400), tc(98623, 258400), {"type": "event_msg", "payload": {"type": "token_count", "info": None}}])
+run("codex", "Stop", {"session_id": "cx-1", "cwd": d, "last_assistant_message": "好"})
+check("codex context found by session id under CODEX_HOME", [98623, 258400], ctx("cx-1", "codex"))
+tp2 = jsonl(os.path.join(tempfile.mkdtemp(), "r.jsonl"), [tc(1234, 200000)])
+run("codex", "Stop", {"session_id": "cx-2", "cwd": d, "transcript_path": tp2})
+check("codex context from transcript_path", [1234, 200000], ctx("cx-2", "codex"))
+run("claude", "Stop", {"session_id": "x2", "cwd": d, "transcript_path": os.path.join(d, "missing.jsonl")})
+check("missing transcript: context 0", [0, 0], ctx("x2"))
+
 # cwd follows the shell's cd in later payloads; the status file keeps the session's project folder.
 sub = os.path.join(good, "server")
 os.makedirs(sub)

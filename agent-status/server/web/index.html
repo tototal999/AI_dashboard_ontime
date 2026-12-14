@@ -126,6 +126,10 @@
   @keyframes pulse { 50% { opacity: .35; } }
   .item .proj { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .item .age { color: var(--muted); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ctx { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 4px; background: var(--surface2); font-size: 11px; font-weight: 500; }
+  .ctx.warn { background: var(--c-blocked); color: var(--text); }
+  .ctx-line { margin-top: 8px; font-size: 13px; }
+  .ctx-line.warn { color: var(--d-blocked); font-weight: 500; }
   .item .meta { grid-column: 2 / 4; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .item .bar { grid-column: 2 / 4; height: 4px; border-radius: 2px; background: var(--surface2); overflow: hidden; }
   .item .bar i { display: block; height: 100%; background: var(--accent); }
@@ -339,6 +343,29 @@ function progressOf(s) {
   return { steps, done, total: steps.length, pct: steps.length ? Math.round(done * 100 / steps.length) : 0 };
 }
 
+function kTokens(n) { return Math.round(n / 1000) + "K"; }
+
+// Context line in the detail view: size, share of the window when known, and the /compact advice.
+function ctxLine(s) {
+  if (!s.context_tokens) return "";
+  const size = s.context_window
+    ? `${kTokens(s.context_tokens)} / ${kTokens(s.context_window)}（${Math.round(s.context_tokens * 100 / s.context_window)}%）`
+    : kTokens(s.context_tokens);
+  const u = s.token_usage;
+  if (u) return agyCtxLine(u);
+  return s.compact
+    ? `<div class="ctx-line warn">上下文 ${size}：建議在這個 session 輸入 /compact</div>`
+    : `<div class="ctx-line">上下文 ${size}</div>`;
+}
+
+// Antigravity: its adapter sends the alert level and the totals of the whole conversation.
+function agyCtxLine(u) {
+  const advice = { warn: "：建議執行 /compact", critical: "：建議開新對話" }[u.alert_level] || "";
+  return `<div class="ctx-line${advice ? " warn" : ""}">上下文 ${kTokens(u.context_tokens)}${advice}</div>` +
+    `<div class="ctx-line">${esc(u.model)} · 呼叫 ${u.model_calls} 次 · 累計輸入 ${kTokens(u.total_input_tokens)}、快取 ${kTokens(u.total_cache_read_tokens)}、輸出 ${kTokens(u.total_output_tokens)}</div>` +
+    (u.cache_miss_spike ? `<div class="ctx-line warn">最後一次呼叫沒有用到快取，${kTokens(u.last_input_tokens)} 全額重算（換了模型或快取過期）</div>` : "");
+}
+
 function item(s) {
   const p = progressOf(s);
   const gone = hidden.has(s.session_id);
@@ -346,7 +373,9 @@ function item(s) {
   const on = pins.has(s.session_id);
   return `<div class="row${gone ? " gone" : ""}"><button class="item${s.session_id === selectedId ? " sel" : ""}" onclick="selectSession('${esc(s.session_id)}')">` +
     `<span class="dot ${esc(s.state)}" title="${esc(STATE_TEXT[s.state] || s.state)}"></span>` +
-    `<span class="proj">${esc(displayName(s))}</span><span class="age">${ago(s.age_seconds)}</span>` +
+    `<span class="proj">${esc(displayName(s))}</span><span class="age">` +
+    (s.context_tokens ? `<span class="ctx${s.compact ? " warn" : ""}" title="${s.compact ? "上下文偏大，建議 /compact" : "上下文大小"}">${kTokens(s.context_tokens)}</span>` : "") +
+    `${ago(s.age_seconds)}</span>` +
     `<span class="meta">${esc(meta)}</span>` +
     (p.total ? `<span class="bar"><i style="width:${p.pct}%"></i></span>` : "") +
     `</button><span class="acts"><button class="pin${on ? " on" : ""}" title="${on ? "取消釘選" : "釘選"}" onclick="togglePin('${esc(s.session_id)}')">${PIN_ICON}</button>` +
@@ -437,7 +466,7 @@ function detail(s) {
     `<button class="next-btn" id="next-btn" title="這個 session 接下來要做的事" onclick="toggleNext(event)">` +
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>下一步</button></div>` +
     `<div class="goal"><div class="label">專案目的</div>` +
-    (s.goal ? `<div class="val">${esc(s.goal)}</div>` : `<div class="val none">沒有設定。在專案根目錄放 .agent-goal 寫一行目的，或在 README.md 標題下寫一段說明。</div>`) + `</div>`;
+    (s.goal ? `<div class="val">${esc(s.goal)}</div>` : `<div class="val none">沒有設定。在專案根目錄放 .agent-goal 寫一行目的，或在 README.md 標題下寫一段說明。</div>`) + ctxLine(s) + `</div>`;
   html += docsHtml(s.docs || [], s.git);
   if (!p.total) return html + `<div class="no-steps">此 session 沒有步驟清單</div>`;
   html += `<div class="progress">${donut(p.pct)}<div class="now-next">` +

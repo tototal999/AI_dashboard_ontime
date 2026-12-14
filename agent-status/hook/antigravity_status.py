@@ -35,6 +35,47 @@ def last_reply(path):
     return ""
 
 
+def token_usage(path):
+    """Token figures from the model-call rows of transcript.jsonl (next to path), or None.
+
+    transcript.jsonl is the smaller log with the same rows; path is used when it is missing.
+    """
+    small = os.path.join(os.path.dirname(path), "transcript.jsonl")
+    calls = []
+    try:
+        with open(small if os.path.isfile(small) else path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(row, dict) and type(row.get("input_tokens")) is int:
+                    calls.append(row)
+    except OSError:
+        return None
+    if not calls:
+        return None
+    num = lambda r, k: r.get(k) if type(r.get(k)) is int else 0
+    last = calls[-1]
+    # /compact writes a CHECKPOINT row: input_tokens is the old context it read, output_tokens the summary,
+    # which is the context from then on. Its full read is not a cache miss.
+    compacted = last.get("type") == "CHECKPOINT"
+    ctx = num(last, "output_tokens") if compacted else num(last, "input_tokens") + num(last, "cache_read_tokens")
+    return {
+        "model": next((str(r["model"]) for r in reversed(calls) if r.get("model")), ""),
+        "model_calls": len(calls),
+        "context_tokens": ctx,
+        "last_input_tokens": num(last, "input_tokens"),
+        "last_cache_read_tokens": num(last, "cache_read_tokens"),
+        "total_input_tokens": sum(num(r, "input_tokens") for r in calls),
+        "total_cache_read_tokens": sum(num(r, "cache_read_tokens") for r in calls),
+        "total_output_tokens": sum(num(r, "output_tokens") for r in calls),
+        # The whole context was sent again without cache: model switch or expired cache.
+        "cache_miss_spike": not compacted and len(calls) > 1 and num(last, "cache_read_tokens") == 0 and num(last, "input_tokens") > 30000,
+        "alert_level": "critical" if ctx >= 100000 else "warn" if ctx >= 60000 else "ok",
+    }
+
+
 def main():
     event = sys.argv[1] if len(sys.argv) > 1 else ""
     raw = sys.stdin.buffer.read().decode("utf-8", errors="replace")
@@ -56,6 +97,10 @@ def main():
         payload["tool_input"] = (data.get("toolCall") or {}).get("args") or {}
     if event == "Stop" and data.get("transcriptPath"):
         payload["last_assistant_message"] = last_reply(data["transcriptPath"])
+        # For the board only: token figures are never sent back into the conversation.
+        usage = token_usage(data["transcriptPath"])
+        if usage:
+            payload["token_usage"] = usage
 
     r = subprocess.run([sys.executable, STATUS_HOOK, "antigravity", event],
                        input=json.dumps(payload, ensure_ascii=False).encode("utf-8"),

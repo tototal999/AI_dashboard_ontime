@@ -5,6 +5,7 @@ Usage (from hooks config):  python agent_status_hook.py <claude|codex> <EventNam
 Reads hook JSON payload from stdin. Always exits 0. Prints only once per
 session, on UserPromptSubmit, when the project README.md has no goal.
 """
+import glob
 import json
 import msvcrt
 import os
@@ -98,6 +99,18 @@ NEXT_LINE = re.compile(r"^\s*\**下一步\**\s*[:：]\s*(.*)$")
 TAIL_BYTES = 256 * 1024
 
 
+def tail_lines(path):
+    """Whole lines in the last TAIL_BYTES of a JSONL file; [] when it cannot be read."""
+    try:
+        with open(path, "rb") as f:
+            size = f.seek(0, os.SEEK_END)
+            f.seek(max(0, size - TAIL_BYTES))
+            lines = f.read().decode("utf-8", errors="replace").splitlines()
+    except Exception:
+        return []
+    return lines[1:] if size > TAIL_BYTES else lines  # first line is cut in the middle
+
+
 def last_assistant_text(payload):
     """Codex sends last_assistant_message; Claude Code sends transcript_path (JSONL)."""
     text = payload.get("last_assistant_message")
@@ -106,16 +119,7 @@ def last_assistant_text(payload):
     path = payload.get("transcript_path")
     if not path:
         return ""
-    try:
-        with open(path, "rb") as f:
-            size = f.seek(0, os.SEEK_END)
-            f.seek(max(0, size - TAIL_BYTES))
-            lines = f.read().decode("utf-8", errors="replace").splitlines()
-    except Exception:
-        return ""
-    if size > TAIL_BYTES:
-        lines = lines[1:]  # first line is cut in the middle
-    for line in reversed(lines):
+    for line in reversed(tail_lines(path)):
         try:
             entry = json.loads(line)
         except ValueError:
@@ -128,6 +132,32 @@ def last_assistant_text(payload):
                 if isinstance(c, dict) and c.get("type") == "text" and c.get("text", "").strip():
                     return c["text"]
     return ""
+
+
+def codex_rollout(session_id):
+    """The Codex rollout file whose name ends with the session id, or ""."""
+    home = os.environ.get("CODEX_HOME") or os.path.join(HOME, ".codex")
+    found = glob.glob(os.path.join(glob.escape(home), "sessions", "*", "*", "*", f"rollout-*{glob.escape(session_id)}.jsonl"))
+    return max(found, key=os.path.getmtime) if found else ""
+
+
+def context_usage(tool, payload):
+    """(tokens in the context, context window or 0 when unknown) after the last model call."""
+    path = payload.get("transcript_path") or (codex_rollout(str(payload.get("session_id") or "")) if tool == "codex" else "")
+    for line in reversed(tail_lines(path) if path else []):
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        p = e.get("payload") or {}
+        if e.get("type") == "event_msg" and p.get("type") == "token_count" and p.get("info"):
+            info = p["info"]
+            return int((info.get("last_token_usage") or {}).get("total_tokens") or 0), int(info.get("model_context_window") or 0)
+        u = (e.get("message") or {}).get("usage") if e.get("type") == "assistant" and not e.get("isSidechain") else None
+        if u:
+            keys = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens")
+            return sum(int(u.get(k) or 0) for k in keys), 0
+    return 0, 0
 
 
 def next_action(text):
@@ -251,6 +281,15 @@ def main():
         action = ""
     else:
         action = old.get("next_action", "")
+    # Context size: read when the agent stops; a new or compacted session starts again from 0.
+    # Antigravity's adapter sends token_usage itself; it has no transcript_path here.
+    if event == "Stop":
+        usage = payload.get("token_usage") if isinstance(payload.get("token_usage"), dict) else None
+        ctx_tokens, ctx_window = (int(usage.get("context_tokens") or 0), 0) if usage else context_usage(tool, payload)
+    elif event == "SessionStart":
+        usage, ctx_tokens, ctx_window = None, 0, 0
+    else:
+        usage, ctx_tokens, ctx_window = old.get("token_usage"), old.get("context_tokens", 0), old.get("context_window", 0)
     steps = old.get("steps") or []
     if event == "PostToolUse":
         try:
@@ -270,6 +309,9 @@ def main():
         "steps": steps,
         "goal_prompted": goal_prompted or prompt_now,
         "next_action": action,
+        "context_tokens": ctx_tokens,
+        "context_window": ctx_window,
+        "token_usage": usage,
     }
 
     tmp = f"{path}.{os.getpid()}.tmp"

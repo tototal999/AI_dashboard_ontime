@@ -41,6 +41,10 @@ type Session struct {
 	Goal       string `json:"goal"`
 	NextAction string `json:"next_action"` // the 下一步： line of the agent's last reply: what this session does next
 	Steps      []Step `json:"steps"`
+	ContextTokens int  `json:"context_tokens"` // tokens in the context after the last model call; 0 when unknown
+	ContextWindow int  `json:"context_window"` // 0 when the tool does not record it (Claude Code)
+	Compact       bool `json:"compact"`        // context is large enough to suggest /compact
+	TokenUsage    *TokenUsage `json:"token_usage,omitempty"` // Antigravity only: figures from its transcript
 	Docs       []Doc  `json:"docs"`
 	Git        *GitInfo `json:"git,omitempty"` // nil when cwd is not in a git repo
 	AgeSeconds int64  `json:"age_seconds"`
@@ -282,6 +286,37 @@ func codexTitles(path string) map[string]string {
 		}
 	}
 	return titles
+}
+
+// TokenUsage is what the Antigravity adapter reads from transcript.jsonl when the agent stops.
+type TokenUsage struct {
+	Model                string `json:"model"`
+	ModelCalls           int    `json:"model_calls"`
+	ContextTokens        int    `json:"context_tokens"`
+	LastInputTokens      int    `json:"last_input_tokens"`
+	LastCacheReadTokens  int    `json:"last_cache_read_tokens"`
+	TotalInputTokens     int    `json:"total_input_tokens"`
+	TotalCacheReadTokens int    `json:"total_cache_read_tokens"`
+	TotalOutputTokens    int    `json:"total_output_tokens"`
+	CacheMissSpike       bool   `json:"cache_miss_spike"`
+	AlertLevel           string `json:"alert_level"` // ok, warn (suggest /compact), critical (suggest a new conversation)
+}
+
+// sessionCompact: Antigravity sends its own alert level; the other tools use compactAdvised.
+func sessionCompact(s Session) bool {
+	if s.TokenUsage != nil {
+		return s.TokenUsage.AlertLevel == "warn" || s.TokenUsage.AlertLevel == "critical"
+	}
+	return compactAdvised(s.ContextTokens, s.ContextWindow)
+}
+
+// compactAdvised says when to suggest /compact: at 60% of a known context window,
+// else (Claude Code records no window) at 300K tokens.
+func compactAdvised(tokens, window int) bool {
+	if window > 0 {
+		return tokens*5 >= window*3
+	}
+	return tokens >= 300_000
 }
 
 // readmeGoal returns the first sentence of the first body paragraph in
@@ -655,6 +690,7 @@ func main() {
 			if sessions[i].Tool == "codex" {
 				sessions[i].Title = titles[sessions[i].SessionID]
 			}
+			sessions[i].Compact = sessionCompact(sessions[i])
 			if sessions[i].Goal == "" && sessions[i].Cwd != "" {
 				sessions[i].Goal = readmeGoal(sessions[i].Cwd)
 			}
