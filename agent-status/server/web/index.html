@@ -93,19 +93,20 @@
   .stat.running, .badge.running { --card: var(--c-running); --dot: var(--d-running); }
   .stat.stale, .badge.stale { --card: var(--c-stale); --dot: var(--d-stale); }
 
-  .usage { background: var(--accent); color: var(--bg); border-radius: 16px; box-shadow: var(--shadow); padding: 16px 20px; margin-bottom: 16px; }
+  .usage { background: var(--accent); color: var(--bg); border-radius: 16px; box-shadow: var(--shadow); padding: 10px 20px 12px; margin-bottom: 16px; }
   .u-head { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; opacity: .8; }
   .u-head > span:first-child { white-space: nowrap; }
   .u-head > span:last-child { text-align: right; }
-  .u-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 32px; margin-top: 8px; }
-  .u-group { grid-column: 1 / -1; margin-bottom: -4px; font-size: 13px; opacity: .8; }
+  .u-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 32px; margin-top: 6px; }
+  .u-rows.grouped { grid-template-columns: 120px 1fr 1fr; gap: 8px 24px; }
+  .u-group { align-self: end; font-size: 12px; opacity: .8; }
   .u-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-weight: 500; }
   .u-meta { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 4px 12px; font-size: 12px; font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .u-line > span:first-child { white-space: nowrap; }
-  .u-left { font-size: 15px; font-weight: 600; }
+  .u-left { font-size: 13px; font-weight: 600; }
   .u-at { opacity: .75; }
-  .u-meta b { min-width: 48px; text-align: right; font-size: 20px; font-weight: 600; }
-  .u-bar { height: 8px; margin-top: 4px; border-radius: 4px; background: color-mix(in srgb, var(--bg) 22%, transparent); overflow: hidden; }
+  .u-meta b { min-width: 48px; text-align: right; font-size: 16px; font-weight: 600; }
+  .u-bar { height: 6px; margin-top: 4px; border-radius: 4px; background: color-mix(in srgb, var(--bg) 22%, transparent); overflow: hidden; }
   .u-bar i { display: block; height: 100%; background: var(--u-fill); }
   .u-bar i.hot { background: #F0506E; }
 
@@ -211,7 +212,7 @@
     .seg button { flex: 1 1 auto; justify-content: center; padding: 0 8px; white-space: nowrap; }
     main { padding: 12px 16px 32px; }
     .stats { grid-template-columns: repeat(2, 1fr); gap: 12px; }
-    .u-rows { grid-template-columns: 1fr; }
+    .u-rows, .u-rows.grouped { grid-template-columns: 1fr; }
     #detail { padding: 16px; }
     .progress { grid-template-columns: 1fr; justify-items: center; }
     .now-next { width: 100%; }
@@ -769,7 +770,7 @@ function renderUsage() {
   const rows = u.groups ? u.groups.map(g => `<div class="u-group">${esc(g.name)}</div>` + usageRow("5 小時限制", g.five_hour, false) + usageRow("每週", g.weekly, true)).join("")
     : usageRow("5 小時限制", u.five_hour, false) + usageRow("每週 · 所有模型", u.weekly, true);
   el.innerHTML = `<div class="u-head"><span>方案使用量限制${esc(plan)}</span><span>${esc(note)}</span></div>` +
-    `<div class="u-rows">${rows}</div>`;
+    `<div class="u-rows${u.groups ? " grouped" : ""}">${rows}</div>`;
 }
 
 async function refresh() {
