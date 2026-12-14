@@ -77,6 +77,7 @@
   .seg button:hover { color: var(--text); }
   .seg button.active { background: var(--accent); color: var(--bg); font-weight: 500; }
   .count { min-width: 20px; padding: 0 8px; border-radius: 10px; font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; color: #fff; background: var(--d-blocked); font-variant-numeric: tabular-nums; }
+  .cmp-star { margin-left: -4px; color: #F0506E; font-size: 18px; font-weight: 700; line-height: 1; }
 
   main { max-width: 1280px; padding: 12px 24px 40px; }
   #offline { background: var(--c-blocked); color: var(--text); border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; font-weight: 500; }
@@ -231,9 +232,9 @@
 <div class="content">
 <header>
   <nav class="seg">
-    <button data-tool="claude" onclick="selectTool('claude')">Claude Code<span class="count" id="todo-claude" hidden></span></button>
-    <button data-tool="codex" onclick="selectTool('codex')">Codex<span class="count" id="todo-codex" hidden></span></button>
-    <button data-tool="antigravity" onclick="selectTool('antigravity')">Antigravity<span class="count" id="todo-antigravity" hidden></span></button>
+    <button data-tool="claude" onclick="selectTool('claude')">Claude Code<span class="count" id="todo-claude" hidden></span><span class="cmp-star" id="cmp-claude" hidden>*</span></button>
+    <button data-tool="codex" onclick="selectTool('codex')">Codex<span class="count" id="todo-codex" hidden></span><span class="cmp-star" id="cmp-codex" hidden>*</span></button>
+    <button data-tool="antigravity" onclick="selectTool('antigravity')">Antigravity<span class="count" id="todo-antigravity" hidden></span><span class="cmp-star" id="cmp-antigravity" hidden>*</span></button>
     <button data-tool="tasks" onclick="selectTool('tasks')">Win排程<span class="count" id="todo-tasks" hidden></span></button>
   </nav>
   <span class="updated" id="updated"></span>
@@ -559,6 +560,10 @@ function render() {
     const el = document.getElementById("todo-" + tool);
     el.textContent = n;
     el.hidden = n === 0;
+    const c = live.filter(s => s.tool === tool && s.compact).length;
+    const star = document.getElementById("cmp-" + tool);
+    star.title = c + " 個 session 建議 /compact";
+    star.hidden = c === 0;
   }
   if (taskHosts && currentTool.startsWith("tasks:") && !taskHosts.some(h => h.label === taskHost())) currentTool = "tasks";
   lastTasks = tasksBy[taskHost()] || null;
