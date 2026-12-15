@@ -195,9 +195,10 @@
 <li><input checked="" disabled="" type="checkbox"> 25. Antigravity 壓縮後仍算舊上下文 → <code>CHECKPOINT</code> 測試改前 FAIL（477,941）、改後 PASS（6,364）（v1.11.0）</li>
 <li><input checked="" disabled="" type="checkbox"> 26. 上限 Claude／Agy 1M、Codex 用 rollout 記錄值；門檻 Claude／Agy 300K、Codex 100K；卡片顯示「xxK / 上限（%）」、建議壓縮的排最前面 → <code>TestCompactAdvised</code>、<code>TestSessionCompactAntigravity</code>、<code>TestCompactFirst</code> 改前 FAIL、改後 PASS</li>
 <li><input checked="" disabled="" type="checkbox"> 27. Codex 桌面版 26.1212 的 hook 在沙箱寫不進狀態檔 → 看板改讀 <code>state_5.sqlite</code>、<code>thread_history_1.sqlite</code> 與 rollout；<code>TestReadCodexSessions</code>、<code>TestBoardSessions</code> 改前編譯失敗、改後 PASS；正式資料顯示 PO_SIMP</li>
+<li><input checked="" disabled="" type="checkbox"> 28. Antigravity session 只顯示資料夾名稱、分不出是哪個對話 → 讀 <code>annotations\&lt;id&gt;.pbtxt</code> 的標題；<code>TestAgyTitle</code> 改前編譯失敗、改後 PASS；正式資料顯示「自動開立PR-2.Form3計算邏輯」</li>
 </ul>
 
-<footer class="doc-foot">原始檔 <code>todo.md</code> · 產生於 2026-12-15 11:16</footer></main>
+<footer class="doc-foot">原始檔 <code>todo.md</code> · 產生於 2026-12-15 11:23</footer></main>
   </div>
 <script>
 (function () {

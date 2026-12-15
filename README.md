@@ -40,7 +40,7 @@ Antigravity（桌面版與 `agy` CLI）執行 `agent-status\hook\antigravity_sta
 
 上方四張統計卡對應上表四種狀態。點一張卡，左邊清單只留該狀態的 session；再點一次或按「清除篩選」就取消。
 
-左邊是 session 清單。Codex session 顯示 Codex 桌面版的對話標題，`AgentStatus.exe` 每次回傳資料時從 `%USERPROFILE%\.codex\session_index.jsonl` 讀取（設了 `CODEX_HOME` 就讀那裡），所以在 Codex 改名後下一次重新整理就會反映；找不到標題時，以及所有 Claude Code session，顯示 cwd 最後一層資料夾名稱。色點代表狀態，第二行最前面是上下文大小，有步驟清單的 session 下方多一條進度條。建議壓縮的 session 排最前面，其餘依上表順序，同一種狀態裡最近更新的排前面；有釘選時兩組各自這樣排。
+左邊是 session 清單。Codex session 顯示 Codex 桌面版的對話標題，`AgentStatus.exe` 每次回傳資料時從 `%USERPROFILE%\.codex\session_index.jsonl` 讀取（設了 `CODEX_HOME` 就讀那裡），所以在 Codex 改名後下一次重新整理就會反映。Antigravity session 顯示 Antigravity 的對話標題，讀 `%USERPROFILE%\.gemini\antigravity\annotations\<對話 id>.pbtxt` 的 `title` 欄位，改名後同樣下一次重新整理就會反映。找不到標題時，以及所有 Claude Code session，顯示 cwd 最後一層資料夾名稱。色點代表狀態，第二行最前面是上下文大小，有步驟清單的 session 下方多一條進度條。建議壓縮的 session 排最前面，其餘依上表順序，同一種狀態裡最近更新的排前面；有釘選時兩組各自這樣排。
 
 清單上方的搜尋框依名稱、路徑、分支、id 篩選目前分頁的 session，不分大小寫；搜尋時清單標題顯示「符合筆數 / 總筆數」。
 
@@ -307,7 +307,7 @@ python agent-status\hook\test_antigravity.py
 - Claude Code CLI 新版的 `TaskCreate`／`TaskUpdate` 不處理。這台機器上找不到它們的實際 payload，無法核對格式；用 CLI 版時右邊不會有步驟清單。
 - Codex 分頁改讀 Codex 資料庫後，只有狀態，沒有步驟與圓形圖，也不會出現卡住等人（見「運作方式」）。
 - 步驟文字是 agent 自己寫的待辦內容，會原樣存進狀態檔。
-- Antigravity 沒有 `SessionEnd`、`Notification`、`PermissionRequest` 事件，所以它的 session 不會出現「卡住等人」，結束後狀態檔也不會被刪，隔天才從看板消失。Antigravity 分頁顯示資料夾名稱，不顯示對話標題。
+- Antigravity 沒有 `SessionEnd`、`Notification`、`PermissionRequest` 事件，所以它的 session 不會出現「卡住等人」，結束後狀態檔也不會被刪，隔天才從看板消失。沒有 annotations 檔的 Antigravity 對話（實測 47 個對話中有 26 個有檔）沒有標題，顯示資料夾名稱。
 
 ## 驗證狀態
 
@@ -324,6 +324,7 @@ python agent-status\hook\test_antigravity.py
 | 步驟清單與 `.agent-goal` 的 hook 邏輯 | 已驗證：模擬 payload 13 項斷言 PASS，含 `items`、`advance`、`done`／`start`、`TodoWrite`、Codex `plan`、壞掉的輸入、`Stop` 保留步驟 |
 | Claude Code 桌面版實際觸發 `update_plan` | 已驗證：本 repo 的開發 session 送出 7 步清單後，狀態檔存進 7 步，看板顯示 5/7、71% |
 | Codex 對話標題 | 已驗證：`TestCodexTitles` PASS（後出現的同 id 覆蓋前面、壞行略過、檔案不存在回空）；正式資料下 Codex 分頁顯示「用中文狠狠吐槽我」「整合 80/20 工作效率原則」，與 Codex 桌面版一致 |
+| Antigravity 對話標題 | 已驗證：`TestAgyTitle` PASS（中文標題、跳脫的雙引號、檔案不存在回空）；正式資料下 `/api/status` 回傳「自動開立PR-2.Form3計算邏輯」「Oracle PL/SQL Function Error Analysis」，與 Antigravity 側欄一致 |
 | `README.md` 當專案目的 | 已驗證：`TestReadmeGoal` PASS（BOM、標題、圖片、程式碼區塊、清單、表格、引言、HTML、截句、120 字上限、沒有檔案）；正式資料下 Lang_analy 與本 repo 都讀出第一句 |
 | README 沒有目的時提示 agent 補寫 | 已驗證：模擬 payload 13 項斷言 PASS（只提示一次、`Stop` 不提示、只有標題清單程式碼仍提示、有目的或有 `.agent-goal` 不提示、排除目錄不提示）；在沒有 README 的測試專案用 `claude -p` 送一句話，agent 回答後新建 `README.md` 並寫入一句目的 |
 | Codex 收到補寫提示 | 已驗證：同一次 `codex exec` 在沒有 README 的資料夾，`UserPromptSubmit` 後 `goal_prompted` 變 true，Codex 回覆提到要補 `README.md` |

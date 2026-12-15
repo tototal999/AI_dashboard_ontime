@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"strconv"
@@ -304,6 +305,25 @@ func codexTitles(path string) map[string]string {
 		}
 	}
 	return titles
+}
+
+var agyTitleRe = regexp.MustCompile(`title:("(?:[^"\\]|\\.)*")`)
+
+// agyTitle reads the conversation title Antigravity keeps in annotations\<id>.pbtxt.
+func agyTitle(dir, id string) string {
+	b, err := os.ReadFile(filepath.Join(dir, id+".pbtxt"))
+	if err != nil {
+		return ""
+	}
+	m := agyTitleRe.FindSubmatch(b)
+	if m == nil {
+		return ""
+	}
+	s, err := strconv.Unquote(string(m[1]))
+	if err != nil {
+		return ""
+	}
+	return s
 }
 
 // TokenUsage is what the Antigravity adapter reads from transcript.jsonl when the agent stops.
@@ -719,6 +739,9 @@ func main() {
 		for i := range sessions {
 			if sessions[i].Tool == "codex" {
 				sessions[i].Title = titles[sessions[i].SessionID]
+			}
+			if sessions[i].Tool == "antigravity" && sessions[i].Title == "" {
+				sessions[i].Title = agyTitle(filepath.Join(home, ".gemini", "antigravity", "annotations"), sessions[i].SessionID)
 			}
 			sessions[i].Compact = sessionCompact(sessions[i])
 			sessions[i].ContextWindow = contextWindow(sessions[i].Tool, sessions[i].ContextWindow)

@@ -145,7 +145,7 @@
   <header class="topbar"><button type="button" class="toc-btn toc-show" id="tocShow" aria-controls="layout" aria-expanded="false" title="展開目錄" hidden>☰ 目錄</button><span class="doc-title">Agent Status</span><button type="button" class="theme-toggle" id="themeToggle" aria-label="切換為深色模式" title="切換為深色模式">深色</button></header>
   <div class="layout" id="layout">
     <nav aria-label="文件目錄"><strong><span>文件目錄 <span class="toc-pos" id="tocPos" aria-live="off"></span></span><button type="button" class="toc-btn" id="tocHide" aria-controls="layout" aria-expanded="true" title="收起目錄">« 收起</button></strong><ol><li><div class="toc-item-row"><a href="#運作方式">運作方式</a></div></li><li><div class="toc-item-row"><a href="#狀態">狀態</a></div></li><li><div class="toc-item-row"><button type="button" class="toc-node-toggle" aria-controls="md2html-toc-children-0" aria-expanded="true" aria-label="收合「畫面」子目錄" title="收合子目錄">−</button><a href="#畫面">畫面</a></div><ol id="md2html-toc-children-0"><li><div class="toc-item-row"><a href="#上下文大小">上下文大小</a></div></li><li><div class="toc-item-row"><button type="button" class="toc-node-toggle" aria-controls="md2html-toc-children-1" aria-expanded="true" aria-label="收合「Win排程」子目錄" title="收合子目錄">−</button><a href="#win排程">Win排程</a></div><ol id="md2html-toc-children-1"><li><div class="toc-item-row"><a href="#其他電腦的排程">其他電腦的排程</a></div></li></ol></li><li><div class="toc-item-row"><a href="#下一步按鈕">下一步按鈕</a></div></li><li><div class="toc-item-row"><a href="#開發文件連結">開發文件連結</a></div></li><li><div class="toc-item-row"><a href="#步驟清單">步驟清單</a></div></li><li><div class="toc-item-row"><a href="#專案目的">專案目的</a></div></li></ol></li><li><div class="toc-item-row"><a href="#目錄">目錄</a></div></li><li><div class="toc-item-row"><a href="#需求">需求</a></div></li><li><div class="toc-item-row"><button type="button" class="toc-node-toggle" aria-controls="md2html-toc-children-2" aria-expanded="true" aria-label="收合「安裝」子目錄" title="收合子目錄">−</button><a href="#安裝">安裝</a></div><ol id="md2html-toc-children-2"><li><div class="toc-item-row"><a href="#claude-code">Claude Code</a></div></li><li><div class="toc-item-row"><a href="#codex">Codex</a></div></li><li><div class="toc-item-row"><a href="#antigravity">Antigravity</a></div></li></ol></li><li><div class="toc-item-row"><a href="#啟動看板">啟動看板</a></div></li><li><div class="toc-item-row"><a href="#設定">設定</a></div></li><li><div class="toc-item-row"><a href="#建置與測試">建置與測試</a></div></li><li><div class="toc-item-row"><a href="#已知限制">已知限制</a></div></li><li><div class="toc-item-row"><a href="#驗證狀態">驗證狀態</a></div></li></ol></nav>
-    <main><h1 id="agent-status">Agent Status</h1><p class="doc-meta"><span>約 47 分鐘</span><span>11 章</span><span>更新 2026-12-15</span></p>
+    <main><h1 id="agent-status">Agent Status</h1><p class="doc-meta"><span>約 48 分鐘</span><span>11 章</span><span>更新 2026-12-15</span></p>
 <p>在一個瀏覽器分頁裡列出本機所有 Claude Code、Codex 與 Antigravity session 目前的狀態，讓你知道哪一個 session 正在等你。</p>
 <p>這份是 Windows 原生版：Claude Code、Codex、看板都跑在 Windows，不經過 WSL。</p>
 <h2 id="運作方式">運作方式<a class="hash" href="#運作方式" aria-label="本段連結">#</a></h2>
@@ -212,7 +212,7 @@
 </tbody></table></div>
 <h2 id="畫面">畫面<a class="hash" href="#畫面" aria-label="本段連結">#</a></h2>
 <p>上方四張統計卡對應上表四種狀態。點一張卡，左邊清單只留該狀態的 session；再點一次或按「清除篩選」就取消。</p>
-<p>左邊是 session 清單。Codex session 顯示 Codex 桌面版的對話標題，<code>AgentStatus.exe</code> 每次回傳資料時從 <code>%USERPROFILE%\.codex\session_index.jsonl</code> 讀取（設了 <code>CODEX_HOME</code> 就讀那裡），所以在 Codex 改名後下一次重新整理就會反映；找不到標題時，以及所有 Claude Code session，顯示 cwd 最後一層資料夾名稱。色點代表狀態，第二行最前面是上下文大小，有步驟清單的 session 下方多一條進度條。建議壓縮的 session 排最前面，其餘依上表順序，同一種狀態裡最近更新的排前面；有釘選時兩組各自這樣排。</p>
+<p>左邊是 session 清單。Codex session 顯示 Codex 桌面版的對話標題，<code>AgentStatus.exe</code> 每次回傳資料時從 <code>%USERPROFILE%\.codex\session_index.jsonl</code> 讀取（設了 <code>CODEX_HOME</code> 就讀那裡），所以在 Codex 改名後下一次重新整理就會反映。Antigravity session 顯示 Antigravity 的對話標題，讀 <code>%USERPROFILE%\.gemini\antigravity\annotations\&lt;對話 id&gt;.pbtxt</code> 的 <code>title</code> 欄位，改名後同樣下一次重新整理就會反映。找不到標題時，以及所有 Claude Code session，顯示 cwd 最後一層資料夾名稱。色點代表狀態，第二行最前面是上下文大小，有步驟清單的 session 下方多一條進度條。建議壓縮的 session 排最前面，其餘依上表順序，同一種狀態裡最近更新的排前面；有釘選時兩組各自這樣排。</p>
 <p>清單上方的搜尋框依名稱、路徑、分支、id 篩選目前分頁的 session，不分大小寫；搜尋時清單標題顯示「符合筆數 / 總筆數」。</p>
 <p>滑鼠移到一筆 session 上，右側會出現圖釘與 X 兩個按鈕。</p>
 <p>X 把該筆從清單關閉。它只影響看板，不會結束 Claude Code 或 Codex 的 session。關閉的 session 不出現在清單、統計卡、分頁數字與瀏覽器分頁標題的筆數裡，清單標題會顯示「已關閉 N」。搜尋時會連關閉的 session 一起找，找到的那筆標「已關閉」並淡化顯示，X 換成還原按鈕，點了就回到清單。</p>
@@ -592,7 +592,7 @@ python agent-status\hook\test_antigravity.py
 <li>Claude Code CLI 新版的 <code>TaskCreate</code>／<code>TaskUpdate</code> 不處理。這台機器上找不到它們的實際 payload，無法核對格式；用 CLI 版時右邊不會有步驟清單。</li>
 <li>Codex 分頁改讀 Codex 資料庫後，只有狀態，沒有步驟與圓形圖，也不會出現卡住等人（見「運作方式」）。</li>
 <li>步驟文字是 agent 自己寫的待辦內容，會原樣存進狀態檔。</li>
-<li>Antigravity 沒有 <code>SessionEnd</code>、<code>Notification</code>、<code>PermissionRequest</code> 事件，所以它的 session 不會出現「卡住等人」，結束後狀態檔也不會被刪，隔天才從看板消失。Antigravity 分頁顯示資料夾名稱，不顯示對話標題。</li>
+<li>Antigravity 沒有 <code>SessionEnd</code>、<code>Notification</code>、<code>PermissionRequest</code> 事件，所以它的 session 不會出現「卡住等人」，結束後狀態檔也不會被刪，隔天才從看板消失。沒有 annotations 檔的 Antigravity 對話（實測 47 個對話中有 26 個有檔）沒有標題，顯示資料夾名稱。</li>
 </ul>
 <h2 id="驗證狀態">驗證狀態<a class="hash" href="#驗證狀態" aria-label="本段連結">#</a></h2>
 <div class="tbl-wrap"><table>
@@ -645,6 +645,10 @@ python agent-status\hook\test_antigravity.py
 <tr>
 <td>Codex 對話標題</td>
 <td>已驗證：<code>TestCodexTitles</code> PASS（後出現的同 id 覆蓋前面、壞行略過、檔案不存在回空）；正式資料下 Codex 分頁顯示「用中文狠狠吐槽我」「整合 80/20 工作效率原則」，與 Codex 桌面版一致</td>
+</tr>
+<tr>
+<td>Antigravity 對話標題</td>
+<td>已驗證：<code>TestAgyTitle</code> PASS（中文標題、跳脫的雙引號、檔案不存在回空）；正式資料下 <code>/api/status</code> 回傳「自動開立PR-2.Form3計算邏輯」「Oracle PL/SQL Function Error Analysis」，與 Antigravity 側欄一致</td>
 </tr>
 <tr>
 <td><code>README.md</code> 當專案目的</td>
@@ -832,7 +836,7 @@ python agent-status\hook\test_antigravity.py
 </tr>
 </tbody></table></div>
 
-<footer class="doc-foot">原始檔 <code>README.md</code> · 產生於 2026-12-15 11:16</footer></main>
+<footer class="doc-foot">原始檔 <code>README.md</code> · 產生於 2026-12-15 11:23</footer></main>
   </div>
 <script>
 (function () {

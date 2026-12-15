@@ -79,6 +79,26 @@ func TestCodexTitles(t *testing.T) {
 	}
 }
 
+func TestAgyTitle(t *testing.T) {
+	dir := t.TempDir()
+	body := `title:"自動開立PR-2.Form3計算邏輯"  last_user_view_time:{seconds:1797304888  nanos:70000000}  pinned:true`
+	if err := os.WriteFile(filepath.Join(dir, "a1.pbtxt"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "a2.pbtxt"), []byte(`title:"say \"hi\""`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := agyTitle(dir, "a1"); got != "自動開立PR-2.Form3計算邏輯" {
+		t.Errorf("a1: actual %q", got)
+	}
+	if got := agyTitle(dir, "a2"); got != `say "hi"` {
+		t.Errorf("a2: actual %q", got)
+	}
+	if got := agyTitle(dir, "nope"); got != "" {
+		t.Errorf("missing: actual %q", got)
+	}
+}
+
 func TestReadmeGoal(t *testing.T) {
 	cases := []struct{ name, body, want string }{
 		{"skip heading/image/code", "\xef\xbb\xbf# lang_analy\r\n\r\n![logo](a.png)\r\n```text\r\ncode line\r\n```\r\n使用者用**自然語言**描述想看的資訊，助手找出報表。第二句不要。\r\n", "使用者用自然語言描述想看的資訊，助手找出報表。"},
