@@ -232,7 +232,7 @@ func TestDocHandler(t *testing.T) {
 	cwd, _ := json.Marshal(proj)
 	mustWrite(t, filepath.Join(statusDir, "claude-s1.json"), `{"tool":"claude","session_id":"s1","state":"waiting","cwd":`+string(cwd)+`}`)
 
-	h := docHandler(statusDir)
+	h := docHandler(statusDir, t.TempDir())
 	cases := []struct {
 		path  string
 		code  int

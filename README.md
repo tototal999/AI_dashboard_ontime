@@ -8,6 +8,17 @@
 
 Claude Code 或 Codex 觸發 hook 事件時，會執行 `agent-status\hook\agent_status_hook.py`。這支程式把該 session 的狀態寫成一個 JSON 檔，放在 `%USERPROFILE%\.agent-status`，檔名是 `claude-<session_id>.json` 或 `codex-<session_id>.json`。
 
+Codex session 不看 `codex-*.json`，改由 `AgentStatus.exe` 直接讀 Codex 自己的資料（設了 `CODEX_HOME` 就讀那裡），全部唯讀開啟。原因是 Codex 桌面版 26.1212（2026-12-15 自動更新）把 hook 放進沙箱執行，hook 寫不進 `.agent-status`，連 `%LOCALAPPDATA%\Temp` 也不行，錯誤又被 hook 吞掉，看板因此看不到 Codex session。各欄位的來源：
+
+| 欄位 | 來源 |
+|---|---|
+| session 清單、cwd、更新時間 | `state_5.sqlite` 的 `threads`：今天有更新、`archived = 0`、`source` 不是 subagent（Guardian review 等子代理不列出）。cwd 去掉 `\\?\` 前綴 |
+| 狀態 | `thread_history_1.sqlite` 的 `thread_turns` 最後一輪：`inProgress` 是執行中，超過 30 分鐘沒更新改成可能已中斷；其他是等你下一步。Codex 沒有記錄「等你核准」，所以 Codex session 不會出現卡住等人 |
+| 下一步 | `thread_items` 最後一則 `agentMessage`，規則同 hook |
+| 上下文大小、上限 | `threads.rollout_path` 那份 rollout 的最後一筆 `token_count` |
+
+步驟清單在這些資料裡找不到，Codex 分頁不顯示步驟與圓形圖。Codex 的 hook 設定可以留著，它寫出的檔案看板不讀。
+
 `AgentStatus.exe` 讀這個目錄，在 `http://127.0.0.1:47100/` 提供一張表格，頁面每 3 秒重新抓一次。它只聽本機位址。它不改專案裡的檔案；在這個目錄裡它只寫釘選檔，並刪掉超過 7 天沒更新的狀態檔。請求的 Host 標頭不是 `127.0.0.1:47100` 或 `localhost:47100` 時回 403，避免惡意網頁把自己的網域指到 127.0.0.1 後讀取看板資料（DNS rebinding）。
 
 同一個 session 的兩支 hook 可能同時執行，例如 agent 同時送出 `update_plan` 與另一個工具。hook 從讀舊狀態檔到寫新檔之間會鎖住同名的 `.lock` 檔，避免後寫的一方用舊步驟蓋掉新步驟。等鎖超過約 10 秒時，hook 放棄這次寫入。`SessionEnd` 會連 `.lock` 檔一起刪掉。
@@ -294,7 +305,7 @@ python agent-status\hook\test_antigravity.py
 - session 沒有正常結束（例如直接關掉視窗）時不會觸發 `SessionEnd`，狀態檔會留下來，隔天 00:00 之後才從看板消失，7 天後由看板刪除。
 - 分支名稱只在 `SessionStart` 與 `UserPromptSubmit` 時重新讀取。
 - Claude Code CLI 新版的 `TaskCreate`／`TaskUpdate` 不處理。這台機器上找不到它們的實際 payload，無法核對格式；用 CLI 版時右邊不會有步驟清單。
-- Codex 的 `PostToolUse` 是否在 `update_plan` 時觸發還沒確認。不觸發的話，Codex 分頁只有狀態，沒有步驟與圓形圖。
+- Codex 分頁改讀 Codex 資料庫後，只有狀態，沒有步驟與圓形圖，也不會出現卡住等人（見「運作方式」）。
 - 步驟文字是 agent 自己寫的待辦內容，會原樣存進狀態檔。
 - Antigravity 沒有 `SessionEnd`、`Notification`、`PermissionRequest` 事件，所以它的 session 不會出現「卡住等人」，結束後狀態檔也不會被刪，隔天才從看板消失。Antigravity 分頁顯示資料夾名稱，不顯示對話標題。
 
@@ -357,4 +368,5 @@ python agent-status\hook\test_antigravity.py
 | Antigravity 壓縮後的上下文 | 已驗證：使用者 `/compact` 後仍收到超標信；`CHECKPOINT` 的測試改前 FAIL（477,941）、改後 PASS（6,364）；`47ec575e` 由 478K 變 6K、`1657e8b6` 由 400K 變 5K |
 | Antigravity 改用 300K | 已驗證：`test_antigravity.py` 改前 5 筆 FAIL（63K 是 `warn`、120K 是 `critical`）、改後 PASS（299,999 `ok`、300,000 `warn`）；`TestSessionCompactAntigravity` 改前 FAIL（帶舊 `warn` 的 63K 變紅、300K 沒變紅）、改後 PASS |
 | 建議壓縮的排最前面 | 已驗證：`TestCompactFirst` 改前編譯失敗、改後 PASS；正式資料 Codex 分頁 `13f1e4`（135K）排第一；卡片標籤移到第二行後，1280 寬專案名稱 172–193px、375 寬沒有水平捲軸 |
+| Codex session 改讀 Codex 資料庫 | 已驗證：`TestReadCodexSessions`、`TestBoardSessions`、`TestReadCodexSessionsMissing` 改前編譯失敗、改後 PASS（等你下一步、執行中、可能已中斷、排除子代理／封存／昨天以前、去掉 `\\?\`、下一步、上下文、`codex-*.json` 不讀）；正式資料 Codex 分頁顯示 PO_SIMP，上下文 153,212 / 828,400 與 Codex 桌面版一致，Guardian review 沒有列出 |
 | `AgentStatus.exe` 與 `main.go` 是否一致 | 已驗證：用 Go 1.27.4 從 repo 內的 `main.go` 重編，`go test` PASS（含 `goal`、`steps` 欄位解析） |

@@ -14,7 +14,7 @@ func TestDocMarkdownView(t *testing.T) {
 	mustWrite(t, filepath.Join(proj, "README.md"), "# 標題\n")
 	cwd, _ := json.Marshal(proj)
 	mustWrite(t, filepath.Join(statusDir, "claude-s1.json"), `{"tool":"claude","session_id":"s1","state":"waiting","cwd":`+string(cwd)+`}`)
-	h := docHandler(statusDir)
+	h := docHandler(statusDir, t.TempDir())
 	get := func(target string) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
 		h(rec, httptest.NewRequest("GET", "http://127.0.0.1:47100"+target, nil))
@@ -48,7 +48,7 @@ func TestDocSandbox(t *testing.T) {
 	mustWrite(t, filepath.Join(proj, "a.svg"), "<svg xmlns='http://www.w3.org/2000/svg'/>")
 	cwd, _ := json.Marshal(proj)
 	mustWrite(t, filepath.Join(statusDir, "claude-s1.json"), `{"tool":"claude","session_id":"s1","state":"waiting","cwd":`+string(cwd)+`}`)
-	h := docHandler(statusDir)
+	h := docHandler(statusDir, t.TempDir())
 	for _, name := range []string{"a.html", "a.svg"} {
 		rec := httptest.NewRecorder()
 		h(rec, httptest.NewRequest("GET", "http://127.0.0.1:47100/doc/s1/"+name, nil))

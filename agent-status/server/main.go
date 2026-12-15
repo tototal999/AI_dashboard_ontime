@@ -258,6 +258,11 @@ func readSessions(dir string, now time.Time) []Session {
 		}
 		sessions = append(sessions, s)
 	}
+	sortSessions(sessions)
+	return sessions
+}
+
+func sortSessions(sessions []Session) {
 	sort.SliceStable(sessions, func(i, j int) bool {
 		oi, oj := orderOf(sessions[i].State), orderOf(sessions[j].State)
 		if oi != oj {
@@ -265,6 +270,19 @@ func readSessions(dir string, now time.Time) []Session {
 		}
 		return sessions[i].AgeSeconds < sessions[j].AgeSeconds
 	})
+}
+
+// boardSessions is what the board lists: status files from the hooks, but Codex sessions
+// from Codex's own databases. Codex status files a hook may still write are left out.
+func boardSessions(dir, codexHome string, now time.Time) []Session {
+	sessions := []Session{}
+	for _, s := range readSessions(dir, now) {
+		if s.Tool != "codex" {
+			sessions = append(sessions, s)
+		}
+	}
+	sessions = append(sessions, readCodexSessions(codexHome, now)...)
+	sortSessions(sessions)
 	return sessions
 }
 
@@ -598,10 +616,10 @@ const docSandboxCSP = "sandbox allow-scripts allow-popups allow-popups-to-escape
 
 // docHandler serves /doc/<session_id>/<path>: files under the cwd of a
 // session shown on today's board, limited to docTypes.
-func docHandler(dir string) http.HandlerFunc {
+func docHandler(dir, codexHome string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		sid, rel, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/doc/"), "/")
-		for _, s := range readSessions(dir, time.Now()) {
+		for _, s := range boardSessions(dir, codexHome, time.Now()) {
 			if s.SessionID != sid || s.Cwd == "" {
 				continue
 			}
@@ -696,7 +714,7 @@ func main() {
 	})
 	mux.HandleFunc("/api/status", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		sessions := readSessions(dir, time.Now())
+		sessions := boardSessions(dir, codexHome, time.Now())
 		titles := codexTitles(filepath.Join(codexHome, "session_index.jsonl"))
 		for i := range sessions {
 			if sessions[i].Tool == "codex" {
@@ -715,7 +733,7 @@ func main() {
 		compactFirst(sessions)
 		json.NewEncoder(w).Encode(sessions)
 	})
-	mux.HandleFunc("/doc/", docHandler(dir))
+	mux.HandleFunc("/doc/", docHandler(dir, codexHome))
 	mux.HandleFunc("/api/pins", pinsHandler(dir))
 	tasks := &taskLists{dir: dir, ps: runPowerShell, domain: os.Getenv("USERDOMAIN"), user: os.Getenv("USERNAME")}
 	mux.HandleFunc("/api/tasks", tasksHandler(tasks))
