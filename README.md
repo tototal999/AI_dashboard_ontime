@@ -10,6 +10,8 @@ Agent Status is a local Windows dashboard that lists Claude Code, Codex, and Ant
 
 A Go program (`agent-status`) periodically scans the Claude Code / Codex / Antigravity processes on the machine, reads session state and conversation history, and serves a local web page. The frontend polls `status.json` every few seconds and can also push notifications (ntfy / Slack / Discord) when a session starts waiting for input. Sessions can be grouped by project folder, hidden, or killed from the page.
 
+Codex counts as open only while the Codex desktop app has a visible window or a Codex CLI (`codex.exe`) is running. When Codex is closed or minimized to the system tray, the Codex tab lists no sessions and shows a "Codex未開啟" (Codex is not open) warning.
+
 ### Requirements
 
 - Windows
@@ -52,6 +54,8 @@ Agent Status 是本機 Windows dashboard，把 Claude Code、Codex、Antigravity
 ### 運作方式
 
 Go 程式（`agent-status`）定期掃描本機 Claude Code／Codex／Antigravity process，讀取 session 狀態與對話紀錄，提供本機網頁。前端每隔幾秒輪詢 `status.json`，session 開始等待輸入時也可推送通知（ntfy／Slack／Discord）。Session 可依專案資料夾分組、隱藏，或從頁面結束。
+
+Codex 桌面版有可見視窗，或有 Codex CLI（`codex.exe`）在跑，才算 Codex 開啟。Codex 關閉或縮到系統匣時，Codex 分頁不列 session，改顯示「Codex未開啟」警示。
 
 ### 需求
 

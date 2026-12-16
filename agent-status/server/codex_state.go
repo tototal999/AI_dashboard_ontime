@@ -32,6 +32,41 @@ func openCodexDB(path string) *sql.DB {
 	return db
 }
 
+// proc is one entry of the process list.
+type proc struct {
+	pid, parent uint32
+	name        string
+}
+
+// codexOpenIn tells whether Codex is open: a codex.exe started by the Codex desktop app
+// (ChatGPT.exe) counts only while one of those ChatGPT.exe has a visible window,
+// so the app in the tray is closed; any other codex.exe is the CLI and counts.
+// windows holds the pids that own a visible window.
+func codexOpenIn(procs []proc, windows map[uint32]bool) bool {
+	byPID := map[uint32]proc{}
+	for _, p := range procs {
+		byPID[p.pid] = p
+	}
+	for _, p := range procs {
+		if !strings.EqualFold(p.name, "codex.exe") {
+			continue
+		}
+		app := false
+		q, ok := byPID[p.parent]
+		for i := 0; i < 10 && ok && strings.EqualFold(q.name, "ChatGPT.exe"); i++ {
+			app = true
+			if windows[q.pid] {
+				return true
+			}
+			q, ok = byPID[q.parent]
+		}
+		if !app {
+			return true
+		}
+	}
+	return false
+}
+
 // readCodexSessions lists the Codex threads updated today: not archived, not subagents.
 // The state comes from the last turn: in progress is running (stale after staleAfter), else waiting.
 // Codex records no pending approval, so a Codex session is never blocked.

@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -93,18 +94,49 @@ func TestBoardSessions(t *testing.T) {
 	dir := t.TempDir()
 	mustWrite(t, filepath.Join(dir, "claude-x.json"), `{"tool":"claude","session_id":"x","state":"blocked"}`)
 	mustWrite(t, filepath.Join(dir, "codex-a.json"), `{"tool":"codex","session_id":"a","state":"blocked"}`)
-	got := boardSessions(dir, home, now)
-	var ids []string
-	for _, s := range got {
-		ids = append(ids, s.SessionID+":"+s.State)
+	for _, c := range []struct {
+		open bool
+		want []string
+	}{
+		{true, []string{"x:blocked", "a:waiting", "b:running", "c:stale"}},
+		// Codex closed: its threads from today are not listed.
+		{false, []string{"x:blocked"}},
+	} {
+		var ids []string
+		for _, s := range boardSessions(dir, home, now, c.open) {
+			ids = append(ids, s.SessionID+":"+s.State)
+		}
+		if strings.Join(ids, ",") != strings.Join(c.want, ",") {
+			t.Fatalf("open=%v: expected %v, actual %v", c.open, c.want, ids)
+		}
 	}
-	want := []string{"x:blocked", "a:waiting", "b:running", "c:stale"}
-	if len(ids) != len(want) {
-		t.Fatalf("expected %v, actual %v", want, ids)
+}
+
+// Codex counts as open with a visible desktop window or a CLI codex.exe; in the tray it is closed.
+func TestCodexOpenIn(t *testing.T) {
+	desktop := []proc{
+		{4492, 1, "explorer.exe"},
+		{14776, 4492, "ChatGPT.exe"},
+		{18412, 14776, "ChatGPT.exe"},
+		{20896, 18412, "codex.exe"},
+		{1436, 14776, "codex.exe"},
 	}
-	for i := range want {
-		if ids[i] != want[i] {
-			t.Fatalf("expected %v, actual %v", want, ids)
+	cli := []proc{{500, 1, "pwsh.exe"}, {501, 500, "codex.exe"}}
+	chatgpt := []proc{{700, 1, "ChatGPT.exe"}}
+	for _, c := range []struct {
+		name    string
+		procs   []proc
+		windows map[uint32]bool
+		want    bool
+	}{
+		{"tray, no window", desktop, map[uint32]bool{}, false},
+		{"desktop window", desktop, map[uint32]bool{14776: true}, true},
+		{"cli", cli, map[uint32]bool{}, true},
+		{"chatgpt app without codex", chatgpt, map[uint32]bool{700: true}, false},
+		{"nothing", nil, nil, false},
+	} {
+		if got := codexOpenIn(c.procs, c.windows); got != c.want {
+			t.Errorf("%s: expected %v, actual %v", c.name, c.want, got)
 		}
 	}
 }

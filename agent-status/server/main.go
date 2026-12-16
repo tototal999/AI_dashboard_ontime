@@ -275,14 +275,17 @@ func sortSessions(sessions []Session) {
 
 // boardSessions is what the board lists: status files from the hooks, but Codex sessions
 // from Codex's own databases. Codex status files a hook may still write are left out.
-func boardSessions(dir, codexHome string, now time.Time) []Session {
+// While Codex is closed none of its sessions are listed.
+func boardSessions(dir, codexHome string, now time.Time, codexOpen bool) []Session {
 	sessions := []Session{}
 	for _, s := range readSessions(dir, now) {
 		if s.Tool != "codex" {
 			sessions = append(sessions, s)
 		}
 	}
-	sessions = append(sessions, readCodexSessions(codexHome, now)...)
+	if codexOpen {
+		sessions = append(sessions, readCodexSessions(codexHome, now)...)
+	}
 	sortSessions(sessions)
 	return sessions
 }
@@ -639,7 +642,7 @@ const docSandboxCSP = "sandbox allow-scripts allow-popups allow-popups-to-escape
 func docHandler(dir, codexHome string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		sid, rel, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/doc/"), "/")
-		for _, s := range boardSessions(dir, codexHome, time.Now()) {
+		for _, s := range boardSessions(dir, codexHome, time.Now(), true) {
 			if s.SessionID != sid || s.Cwd == "" {
 				continue
 			}
@@ -734,7 +737,9 @@ func main() {
 	})
 	mux.HandleFunc("/api/status", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		sessions := boardSessions(dir, codexHome, time.Now())
+		open := codexRunning()
+		w.Header().Set("X-Codex-Running", strconv.FormatBool(open))
+		sessions := boardSessions(dir, codexHome, time.Now(), open)
 		titles := codexTitles(filepath.Join(codexHome, "session_index.jsonl"))
 		for i := range sessions {
 			if sessions[i].Tool == "codex" {

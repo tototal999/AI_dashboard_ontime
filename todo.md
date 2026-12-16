@@ -32,3 +32,4 @@
 - [x] 26. 上限 Claude／Agy 1M、Codex 用 rollout 記錄值；門檻 Claude／Agy 300K、Codex 100K；卡片顯示「xxK / 上限（%）」、建議壓縮的排最前面 → `TestCompactAdvised`、`TestSessionCompactAntigravity`、`TestCompactFirst` 改前 FAIL、改後 PASS
 - [x] 27. Codex 桌面版 26.1212 的 hook 在沙箱寫不進狀態檔 → 看板改讀 `state_5.sqlite`、`thread_history_1.sqlite` 與 rollout；`TestReadCodexSessions`、`TestBoardSessions` 改前編譯失敗、改後 PASS；正式資料顯示 PO_SIMP
 - [x] 28. Antigravity session 只顯示資料夾名稱、分不出是哪個對話 → 讀 `annotations\<id>.pbtxt` 的標題；`TestAgyTitle` 改前編譯失敗、改後 PASS；正式資料顯示「自動開立PR-2.Form3計算邏輯」
+- [x] 29. Codex 沒開仍列出今天的 session → Codex 桌面版沒有可見視窗（含縮到系統匣）且沒有 CLI 時，Codex 分頁顯示「Codex未開啟」；`TestBoardSessions`、`TestCodexOpenIn` 改前編譯失敗、改後 PASS；正式環境系統匣狀態回 false，開視窗回 true 未實測

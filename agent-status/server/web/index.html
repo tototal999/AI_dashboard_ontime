@@ -136,6 +136,7 @@
   .item .bar { grid-column: 2 / 4; height: 4px; border-radius: 2px; background: var(--surface2); overflow: hidden; }
   .item .bar i { display: block; height: 100%; background: var(--accent); }
   .empty { text-align: center; color: var(--muted); padding: 40px 16px; }
+  .codex-off { margin: 16px 8px; padding: 20px 16px; text-align: center; font-size: 20px; font-weight: 700; color: var(--text); background: var(--c-blocked); border: 2px solid var(--d-blocked); border-radius: 12px; }
   .search { position: relative; margin: 0 16px 8px; }
   .search svg { position: absolute; left: 12px; top: 10px; width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
   .search input { width: 100%; box-sizing: border-box; height: 36px; padding: 0 12px 0 36px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface2); color: var(--text); font: inherit; font-size: 13px; }
@@ -290,6 +291,7 @@ function hostText() {
 const tasksUrl = h =>"/api/tasks" + (h ? "?host=" + encodeURIComponent(h) : "");
 function stateText(k) { return (isTasks() ? TASK_TEXT : STATE_TEXT)[k] || k; }
 let lastList = [];
+let codexOpen = true;
 let lastUsage = null;
 let usageAt = 0;
 let filterState = null;
@@ -603,6 +605,7 @@ function render() {
   }
   document.getElementById("list").innerHTML = list.length ? listHtml(list)
     : q ? `<div class="empty">沒有符合「${esc(searchText.trim())}」的 session</div>`
+    : currentTool === "codex" && !codexOpen ? `<div class="codex-off">⚠ Codex未開啟</div>`
     : `<div class="empty">目前沒有${filterState ? "「" + STATE_TEXT[filterState] + "」的" : " "}${TOOL_TEXT[currentTool]} session</div>`;
   document.getElementById("list-sub").textContent = filterState ? "只看「" + STATE_TEXT[filterState] + "」"
     : q ? `${list.length} / ${byState.length} 筆`
@@ -782,6 +785,7 @@ async function refresh() {
   try {
     const res = await fetch("/api/status", { cache: "no-store" });
     lastList = await res.json();
+    codexOpen = res.headers.get("X-Codex-Running") !== "false";
     document.getElementById("offline").hidden = true;
     try { await loadPins(); } catch (_) {}
     if (Date.now() - usageAt > 30000) {
