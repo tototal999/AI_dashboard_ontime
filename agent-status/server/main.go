@@ -349,11 +349,11 @@ func sessionCompact(s Session) bool {
 	return compactAdvised(s.Tool, s.ContextTokens)
 }
 
-// compactAdvised says when to suggest /compact: Codex at 100K, since every call
+// compactAdvised says when to suggest /compact: Codex at 250K, since every call
 // re-reads the whole context; Claude Code and Antigravity (1M windows) at 300K.
 func compactAdvised(tool string, tokens int) bool {
 	if tool == "codex" {
-		return tokens >= 100_000
+		return tokens >= 250_000
 	}
 	return tokens >= 300_000
 }

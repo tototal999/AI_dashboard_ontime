@@ -413,8 +413,8 @@ func TestCompactAdvised(t *testing.T) {
 	}{
 		{"claude below 300K", "claude", 299_999, false},
 		{"claude at 300K", "claude", 300_000, true},
-		{"codex below 100K", "codex", 99_999, false},
-		{"codex at 100K", "codex", 100_000, true},
+		{"codex below 250K", "codex", 249_999, false},
+		{"codex at 250K", "codex", 250_000, true},
 		{"unknown", "claude", 0, false},
 	}
 	for _, c := range cases {
