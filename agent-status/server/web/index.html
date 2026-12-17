@@ -134,7 +134,8 @@
   .ctx-line.warn { color: var(--d-blocked); font-weight: 500; }
   .item .meta { grid-column: 2 / 4; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .item .bar { grid-column: 2 / 4; height: 4px; border-radius: 2px; background: var(--surface2); overflow: hidden; }
-  .item .bar i { display: block; height: 100%; background: var(--accent); }
+  .item .bar i { display: block; height: 100%; background: var(--text); }
+  .item .bar i.hot { background: #F0506E; }
   .empty { text-align: center; color: var(--muted); padding: 40px 16px; }
   .codex-off { margin: 16px 8px; padding: 20px 16px; text-align: center; font-size: 20px; font-weight: 700; color: var(--text); background: var(--c-blocked); border: 2px solid var(--d-blocked); border-radius: 12px; }
   .search { position: relative; margin: 0 16px 8px; }
@@ -386,7 +387,7 @@ function item(s) {
     `<span class="meta">` +
     (s.context_tokens ? `<span class="ctx${s.compact ? " warn" : ""}" title="${s.compact ? "上下文偏大，建議 /compact" : "上下文大小"}">${ctxSize(s)}</span>` : "") +
     `${esc(meta)}</span>` +
-    (p.total ? `<span class="bar"><i style="width:${p.pct}%"></i></span>` : "") +
+    (s.context_tokens && s.context_window ? `<span class="bar"><i class="${s.compact ? "hot" : ""}" style="width:${Math.min(100, s.context_tokens * 100 / s.context_window)}%"></i></span>` : "") +
     `</button><span class="acts"><button class="pin${on ? " on" : ""}" title="${on ? "取消釘選" : "釘選"}" onclick="togglePin('${esc(s.session_id)}')">${PIN_ICON}</button>` +
     `<button class="close" title="${gone ? "還原到清單" : "從清單關閉，用搜尋可以找回"}" onclick="toggleHidden('${esc(s.session_id)}')">${gone ? UNDO_ICON : X_ICON}</button></span></div>`;
 }
