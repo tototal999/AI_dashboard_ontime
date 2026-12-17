@@ -36,3 +36,4 @@
 - [x] 30. Codex 828K 的 session 在 100K（約 12%）就建議 `/compact` → Codex 門檻改 250K；`TestCompactAdvised` 改前 FAIL、改後 PASS；正式資料 491130（130K）不再提示（v1.13.3）
 - [x] 31. 卡片底部的線改成上下文佔比（原為任務進度，步數仍顯示在 meta 列），一般為文字色、超過 `/compact` 門檻為紅色 → 瀏覽器核對 Claude Code 9 張、Codex 1 張卡的線寬與 % 一致；紅色用假資料（260K / 258K）核對（v1.13.4）
 - [x] 32. 清單改成釘選在最上面、其餘依上下文 token 由多到少排（取代第 26 項「建議壓縮的排最前面」）→ `TestMostContextFirst` 改前 FAIL（b a c d e）、改後 PASS（c b a e d）；瀏覽器核對 Claude Code 9 張卡由 266K 遞減到 106K，暫時釘選 106K 那張時排在「已釘選」群（v1.13.5）
+- [x] 33. 拿掉釘選功能（含 `/api/pins`、「已釘選／其他」群組），清單只依上下文 token 由多到少排 → `go test` PASS；`/api/pins` 回 404；瀏覽器 Antigravity 分頁依序 268K、76K、69K、4K，釘選鈕 0 個、無 console 錯誤；舊檔 `~\.agent-status\pinned_sessions.txt` 程式不再讀取（v1.14.0）

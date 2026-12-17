@@ -142,19 +142,15 @@
   .search svg { position: absolute; left: 12px; top: 10px; width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
   .search input { width: 100%; box-sizing: border-box; height: 36px; padding: 0 12px 0 36px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface2); color: var(--text); font: inherit; font-size: 13px; }
   .search input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-  .group-head { width: 100%; display: flex; align-items: center; gap: 4px; padding: 12px 8px 4px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; text-align: left; }
-  .group-head svg { width: 16px; height: 16px; transition: transform .15s ease-out; }
-  .group-head.closed svg { transform: rotate(-90deg); }
   .row { position: relative; }
-  .row .item .meta { padding-right: 56px; }
+  .row .item .meta { padding-right: 28px; }
   .acts { position: absolute; right: 8px; bottom: 4px; display: flex; gap: 4px; }
-  .pin, .close { width: 24px; height: 24px; display: grid; place-items: center; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; opacity: 0; }
-  .row:hover .pin, .row:hover .close, .pin.on, .pin:focus-visible, .close:focus-visible, .row.gone .close { opacity: 1; }
-  .pin.on { color: var(--accent); }
-  .pin:hover, .close:hover { background: var(--hover); }
-  .pin svg, .close svg { width: 16px; height: 16px; }
+  .close { width: 24px; height: 24px; display: grid; place-items: center; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; opacity: 0; }
+  .row:hover .close, .close:focus-visible, .row.gone .close { opacity: 1; }
+  .close:hover { background: var(--hover); }
+  .close svg { width: 16px; height: 16px; }
   .row.gone .item { opacity: .55; }
-  @media (hover: none) { .pin, .close { opacity: 1; } }
+  @media (hover: none) { .close { opacity: 1; } }
 
   #detail { padding: 20px 24px 24px; }
   .d-top { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
@@ -298,19 +294,11 @@ let usageAt = 0;
 let filterState = null;
 let selectedId = null;
 let searchText = "";
-// Pinned session ids live on the server (/api/pins), so every browser and Chrome profile shares them.
-// Collapsed groups are kept per browser.
-let pins = new Set();
-let pinEdits = 0;  // bumped when a save starts and ends; a GET that overlapped a save is dropped
-let collapsed = { pinned: false, others: false };
 // Sessions closed with X: left out of the list and the counts, shown again only by search.
 let hidden = new Set();
 try { hidden = new Set(JSON.parse(localStorage.getItem("hidden_sessions") || "[]")); } catch (_) {}
 const X_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const UNDO_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>`;
-try { Object.assign(collapsed, JSON.parse(localStorage.getItem("list_collapsed") || "{}")); } catch (_) {}
-const PIN_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5M9 3h6l-1 6 4 4H6l4-4-1-6z"/></svg>`;
-const CHEVRON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>`;
 
 function ago(sec) {
   if (sec < 60) return sec + " 秒前";
@@ -380,7 +368,6 @@ function item(s) {
   const p = progressOf(s);
   const gone = hidden.has(s.session_id);
   const meta = [gone ? "已關閉" : "", s.title ? projectName(s.cwd) : "", s.branch, s.label, p.total ? `${p.done}/${p.total} 步` : ""].filter(Boolean).join(" · ");
-  const on = pins.has(s.session_id);
   return `<div class="row${gone ? " gone" : ""}"><button class="item${s.session_id === selectedId ? " sel" : ""}" onclick="selectSession('${esc(s.session_id)}')">` +
     `<span class="dot ${esc(s.state)}" title="${esc(STATE_TEXT[s.state] || s.state)}"></span>` +
     `<span class="proj">${esc(displayName(s))}</span><span class="age">${ago(s.age_seconds)}</span>` +
@@ -388,30 +375,11 @@ function item(s) {
     (s.context_tokens ? `<span class="ctx${s.compact ? " warn" : ""}" title="${s.compact ? "上下文偏大，建議 /compact" : "上下文大小"}">${ctxSize(s)}</span>` : "") +
     `${esc(meta)}</span>` +
     (s.context_tokens && s.context_window ? `<span class="bar"><i class="${s.compact ? "hot" : ""}" style="width:${Math.min(100, s.context_tokens * 100 / s.context_window)}%"></i></span>` : "") +
-    `</button><span class="acts"><button class="pin${on ? " on" : ""}" title="${on ? "取消釘選" : "釘選"}" onclick="togglePin('${esc(s.session_id)}')">${PIN_ICON}</button>` +
-    `<button class="close" title="${gone ? "還原到清單" : "從清單關閉，用搜尋可以找回"}" onclick="toggleHidden('${esc(s.session_id)}')">${gone ? UNDO_ICON : X_ICON}</button></span></div>`;
+    `</button><span class="acts"><button class="close" title="${gone ? "還原到清單" : "從清單關閉，用搜尋可以找回"}" onclick="toggleHidden('${esc(s.session_id)}')">${gone ? UNDO_ICON : X_ICON}</button></span></div>`;
 }
 
 function matches(s, q) {
   return [displayName(s), s.cwd, s.branch, s.label, s.session_id].some(v => String(v || "").toLowerCase().includes(q));
-}
-
-// Sessions not hidden in a collapsed group, pinned first.
-function visibleOf(list) {
-  const pinned = list.filter(s => pins.has(s.session_id));
-  if (!pinned.length) return list;
-  const others = list.filter(s => !pins.has(s.session_id));
-  return [...(collapsed.pinned ? [] : pinned), ...(collapsed.others ? [] : others)];
-}
-
-// With pins: two collapsible groups. Without pins: the plain list, as before.
-function listHtml(shown) {
-  const pinned = shown.filter(s => pins.has(s.session_id));
-  if (!pinned.length) return shown.map(item).join("");
-  const others = shown.filter(s => !pins.has(s.session_id));
-  const group = (key, title, arr) => arr.length ? `<button class="group-head${collapsed[key] ? " closed" : ""}" onclick="toggleGroup('${key}')">${CHEVRON}${title} · ${arr.length}</button>` +
-    (collapsed[key] ? "" : arr.map(item).join("")) : "";
-  return group("pinned", "已釘選", pinned) + group("others", "其他", others);
 }
 
 function donut(pct) {
@@ -601,10 +569,9 @@ function render() {
   const byState = filterState ? pool.filter(s => s.state === filterState) : pool;
   const list = q ? byState.filter(s => matches(s, q)) : byState;
   if (!list.some(s => s.session_id === selectedId)) {
-    const vis = visibleOf(list).length ? visibleOf(list) : list;
-    selectedId = (vis.find(s => s.state === "blocked") || vis[0] || {}).session_id ?? null;
+    selectedId = (list.find(s => s.state === "blocked") || list[0] || {}).session_id ?? null;
   }
-  document.getElementById("list").innerHTML = list.length ? listHtml(list)
+  document.getElementById("list").innerHTML = list.length ? list.map(item).join("")
     : q ? `<div class="empty">沒有符合「${esc(searchText.trim())}」的 session</div>`
     : currentTool === "codex" && !codexOpen ? `<div class="codex-off">⚠ Codex未開啟</div>`
     : `<div class="empty">目前沒有${filterState ? "「" + STATE_TEXT[filterState] + "」的" : " "}${TOOL_TEXT[currentTool]} session</div>`;
@@ -691,41 +658,9 @@ function selectSession(id) {
   render();
 }
 
-function togglePin(id) {
-  if (pins.has(id)) pins.delete(id); else pins.add(id);
-  savePins();
-  render();
-}
-
-async function savePins() {
-  pinEdits++;
-  try {
-    const res = await fetch("/api/pins", { method: "PUT", body: JSON.stringify([...pins]) });
-    pinEdits++;  // also drop a GET that started while this PUT was in flight
-    if (res.ok) try { localStorage.removeItem("pinned_sessions"); } catch (_) {}
-  } catch (_) {}
-}
-
-async function loadPins() {
-  const edits = pinEdits;
-  const ids = await (await fetch("/api/pins", { cache: "no-store" })).json();
-  if (edits !== pinEdits) return;
-  if (ids !== null) { pins = new Set(ids); return; }
-  // The server has no pins yet: move the ones this browser kept in localStorage before v1.6.0.
-  // A browser with nothing to move leaves the server empty, so another profile's pins can still move.
-  try { pins = new Set(JSON.parse(localStorage.getItem("pinned_sessions") || "[]")); } catch (_) {}
-  if (pins.size) savePins();
-}
-
 function toggleHidden(id) {
   if (hidden.has(id)) hidden.delete(id); else hidden.add(id);
   try { localStorage.setItem("hidden_sessions", JSON.stringify([...hidden])); } catch (_) {}
-  render();
-}
-
-function toggleGroup(key) {
-  collapsed[key] = !collapsed[key];
-  try { localStorage.setItem("list_collapsed", JSON.stringify(collapsed)); } catch (_) {}
   render();
 }
 
@@ -788,7 +723,6 @@ async function refresh() {
     lastList = await res.json();
     codexOpen = res.headers.get("X-Codex-Running") !== "false";
     document.getElementById("offline").hidden = true;
-    try { await loadPins(); } catch (_) {}
     if (Date.now() - usageAt > 30000) {
       usageAt = Date.now();
       try { lastUsage = await (await fetch("/api/usage", { cache: "no-store" })).json(); } catch (_) {}

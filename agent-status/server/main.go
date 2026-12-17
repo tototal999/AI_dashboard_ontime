@@ -359,7 +359,6 @@ func compactAdvised(tool string, tokens int) bool {
 }
 
 // mostContextFirst lists the sessions by context size, largest first; equal sizes keep their order.
-// The board puts pinned sessions above the rest itself.
 func mostContextFirst(sessions []Session) {
 	sort.SliceStable(sessions, func(i, j int) bool { return sessions[i].ContextTokens > sessions[j].ContextTokens })
 }
@@ -634,7 +633,7 @@ func fileExists(p string) bool {
 const mdViewCSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:"
 
 // docSandboxCSP gives a project's own page an origin of its own. Its scripts still run,
-// but they cannot read /api/status or another project's files, and cannot change the pins.
+// but they cannot read /api/status or another project's files.
 // The page also gets no localStorage, so a theme chosen inside it is not remembered.
 const docSandboxCSP = "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads allow-forms allow-modals"
 
@@ -763,7 +762,6 @@ func main() {
 		json.NewEncoder(w).Encode(sessions)
 	})
 	mux.HandleFunc("/doc/", docHandler(dir, codexHome))
-	mux.HandleFunc("/api/pins", pinsHandler(dir))
 	tasks := &taskLists{dir: dir, ps: runPowerShell, domain: os.Getenv("USERDOMAIN"), user: os.Getenv("USERNAME")}
 	mux.HandleFunc("/api/tasks", tasksHandler(tasks))
 	mux.HandleFunc("/api/tasks/hosts", tasksHostsHandler(tasks))

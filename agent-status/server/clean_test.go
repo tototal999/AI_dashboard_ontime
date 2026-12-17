@@ -33,14 +33,13 @@ func TestCleanOld(t *testing.T) {
 	put("claude-live.json", recent)
 	put("claude-live.json.lock", old) // a lock keeps the time it was created
 	put("claude-new.json.lock", recent)
-	put(pinsFile, old)
 	cleanOld(dir, now)
 	for _, c := range []struct {
 		name string
 		keep bool
 	}{
 		{"claude-old.json", false}, {"claude-old.json.lock", false}, {"claude-orphan.json.lock", false},
-		{"claude-live.json", true}, {"claude-live.json.lock", true}, {"claude-new.json.lock", true}, {pinsFile, true},
+		{"claude-live.json", true}, {"claude-live.json.lock", true}, {"claude-new.json.lock", true},
 	} {
 		exists := fileExists(filepath.Join(dir, c.name))
 		qa(t, fmt.Sprintf("%s 留下=%v", c.name, c.keep), exists == c.keep, exists)

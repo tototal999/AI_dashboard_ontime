@@ -41,7 +41,7 @@ func TestDocMarkdownView(t *testing.T) {
 }
 
 // A project's HTML or SVG must not run with the board's origin: its script could
-// read /api/status, other projects' files and rewrite the pins.
+// read /api/status and other projects' files.
 func TestDocSandbox(t *testing.T) {
 	statusDir, proj := t.TempDir(), t.TempDir()
 	mustWrite(t, filepath.Join(proj, "a.html"), "<script>1</script>")
