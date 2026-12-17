@@ -471,14 +471,15 @@ func TestSessionCompactAntigravity(t *testing.T) {
 	}
 }
 
-func TestCompactFirst(t *testing.T) {
-	in := []Session{{SessionID: "a"}, {SessionID: "b", Compact: true}, {SessionID: "c"}, {SessionID: "d", Compact: true}}
-	compactFirst(in)
+func TestMostContextFirst(t *testing.T) {
+	in := []Session{{SessionID: "a", ContextTokens: 50_000}, {SessionID: "b", ContextTokens: 260_000, Compact: true},
+		{SessionID: "c", ContextTokens: 280_000}, {SessionID: "d"}, {SessionID: "e", ContextTokens: 50_000}}
+	mostContextFirst(in)
 	got := []string{}
 	for _, s := range in {
 		got = append(got, s.SessionID)
 	}
-	want := "b d a c" // compacting sessions on top, each part keeps its order
+	want := "c b a e d" // most context first, equal sizes keep their order
 	status := "PASS"
 	if strings.Join(got, " ") != want {
 		status = "FAIL"

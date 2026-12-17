@@ -199,9 +199,10 @@
 <li><input checked="" disabled="" type="checkbox"> 29. Codex 沒開仍列出今天的 session → Codex 桌面版沒有可見視窗（含縮到系統匣）且沒有 CLI 時，Codex 分頁顯示「Codex未開啟」；<code>TestBoardSessions</code>、<code>TestCodexOpenIn</code> 改前編譯失敗、改後 PASS；正式環境系統匣狀態回 false，開視窗回 true 未實測</li>
 <li><input checked="" disabled="" type="checkbox"> 30. Codex 828K 的 session 在 100K（約 12%）就建議 <code>/compact</code> → Codex 門檻改 250K；<code>TestCompactAdvised</code> 改前 FAIL、改後 PASS；正式資料 491130（130K）不再提示（v1.13.3）</li>
 <li><input checked="" disabled="" type="checkbox"> 31. 卡片底部的線改成上下文佔比（原為任務進度，步數仍顯示在 meta 列），一般為文字色、超過 <code>/compact</code> 門檻為紅色 → 瀏覽器核對 Claude Code 9 張、Codex 1 張卡的線寬與 % 一致；紅色用假資料（260K / 258K）核對（v1.13.4）</li>
+<li><input checked="" disabled="" type="checkbox"> 32. 清單改成釘選在最上面、其餘依上下文 token 由多到少排（取代第 26 項「建議壓縮的排最前面」）→ <code>TestMostContextFirst</code> 改前 FAIL（b a c d e）、改後 PASS（c b a e d）；瀏覽器核對 Claude Code 9 張卡由 266K 遞減到 106K，暫時釘選 106K 那張時排在「已釘選」群（v1.13.5）</li>
 </ul>
 
-<footer class="doc-foot">原始檔 <code>todo.md</code> · 產生於 2026-12-17 16:57</footer></main>
+<footer class="doc-foot">原始檔 <code>todo.md</code> · 產生於 2026-12-17 17:14</footer></main>
   </div>
 <script>
 (function () {

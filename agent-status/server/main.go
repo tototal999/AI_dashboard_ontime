@@ -358,9 +358,10 @@ func compactAdvised(tool string, tokens int) bool {
 	return tokens >= 300_000
 }
 
-// compactFirst moves the sessions that should be compacted to the top; both parts keep their order.
-func compactFirst(sessions []Session) {
-	sort.SliceStable(sessions, func(i, j int) bool { return sessions[i].Compact && !sessions[j].Compact })
+// mostContextFirst lists the sessions by context size, largest first; equal sizes keep their order.
+// The board puts pinned sessions above the rest itself.
+func mostContextFirst(sessions []Session) {
+	sort.SliceStable(sessions, func(i, j int) bool { return sessions[i].ContextTokens > sessions[j].ContextTokens })
 }
 
 // contextWindow is the session's context window: what Codex records, else 1M for
@@ -758,7 +759,7 @@ func main() {
 				sessions[i].Git = cachedGitInfo(sessions[i].Cwd, time.Now())
 			}
 		}
-		compactFirst(sessions)
+		mostContextFirst(sessions)
 		json.NewEncoder(w).Encode(sessions)
 	})
 	mux.HandleFunc("/doc/", docHandler(dir, codexHome))
