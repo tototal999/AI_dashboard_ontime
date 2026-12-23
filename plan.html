@@ -150,7 +150,7 @@
 <p>待辦與驗證紀錄見 <code>todo.md</code>，安裝與使用見 <code>README.md</code>。</p>
 <h2 id="1-架構">1. 架構<a class="hash" href="#1-架構" aria-label="本段連結">#</a></h2>
 <ul>
-<li><code>agent-status\hook\agent_status_hook.py</code>：Claude Code 與 Codex 的 hook，每個事件把該 session 的狀態寫成一個檔案到 <code>%USERPROFILE%\.agent-status</code>（環境變數 <code>AGENT_STATUS_DIR</code> 可改）。平行的 <code>PostToolUse</code> 用 <code>msvcrt</code> 檔案鎖避免互相覆蓋。</li>
+<li><code>agent-status\hook\agent_status_hook.py</code>：Claude Code 與 Codex 的 hook，每個事件把該 session 的狀態寫成一個檔案到 <code>%USERPROFILE%\.agent-status</code>。hook 讀環境變數 <code>AGENT_STATUS_DIR</code> 可改目錄，但 server 不讀它（<code>todo.md</code> 第 10 項），所以實際上只能用預設目錄。平行的 <code>PostToolUse</code> 用 <code>msvcrt</code> 檔案鎖避免互相覆蓋。</li>
 <li><code>agent-status\hook\antigravity_status.py</code>：Antigravity 的狀態檔寫入器。</li>
 <li><code>agent-status\server</code>：Go 寫的 <code>AgentStatus.exe</code>，讀狀態檔並提供 <code>/api/status</code>、<code>/api/tasks</code>、<code>/api/usage</code>、<code>/doc/</code>。</li>
 <li><code>agent-status\server\web\index.html</code>：前端，內嵌在 exe 內，改了要重新 build。</li>
@@ -239,7 +239,7 @@
 <li>使用者訊息含「上Git」時才 commit、push、tag，三件一起做。</li>
 </ul>
 
-<footer class="doc-foot">原始檔 <code>plan.md</code> · 產生於 2026-12-23 11:57</footer></main>
+<footer class="doc-foot">原始檔 <code>plan.md</code> · 產生於 2026-12-23 11:59</footer></main>
   </div>
 <script>
 (function () {

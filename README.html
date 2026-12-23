@@ -144,29 +144,44 @@
 <body>
   <header class="topbar"><button type="button" class="toc-btn toc-show" id="tocShow" aria-controls="layout" aria-expanded="false" title="展開目錄" hidden>☰ 目錄</button><span class="doc-title">Agent Status</span><button type="button" class="theme-toggle" id="themeToggle" aria-label="切換為深色模式" title="切換為深色模式">深色</button></header>
   <div class="layout" id="layout">
-    <nav aria-label="文件目錄"><strong><span>文件目錄 <span class="toc-pos" id="tocPos" aria-live="off"></span></span><button type="button" class="toc-btn" id="tocHide" aria-controls="layout" aria-expanded="true" title="收起目錄">« 收起</button></strong><ol><li><div class="toc-item-row"><button type="button" class="toc-node-toggle" aria-controls="md2html-toc-children-0" aria-expanded="true" aria-label="收合「English」子目錄" title="收合子目錄">−</button><a href="#english">English</a></div><ol id="md2html-toc-children-0"><li><div class="toc-item-row"><a href="#overview">Overview</a></div></li><li><div class="toc-item-row"><a href="#how-it-works">How It Works</a></div></li><li><div class="toc-item-row"><a href="#requirements">Requirements</a></div></li><li><div class="toc-item-row"><a href="#quick-start">Quick Start</a></div></li><li><div class="toc-item-row"><a href="#configuration">Configuration</a></div></li><li><div class="toc-item-row"><a href="#testing">Testing</a></div></li><li><div class="toc-item-row"><a href="#status">Status</a></div></li><li><div class="toc-item-row"><a href="#license">License</a></div></li></ol></li><li><div class="toc-item-row"><button type="button" class="toc-node-toggle" aria-controls="md2html-toc-children-1" aria-expanded="true" aria-label="收合「中文」子目錄" title="收合子目錄">−</button><a href="#中文">中文</a></div><ol id="md2html-toc-children-1"><li><div class="toc-item-row"><a href="#運作方式">運作方式</a></div></li><li><div class="toc-item-row"><a href="#需求">需求</a></div></li><li><div class="toc-item-row"><a href="#快速開始">快速開始</a></div></li><li><div class="toc-item-row"><a href="#設定">設定</a></div></li><li><div class="toc-item-row"><a href="#測試">測試</a></div></li><li><div class="toc-item-row"><a href="#狀態與已知限制">狀態與已知限制</a></div></li><li><div class="toc-item-row"><a href="#授權">授權</a></div></li></ol></li></ol></nav>
-    <main><h1 id="agent-status">Agent Status</h1><p class="doc-meta"><span>約 5 分鐘</span><span>2 章</span><span>更新 2026-12-16</span></p>
+    <nav aria-label="文件目錄"><strong><span>文件目錄 <span class="toc-pos" id="tocPos" aria-live="off"></span></span><button type="button" class="toc-btn" id="tocHide" aria-controls="layout" aria-expanded="true" title="收起目錄">« 收起</button></strong><ol><li><div class="toc-item-row"><button type="button" class="toc-node-toggle" aria-controls="md2html-toc-children-0" aria-expanded="true" aria-label="收合「English」子目錄" title="收合子目錄">−</button><a href="#english">English</a></div><ol id="md2html-toc-children-0"><li><div class="toc-item-row"><a href="#overview">Overview</a></div></li><li><div class="toc-item-row"><a href="#how-it-works">How It Works</a></div></li><li><div class="toc-item-row"><a href="#requirements">Requirements</a></div></li><li><div class="toc-item-row"><a href="#quick-start">Quick Start</a></div></li><li><div class="toc-item-row"><a href="#hooks">Hooks</a></div></li><li><div class="toc-item-row"><a href="#configuration">Configuration</a></div></li><li><div class="toc-item-row"><a href="#testing">Testing</a></div></li><li><div class="toc-item-row"><a href="#status">Status</a></div></li><li><div class="toc-item-row"><a href="#license">License</a></div></li></ol></li><li><div class="toc-item-row"><button type="button" class="toc-node-toggle" aria-controls="md2html-toc-children-1" aria-expanded="true" aria-label="收合「中文」子目錄" title="收合子目錄">−</button><a href="#中文">中文</a></div><ol id="md2html-toc-children-1"><li><div class="toc-item-row"><a href="#運作方式">運作方式</a></div></li><li><div class="toc-item-row"><a href="#需求">需求</a></div></li><li><div class="toc-item-row"><a href="#快速開始">快速開始</a></div></li><li><div class="toc-item-row"><a href="#設定-hook">設定 hook</a></div></li><li><div class="toc-item-row"><a href="#設定">設定</a></div></li><li><div class="toc-item-row"><a href="#測試">測試</a></div></li><li><div class="toc-item-row"><a href="#狀態與已知限制">狀態與已知限制</a></div></li><li><div class="toc-item-row"><a href="#授權">授權</a></div></li></ol></li></ol></nav>
+    <main><h1 id="agent-status">Agent Status</h1><p class="doc-meta"><span>約 8 分鐘</span><span>2 章</span><span>更新 2026-12-23</span></p>
 <h2 id="english">English<a class="hash" href="#english" aria-label="本段連結">#</a></h2>
 <h3 id="overview">Overview<a class="hash" href="#overview" aria-label="本段連結">#</a></h3>
-<p>Agent Status is a local Windows dashboard that lists Claude Code, Codex, and Antigravity sessions in one browser tab, so you can see at a glance which session is waiting for you. It answers the question &quot;which of my sessions is waiting for me?&quot; in one place. It is a single-machine tool (Windows, the only machine that can scan the processes) and does not ask for cloud credentials.</p>
+<p>Agent Status is a local Windows dashboard that lists Claude Code, Codex, and Antigravity sessions in one browser tab, so you can see at a glance which session is waiting for you. It answers the question &quot;which of my sessions is waiting for me?&quot; in one place. It is a single-machine tool (Windows) and does not ask for cloud credentials.</p>
 <h3 id="how-it-works">How It Works<a class="hash" href="#how-it-works" aria-label="本段連結">#</a></h3>
-<p>A Go program (<code>agent-status</code>) periodically scans the Claude Code / Codex / Antigravity processes on the machine, reads session state and conversation history, and serves a local web page. The frontend polls <code>status.json</code> every few seconds and can also push notifications (ntfy / Slack / Discord) when a session starts waiting for input. Sessions can be grouped by project folder, hidden, or killed from the page.</p>
-<p>Codex counts as open only while the Codex desktop app has a visible window or a Codex CLI (<code>codex.exe</code>) is running. When Codex is closed or minimized to the system tray, the Codex tab lists no sessions and shows a &quot;Codex未開啟&quot; (Codex is not open) warning.</p>
+<p>Claude Code, Codex, and Antigravity run a small Python hook (<code>agent-status/hook/agent_status_hook.py</code>) on each event. The hook writes one status file per session to <code>%USERPROFILE%\.agent-status</code>. <code>AgentStatus.exe</code> (a Go program) reads those files and serves the dashboard at <a href="http://127.0.0.1:47100">http://127.0.0.1:47100</a>. The page polls <code>/api/status</code> every few seconds. Each card shows the state, the context size, and the step count; the line at the bottom of the card is the share of the context window used, and turns red past the <code>/compact</code> advice threshold (Codex 250K, others 300K). Sessions are listed by context size, largest first.</p>
+<p>Codex desktop cannot write the status folder from its sandbox, so Codex sessions are read from Codex&#39;s own databases and rollout logs instead of hooks. Codex counts as open only while the Codex desktop app has a visible window or a Codex CLI (<code>codex.exe</code>) is running. When Codex is closed or minimized to the system tray, the Codex tab lists no sessions and shows a &quot;Codex未開啟&quot; (Codex is not open) warning.</p>
+<p>The page also has a Win排程 tab that lists Windows scheduled tasks (outside <code>\Microsoft\</code>) and can start one. Tasks on other computers are listed from <code>%USERPROFILE%\.agent-status\remote-tasks.txt</code>, one <code>label=computer</code> per line.</p>
+<p>The dashboard accepts requests for the local host only. See <code>plan.md</code> for the design.</p>
 <h3 id="requirements">Requirements<a class="hash" href="#requirements" aria-label="本段連結">#</a></h3>
 <ul>
 <li>Windows</li>
-<li>Go (to build <code>agent-status</code>)</li>
-<li>Python 3 (for the launcher / supervisor scripts)</li>
+<li>Go (to build <code>AgentStatus.exe</code>)</li>
+<li>Python 3 (to run the hooks)</li>
 </ul>
 <h3 id="quick-start">Quick Start<a class="hash" href="#quick-start" aria-label="本段連結">#</a></h3>
-<pre><code class="language-powershell">cd &lt;your-local-path&gt;\AI_dashboard_ontime\agent-status
-go build -o agent-status.exe .
+<p>Build and start from PowerShell (not from Git Bash, or the Claude usage card cannot find <code>claude</code>):</p>
+<pre><code class="language-powershell">cd &lt;your-local-path&gt;\AI_dashboard_ontime\agent-status\server
+go build -ldflags &quot;-H windowsgui&quot; -o ..\AgentStatus.exe .
+Start-Process ..\AgentStatus.exe
 </code></pre>
-<p>Run the launcher script, then open the local dashboard in your browser (default <a href="http://127.0.0.1:8000">http://127.0.0.1:8000</a>). The scan interval and notification channels are configured in <code>agent-status/config.json</code> (see <code>config.example.json</code>).</p>
+<p>Then open <a href="http://127.0.0.1:47100">http://127.0.0.1:47100</a> in your browser.</p>
+<h3 id="hooks">Hooks<a class="hash" href="#hooks" aria-label="本段連結">#</a></h3>
+<ul>
+<li>Claude Code: merge <code>agent-status/install/claude-hooks.json</code> into the <code>hooks</code> of <code>~/.claude/settings.json</code>.</li>
+<li>Codex: <code>agent-status/install/codex-hooks.json</code> is the hook example for Codex.</li>
+<li>Antigravity: set <code>python antigravity_status.py &lt;event&gt;</code> in <code>~/.gemini/config/hooks.json</code>.</li>
+</ul>
+<p>The example files use <code>C:/app/AI_dashboard_ontime</code> as the project path. Change it to your own path.</p>
 <h3 id="configuration">Configuration<a class="hash" href="#configuration" aria-label="本段連結">#</a></h3>
-<p>See <code>agent-status/config.example.json</code> for the available settings (scan interval, notification webhook, hidden projects). Copy it to <code>config.json</code> and edit locally; do not commit your local configuration.</p>
+<p>There is no configuration file. The status folder is always <code>%USERPROFILE%\.agent-status</code>. The only setting is <code>remote-tasks.txt</code> in that folder, which lists other computers for the Win排程 tab.</p>
 <h3 id="testing">Testing<a class="hash" href="#testing" aria-label="本段連結">#</a></h3>
-<pre><code class="language-powershell">go test ./...
+<pre><code class="language-powershell">cd agent-status\server
+go test ./...
+cd ..\hook
+python test_hook.py
+python test_antigravity.py
 </code></pre>
 <h3 id="status">Status<a class="hash" href="#status" aria-label="本段連結">#</a></h3>
 <p>In development / internal use. Known limitations are listed in the Chinese section below.</p>
@@ -174,32 +189,47 @@ go build -o agent-status.exe .
 <p>MIT License. See <a href="LICENSE">LICENSE</a>.</p>
 <hr>
 <h2 id="中文">中文<a class="hash" href="#中文" aria-label="本段連結">#</a></h2>
-<p>Agent Status 是本機 Windows dashboard，把 Claude Code、Codex、Antigravity 的 session 集中列在一個瀏覽器分頁，讓你一眼看出哪個 session 正在等你。它回答「我的哪個 session 正在等我？」這個問題。單機工具（Windows，唯一能掃 process 的機器），不要求雲端憑證。</p>
+<p>Agent Status 是本機 Windows dashboard，把 Claude Code、Codex、Antigravity 的 session 集中列在一個瀏覽器分頁，讓你一眼看出哪個 session 正在等你。它回答「我的哪個 session 正在等我？」這個問題。單機工具（Windows），不要求雲端憑證。</p>
 <h3 id="運作方式">運作方式<a class="hash" href="#運作方式" aria-label="本段連結">#</a></h3>
-<p>Go 程式（<code>agent-status</code>）定期掃描本機 Claude Code／Codex／Antigravity process，讀取 session 狀態與對話紀錄，提供本機網頁。前端每隔幾秒輪詢 <code>status.json</code>，session 開始等待輸入時也可推送通知（ntfy／Slack／Discord）。Session 可依專案資料夾分組、隱藏，或從頁面結束。</p>
-<p>Codex 桌面版有可見視窗，或有 Codex CLI（<code>codex.exe</code>）在跑，才算 Codex 開啟。Codex 關閉或縮到系統匣時，Codex 分頁不列 session，改顯示「Codex未開啟」警示。</p>
+<p>Claude Code、Codex、Antigravity 每個事件都會執行一支小的 Python hook（<code>agent-status/hook/agent_status_hook.py</code>），hook 為每個 session 寫一個狀態檔到 <code>%USERPROFILE%\.agent-status</code>。<code>AgentStatus.exe</code>（Go 程式）讀這些檔案，在 <a href="http://127.0.0.1:47100">http://127.0.0.1:47100</a> 提供看板。前端每隔幾秒輪詢 <code>/api/status</code>。每張卡片顯示狀態、上下文大小與步數；卡片底部的線是上下文佔 window 的比例，超過 <code>/compact</code> 建議門檻（Codex 250K，其他 300K）轉紅。清單依上下文由大到小排列。</p>
+<p>Codex 桌面版在沙箱內寫不進狀態資料夾，所以 Codex 的 session 改讀 Codex 自己的資料庫與 rollout 紀錄，不靠 hook。Codex 桌面版有可見視窗，或有 Codex CLI（<code>codex.exe</code>）在跑，才算 Codex 開啟。Codex 關閉或縮到系統匣時，Codex 分頁不列 session，改顯示「Codex未開啟」警示。</p>
+<p>頁面另有 Win排程 分頁，列出 <code>\Microsoft\</code> 以外的 Windows 排程，可以立即執行其中一個。其他電腦的排程列在 <code>%USERPROFILE%\.agent-status\remote-tasks.txt</code>，每行一個 <code>標籤=電腦名稱</code>。</p>
+<p>看板只接受本機 Host 的請求。設計細節見 <code>plan.md</code>。</p>
 <h3 id="需求">需求<a class="hash" href="#需求" aria-label="本段連結">#</a></h3>
 <ul>
 <li>Windows</li>
-<li>Go（建置 <code>agent-status</code>）</li>
-<li>Python 3（launcher／supervisor 腳本）</li>
+<li>Go（建置 <code>AgentStatus.exe</code>）</li>
+<li>Python 3（執行 hook）</li>
 </ul>
 <h3 id="快速開始">快速開始<a class="hash" href="#快速開始" aria-label="本段連結">#</a></h3>
-<pre><code class="language-powershell">cd &lt;your-local-path&gt;\AI_dashboard_ontime\agent-status
-go build -o agent-status.exe .
+<p>用 PowerShell 建置並啟動（不要從 Git Bash 啟動，否則 Claude 用量卡會找不到 <code>claude</code>）：</p>
+<pre><code class="language-powershell">cd &lt;your-local-path&gt;\AI_dashboard_ontime\agent-status\server
+go build -ldflags &quot;-H windowsgui&quot; -o ..\AgentStatus.exe .
+Start-Process ..\AgentStatus.exe
 </code></pre>
-<p>執行 launcher 腳本後，在瀏覽器開啟本機 dashboard（預設 <a href="http://127.0.0.1:8000%EF%BC%89%E3%80%82%E6%8E%83%E6%8F%8F%E9%96%93%E9%9A%94%E8%88%87%E9%80%9A%E7%9F%A5%E7%AE%A1%E9%81%93%E5%9C%A8">http://127.0.0.1:8000）。掃描間隔與通知管道在</a> <code>agent-status/config.json</code> 設定（見 <code>config.example.json</code>）。</p>
+<p>接著在瀏覽器開啟 <a href="http://127.0.0.1:47100%E3%80%82">http://127.0.0.1:47100。</a></p>
+<h3 id="設定-hook">設定 hook<a class="hash" href="#設定-hook" aria-label="本段連結">#</a></h3>
+<ul>
+<li>Claude Code：把 <code>agent-status/install/claude-hooks.json</code> 合併進 <code>~/.claude/settings.json</code> 的 <code>hooks</code>。</li>
+<li>Codex：<code>agent-status/install/codex-hooks.json</code> 是 Codex 的 hook 範例。</li>
+<li>Antigravity：在 <code>~/.gemini/config/hooks.json</code> 設定 <code>python antigravity_status.py &lt;事件&gt;</code>。</li>
+</ul>
+<p>範例檔裡的專案路徑是 <code>C:/app/AI_dashboard_ontime</code>，請改成你自己的路徑。</p>
 <h3 id="設定">設定<a class="hash" href="#設定" aria-label="本段連結">#</a></h3>
-<p>可用設定見 <code>agent-status/config.example.json</code>（掃描間隔、通知 webhook、隱藏專案）。複製為 <code>config.json</code> 後在本機編輯；不要把本機設定 commit 進 repo。</p>
+<p>沒有設定檔。狀態資料夾固定是 <code>%USERPROFILE%\.agent-status</code>。唯一的設定是該資料夾內的 <code>remote-tasks.txt</code>，用來列出 Win排程 分頁要顯示的其他電腦。</p>
 <h3 id="測試">測試<a class="hash" href="#測試" aria-label="本段連結">#</a></h3>
-<pre><code class="language-powershell">go test ./...
+<pre><code class="language-powershell">cd agent-status\server
+go test ./...
+cd ..\hook
+python test_hook.py
+python test_antigravity.py
 </code></pre>
 <h3 id="狀態與已知限制">狀態與已知限制<a class="hash" href="#狀態與已知限制" aria-label="本段連結">#</a></h3>
 <p>開發中／內部使用。已知限制：僅支援 Windows；狀態判斷依賴各工具的本機檔案格式，格式變更時需同步更新。</p>
 <h3 id="授權">授權<a class="hash" href="#授權" aria-label="本段連結">#</a></h3>
 <p>MIT License，見 <a href="LICENSE">LICENSE</a>。</p>
 
-<footer class="doc-foot">原始檔 <code>README.md</code> · 產生於 2026-12-16 11:19</footer></main>
+<footer class="doc-foot">原始檔 <code>README.md</code> · 產生於 2026-12-23 11:59</footer></main>
   </div>
 <script>
 (function () {

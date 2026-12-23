@@ -6,7 +6,7 @@ AgentStatus 在一個本機網頁上列出 Claude Code、Codex、Antigravity 的
 
 ## 1. 架構
 
-- `agent-status\hook\agent_status_hook.py`：Claude Code 與 Codex 的 hook，每個事件把該 session 的狀態寫成一個檔案到 `%USERPROFILE%\.agent-status`（環境變數 `AGENT_STATUS_DIR` 可改）。平行的 `PostToolUse` 用 `msvcrt` 檔案鎖避免互相覆蓋。
+- `agent-status\hook\agent_status_hook.py`：Claude Code 與 Codex 的 hook，每個事件把該 session 的狀態寫成一個檔案到 `%USERPROFILE%\.agent-status`。hook 讀環境變數 `AGENT_STATUS_DIR` 可改目錄，但 server 不讀它（`todo.md` 第 10 項），所以實際上只能用預設目錄。平行的 `PostToolUse` 用 `msvcrt` 檔案鎖避免互相覆蓋。
 - `agent-status\hook\antigravity_status.py`：Antigravity 的狀態檔寫入器。
 - `agent-status\server`：Go 寫的 `AgentStatus.exe`，讀狀態檔並提供 `/api/status`、`/api/tasks`、`/api/usage`、`/doc/`。
 - `agent-status\server\web\index.html`：前端，內嵌在 exe 內，改了要重新 build。
