@@ -1,5 +1,7 @@
 # Agent Status
 
+在一個本機網頁上列出 Claude Code、Codex、Antigravity 的所有 session，讓使用者一眼看出哪個 session 正在等自己處理。
+
 ## English
 
 ### Overview
@@ -12,9 +14,15 @@ Claude Code, Codex, and Antigravity run a small Python hook (`agent-status/hook/
 
 Codex desktop cannot write the status folder from its sandbox, so Codex sessions are read from Codex's own databases and rollout logs instead of hooks. Codex counts as open only while the Codex desktop app has a visible window or a Codex CLI (`codex.exe`) is running. When Codex is closed or minimized to the system tray, the Codex tab lists no sessions and shows a "Codex未開啟" (Codex is not open) warning.
 
-The page also has a Win排程 tab that lists Windows scheduled tasks (outside `\Microsoft\`) and can start one. Tasks on other computers are listed from `%USERPROFILE%\.agent-status\remote-tasks.txt`, one `label=computer` per line.
+The tabs are in four groups: AI (Claude Code, Codex, Antigravity), LLM (Tars, hq-ai01), WIN (Win排程) and Code Search (EBS程式查詢). The number on a group is the sum of its tabs.
+
+The page also has a Win排程 tab that lists Windows scheduled tasks (outside `\Microsoft\`) and can start one. Tasks on other computers are listed from `%USERPROFILE%\.agent-status\remote-tasks.txt`, one `label=computer` per line. A task that writes `task-progress\<task name>.json` in the status folder also gets a progress table (see `plan.md`).
 
 The Tars tab shows whether the company LLM is alive. Its button asks the model one short question; only a real answer counts as alive.
+
+The hq-ai01 tab lists every model of the company model gateway and shows which ones respond. Its button asks each model one short question.
+
+The EBS程式查詢 tab finds a `SUNON*` program of the PROD database by name and shows what it does: the summary of its analysis report and the comment at the top of its source. Buttons limit the list to one type, such as PACKAGE or VIEW. It only reads.
 
 The dashboard accepts requests for the local host only. See `plan.md` for the design.
 
@@ -46,7 +54,7 @@ The example files use `C:/app/AI_dashboard_ontime` as the project path. Change i
 
 ### Configuration
 
-There is no configuration file. The status folder is always `%USERPROFILE%\.agent-status`. The settings are three files in that folder: `remote-tasks.txt`, which lists other computers for the Win排程 tab, and `tars.txt`, which holds the chat completions address and the model for the Tars tab (`url=...` and `model=...`, one per line). The third, `task-groups.txt`, groups the Win排程 list by purpose (`task name=group`, one per line).
+There is no configuration file. The status folder is always `%USERPROFILE%\.agent-status`. The settings are five files in that folder: `remote-tasks.txt`, which lists other computers for the Win排程 tab, and `tars.txt`, which holds the chat completions address and the model for the Tars tab (`url=...` and `model=...`, one per line). The third, `task-groups.txt`, groups the Win排程 list by purpose (`task name=group`, one per line). The fourth, `hq-ai01.txt`, holds the gateway address for the hq-ai01 tab (`url=...`, up to `/v1`). The fifth, `ebs-query.txt`, holds the full path of the snapshot query script for the EBS程式查詢 tab (`script=...`); that tab needs `python` on the PATH.
 
 ### Testing
 
@@ -78,9 +86,15 @@ Claude Code、Codex、Antigravity 每個事件都會執行一支小的 Python ho
 
 Codex 桌面版在沙箱內寫不進狀態資料夾，所以 Codex 的 session 改讀 Codex 自己的資料庫與 rollout 紀錄，不靠 hook。Codex 桌面版有可見視窗，或有 Codex CLI（`codex.exe`）在跑，才算 Codex 開啟。Codex 關閉或縮到系統匣時，Codex 分頁不列 session，改顯示「Codex未開啟」警示。
 
-頁面另有 Win排程 分頁，列出 `\Microsoft\` 以外的 Windows 排程，可以立即執行其中一個。其他電腦的排程列在 `%USERPROFILE%\.agent-status\remote-tasks.txt`，每行一個 `標籤=電腦名稱`。
+分頁分成四類：AI（Claude Code、Codex、Antigravity）、LLM（Tars、hq-ai01）、WIN（Win排程）、Code Search（EBS程式查詢）。分類上的數字是底下各分頁數字的加總。
+
+頁面另有 Win排程 分頁，列出 `\Microsoft\` 以外的 Windows 排程，可以立即執行其中一個。其他電腦的排程列在 `%USERPROFILE%\.agent-status\remote-tasks.txt`，每行一個 `標籤=電腦名稱`。排程若在狀態資料夾寫了 `task-progress\<排程名稱>.json`，詳情會多一張進度表（格式見 `plan.md`）。
 
 Tars 分頁顯示公司 LLM 是否活著。按「確認活著」會實際問模型一句話，有回答才算活著。
+
+hq-ai01 分頁列出公司模型閘道的每個模型，並顯示哪些有回應。按「全部確認」會對每個模型各問一句話。
+
+EBS程式查詢 分頁用程式名查 PROD 的 `SUNON*` 程式是做什麼的，顯示分析報告的摘要與原始碼開頭的說明註解。按鈕可以只列一種類型，例如 PACKAGE 或 VIEW。只查詢，不修改資料。
 
 看板只接受本機 Host 的請求。設計細節見 `plan.md`。
 
@@ -112,7 +126,7 @@ Start-Process ..\AgentStatus.exe
 
 ### 設定
 
-沒有設定檔。狀態資料夾固定是 `%USERPROFILE%\.agent-status`。設定是該資料夾內的三個檔案：`remote-tasks.txt` 列出 Win排程 分頁要顯示的其他電腦；`tars.txt` 寫 Tars 分頁的聊天介面網址與模型（`url=...`、`model=...` 各一行）；`task-groups.txt` 把 Win排程 清單依用途分組（每行 `排程名稱=用途`）。
+沒有設定檔。狀態資料夾固定是 `%USERPROFILE%\.agent-status`。設定是該資料夾內的五個檔案：`remote-tasks.txt` 列出 Win排程 分頁要顯示的其他電腦；`tars.txt` 寫 Tars 分頁的聊天介面網址與模型（`url=...`、`model=...` 各一行）；`task-groups.txt` 把 Win排程 清單依用途分組（每行 `排程名稱=用途`）；`hq-ai01.txt` 寫 hq-ai01 分頁的閘道網址（`url=...`，到 `/v1` 為止）；`ebs-query.txt` 寫 EBS程式查詢 分頁用的快照查詢程式完整路徑（`script=...`），這個分頁需要 PATH 裡有 `python`。
 
 ### 測試
 

@@ -769,6 +769,12 @@ func main() {
 	tars := &tarsBoard{dir: dir}
 	mux.HandleFunc("/api/tars", tars.status)
 	mux.HandleFunc("/api/tars/check", tars.check)
+	hqai := &hqaiBoard{dir: dir}
+	mux.HandleFunc("/api/hq-ai01", hqai.status)
+	mux.HandleFunc("/api/hq-ai01/check", hqai.check)
+	ebs := &ebsBoard{dir: dir, run: runEbsQuery}
+	mux.HandleFunc("/api/ebs", ebs.search)
+	mux.HandleFunc("/api/ebs/object", ebs.object)
 	codex := &codexLive{home: codexHome}
 	mux.HandleFunc("/api/usage", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")

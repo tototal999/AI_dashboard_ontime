@@ -66,7 +66,8 @@ func checkTars(c tarsConfig, timeout time.Duration) *TarsCheck {
 	return r
 }
 
-func askTars(c tarsConfig, timeout time.Duration) (string, error) {
+// postQuestion sends the short question and returns the HTTP status and the body.
+func postQuestion(c tarsConfig, timeout time.Duration) (int, []byte, error) {
 	body, _ := json.Marshal(map[string]any{
 		"model":      c.Model,
 		"messages":   []map[string]string{{"role": "user", "content": "請只回答這五個字：我還活著。"}},
@@ -77,22 +78,30 @@ func askTars(c tarsConfig, timeout time.Duration) (string, error) {
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.URL, bytes.NewReader(body))
 	if err != nil {
-		return "", err
+		return 0, nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer EMPTY")
 	req.Header.Set("User-Agent", "AgentStatus")
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return "", tarsError(err, timeout)
+		return 0, nil, tarsError(err, timeout)
 	}
 	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("閘道回覆 HTTP %d", res.StatusCode)
-	}
 	raw, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
 	if err != nil {
-		return "", tarsError(err, timeout)
+		return 0, nil, tarsError(err, timeout)
+	}
+	return res.StatusCode, raw, nil
+}
+
+func askTars(c tarsConfig, timeout time.Duration) (string, error) {
+	status, raw, err := postQuestion(c, timeout)
+	if err != nil {
+		return "", err
+	}
+	if status != http.StatusOK {
+		return "", fmt.Errorf("閘道回覆 HTTP %d", status)
 	}
 	var v struct {
 		Choices []struct {

@@ -145,7 +145,7 @@
   <header class="topbar"><button type="button" class="toc-btn toc-show" id="tocShow" aria-controls="layout" aria-expanded="false" title="展開目錄" hidden>☰ 目錄</button><span class="doc-title">待辦</span><button type="button" class="theme-toggle" id="themeToggle" aria-label="切換為深色模式" title="切換為深色模式">深色</button></header>
   <div class="layout" id="layout">
     <nav aria-label="文件目錄"><strong><span>文件目錄 <span class="toc-pos" id="tocPos" aria-live="off"></span></span><button type="button" class="toc-btn" id="tocHide" aria-controls="layout" aria-expanded="true" title="收起目錄">« 收起</button></strong><ol><li><div class="toc-item-row"><a href="#第一批正確性與資料外洩-已完成v111檔案鎖於-v120-commit">第一批（正確性與資料外洩）— 已完成（v1.1.1；檔案鎖於 v1.2.0 commit）</a></div></li><li><div class="toc-item-row"><a href="#之後輪到才展開">之後（輪到才展開）</a></div></li></ol></nav>
-    <main><h1 id="待辦">待辦</h1><p class="doc-meta"><span>約 6 分鐘</span><span>2 章</span><span>更新 2026-12-24</span></p>
+    <main><h1 id="待辦">待辦</h1><p class="doc-meta"><span>約 8 分鐘</span><span>2 章</span><span>更新 2026-12-24</span></p>
 <h2 id="第一批正確性與資料外洩-已完成v111檔案鎖於-v120-commit">第一批（正確性與資料外洩）— 已完成（v1.1.1；檔案鎖於 v1.2.0 commit）<a class="hash" href="#第一批正確性與資料外洩-已完成v111檔案鎖於-v120-commit" aria-label="本段連結">#</a></h2>
 <ul>
 <li>[x] 1. 看板檢查 Host 標頭 → <code>TestLocalOnly</code> 改前 5 筆 FAIL、改後 PASS；實機外來 Host 回 403</li>
@@ -209,8 +209,14 @@
 <li>[x] 33. 拿掉釘選功能（含 <code>/api/pins</code>、「已釘選／其他」群組），清單只依上下文 token 由多到少排 → <code>go test</code> PASS；<code>/api/pins</code> 回 404；瀏覽器 Antigravity 分頁依序 268K、76K、69K、4K，釘選鈕 0 個、無 console 錯誤；舊檔 <code>~\.agent-status\pinned_sessions.txt</code> 程式不再讀取（v1.14.0）</li>
 <li>[x] 34. Tars 頁簽：公司 LLM 狀態與「確認活著」按鈕，位址放 <code>tars.txt</code> → <code>TestReadTars</code>、<code>TestCheckTars</code>、<code>TestTarsHandlers</code> 全數 PASS；瀏覽器確認活著、沒有回應、未設定三種畫面</li>
 <li>[x] 35. Win排程依用途分組，按 + 展開、− 收起，對照放 <code>task-groups.txt</code> → <code>TestTaskGroups</code> 改前 4 項 FAIL、改後 PASS；瀏覽器確認展開、收起、搜尋、篩選、V: 分頁</li>
+<li>[x] 36. hq-ai01 頁簽：列出閘道每個模型的名稱與狀況，位址放 <code>hq-ai01.txt</code> → <code>TestReadHqai</code>、<code>TestCheckHqai</code>、<code>TestHqaiHandlers</code> 改前編譯失敗、改後 PASS；正式看板 1280 與 375 寬檢查通過，與閘道實際回應一致</li>
+<li>[x] 37. <code>LangGraph_DailyAnalyze</code> 詳情用表格顯示各 Type 的完成／全部與未完成原因，資料由 LangGraph 寫 <code>task-progress</code> → <code>TestTaskProgress</code> 改前編譯失敗、改後 PASS；預覽版 1280 與 375 寬、正式看板 1280 寬檢查通過，批次執行中數字會更新</li>
+<li>[x] 38. EBS程式查詢 頁簽：輸入程式名顯示 PROD 程式的功能摘要與開頭說明註解，<code>query.py</code> 路徑放 <code>ebs-query.txt</code> → <code>TestReadEbs</code>、<code>TestHeaderComment</code>、<code>TestEbsSearch</code>、<code>TestEbsObject</code> PASS；預覽版 1280 與 375 寬檢查通過，五種類型都用 PROD 快照查過；正式看板 API 查 <code>SUNONPOP0105_P</code> 正確</li>
+<li>[x] 39. EBS程式查詢 改版面，搜尋框自動轉大寫 → 正式看板輸入小寫 <code>sunonpop0105</code> 轉成大寫並列出 4 支</li>
+<li>[x] 40. EBS程式查詢 加類型按鈕，後端 <code>/api/ebs</code> 加 <code>type</code> → <code>TestEbsSearch</code> 改前 FAIL、改後 PASS；正式看板五種類型的支數與 PROD 快照一致</li>
+<li>[x] 41. 分頁上方加大分類 AI／LLM／WIN／Code Search，紅點數字加總；同一台電腦的 Win排程 分頁不會重複加入 → 正式看板四個分類的分頁與加總檢查 PASS；重複加入的成因未重現過</li>
 </ul>
-<footer class="doc-foot">原始檔 <code>todo.md</code> · 產生於 2026-12-24 09:39</footer></main>
+<footer class="doc-foot">原始檔 <code>todo.md</code> · 產生於 2026-12-24 15:46</footer></main>
   </div>
 <script>
 (function () {

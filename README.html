@@ -145,15 +145,19 @@
   <header class="topbar"><button type="button" class="toc-btn toc-show" id="tocShow" aria-controls="layout" aria-expanded="false" title="展開目錄" hidden>☰ 目錄</button><span class="doc-title">Agent Status</span><button type="button" class="theme-toggle" id="themeToggle" aria-label="切換為深色模式" title="切換為深色模式">深色</button></header>
   <div class="layout" id="layout">
     <nav aria-label="文件目錄"><strong><span>文件目錄 <span class="toc-pos" id="tocPos" aria-live="off"></span></span><button type="button" class="toc-btn" id="tocHide" aria-controls="layout" aria-expanded="true" title="收起目錄">« 收起</button></strong><ol><li><div class="toc-item-row"><button type="button" class="toc-node-toggle" aria-controls="md2html-toc-children-0" aria-expanded="true" aria-label="收合「English」子目錄" title="收合子目錄">−</button><a href="#english">English</a></div><ol id="md2html-toc-children-0"><li><div class="toc-item-row"><a href="#overview">Overview</a></div></li><li><div class="toc-item-row"><a href="#how-it-works">How It Works</a></div></li><li><div class="toc-item-row"><a href="#requirements">Requirements</a></div></li><li><div class="toc-item-row"><a href="#quick-start">Quick Start</a></div></li><li><div class="toc-item-row"><a href="#hooks">Hooks</a></div></li><li><div class="toc-item-row"><a href="#configuration">Configuration</a></div></li><li><div class="toc-item-row"><a href="#testing">Testing</a></div></li><li><div class="toc-item-row"><a href="#status">Status</a></div></li><li><div class="toc-item-row"><a href="#license">License</a></div></li></ol></li><li><div class="toc-item-row"><button type="button" class="toc-node-toggle" aria-controls="md2html-toc-children-1" aria-expanded="true" aria-label="收合「中文」子目錄" title="收合子目錄">−</button><a href="#中文">中文</a></div><ol id="md2html-toc-children-1"><li><div class="toc-item-row"><a href="#運作方式">運作方式</a></div></li><li><div class="toc-item-row"><a href="#需求">需求</a></div></li><li><div class="toc-item-row"><a href="#快速開始">快速開始</a></div></li><li><div class="toc-item-row"><a href="#設定-hook">設定 hook</a></div></li><li><div class="toc-item-row"><a href="#設定">設定</a></div></li><li><div class="toc-item-row"><a href="#測試">測試</a></div></li><li><div class="toc-item-row"><a href="#狀態與已知限制">狀態與已知限制</a></div></li><li><div class="toc-item-row"><a href="#授權">授權</a></div></li></ol></li></ol></nav>
-    <main><h1 id="agent-status">Agent Status</h1><p class="doc-meta"><span>約 9 分鐘</span><span>2 章</span><span>更新 2026-12-24</span></p>
+    <main><h1 id="agent-status">Agent Status</h1><p class="doc-meta"><span>約 11 分鐘</span><span>2 章</span><span>更新 2026-12-24</span></p>
+<p>在一個本機網頁上列出 Claude Code、Codex、Antigravity 的所有 session，讓使用者一眼看出哪個 session 正在等自己處理。</p>
 <h2 id="english">English<a class="hash" href="#english" aria-label="本段連結">#</a></h2>
 <h3 id="overview">Overview<a class="hash" href="#overview" aria-label="本段連結">#</a></h3>
 <p>Agent Status is a local Windows dashboard that lists Claude Code, Codex, and Antigravity sessions in one browser tab, so you can see at a glance which session is waiting for you. It answers the question &quot;which of my sessions is waiting for me?&quot; in one place. It is a single-machine tool (Windows) and does not ask for cloud credentials.</p>
 <h3 id="how-it-works">How It Works<a class="hash" href="#how-it-works" aria-label="本段連結">#</a></h3>
 <p>Claude Code, Codex, and Antigravity run a small Python hook (<code>agent-status/hook/agent_status_hook.py</code>) on each event. The hook writes one status file per session to <code>%USERPROFILE%\.agent-status</code>. <code>AgentStatus.exe</code> (a Go program) reads those files and serves the dashboard at http://127.0.0.1:47100. The page polls <code>/api/status</code> every few seconds. Each card shows the state, the context size, and the step count; the line at the bottom of the card is the share of the context window used, and turns red past the <code>/compact</code> advice threshold (Codex 250K, others 300K). Sessions are listed by context size, largest first.</p>
 <p>Codex desktop cannot write the status folder from its sandbox, so Codex sessions are read from Codex's own databases and rollout logs instead of hooks. Codex counts as open only while the Codex desktop app has a visible window or a Codex CLI (<code>codex.exe</code>) is running. When Codex is closed or minimized to the system tray, the Codex tab lists no sessions and shows a &quot;Codex未開啟&quot; (Codex is not open) warning.</p>
-<p>The page also has a Win排程 tab that lists Windows scheduled tasks (outside <code>\Microsoft\</code>) and can start one. Tasks on other computers are listed from <code>%USERPROFILE%\.agent-status\remote-tasks.txt</code>, one <code>label=computer</code> per line.</p>
+<p>The tabs are in four groups: AI (Claude Code, Codex, Antigravity), LLM (Tars, hq-ai01), WIN (Win排程) and Code Search (EBS程式查詢). The number on a group is the sum of its tabs.</p>
+<p>The page also has a Win排程 tab that lists Windows scheduled tasks (outside <code>\Microsoft\</code>) and can start one. Tasks on other computers are listed from <code>%USERPROFILE%\.agent-status\remote-tasks.txt</code>, one <code>label=computer</code> per line. A task that writes <code>task-progress\&lt;task name&gt;.json</code> in the status folder also gets a progress table (see <code>plan.md</code>).</p>
 <p>The Tars tab shows whether the company LLM is alive. Its button asks the model one short question; only a real answer counts as alive.</p>
+<p>The hq-ai01 tab lists every model of the company model gateway and shows which ones respond. Its button asks each model one short question.</p>
+<p>The EBS程式查詢 tab finds a <code>SUNON*</code> program of the PROD database by name and shows what it does: the summary of its analysis report and the comment at the top of its source. Buttons limit the list to one type, such as PACKAGE or VIEW. It only reads.</p>
 <p>The dashboard accepts requests for the local host only. See <code>plan.md</code> for the design.</p>
 <h3 id="requirements">Requirements<a class="hash" href="#requirements" aria-label="本段連結">#</a></h3>
 <ul>
@@ -176,7 +180,7 @@ Start-Process ..\AgentStatus.exe
 </ul>
 <p>The example files use <code>C:/app/AI_dashboard_ontime</code> as the project path. Change it to your own path.</p>
 <h3 id="configuration">Configuration<a class="hash" href="#configuration" aria-label="本段連結">#</a></h3>
-<p>There is no configuration file. The status folder is always <code>%USERPROFILE%\.agent-status</code>. The settings are three files in that folder: <code>remote-tasks.txt</code>, which lists other computers for the Win排程 tab, and <code>tars.txt</code>, which holds the chat completions address and the model for the Tars tab (<code>url=...</code> and <code>model=...</code>, one per line). The third, <code>task-groups.txt</code>, groups the Win排程 list by purpose (<code>task name=group</code>, one per line).</p>
+<p>There is no configuration file. The status folder is always <code>%USERPROFILE%\.agent-status</code>. The settings are five files in that folder: <code>remote-tasks.txt</code>, which lists other computers for the Win排程 tab, and <code>tars.txt</code>, which holds the chat completions address and the model for the Tars tab (<code>url=...</code> and <code>model=...</code>, one per line). The third, <code>task-groups.txt</code>, groups the Win排程 list by purpose (<code>task name=group</code>, one per line). The fourth, <code>hq-ai01.txt</code>, holds the gateway address for the hq-ai01 tab (<code>url=...</code>, up to <code>/v1</code>). The fifth, <code>ebs-query.txt</code>, holds the full path of the snapshot query script for the EBS程式查詢 tab (<code>script=...</code>); that tab needs <code>python</code> on the PATH.</p>
 <h3 id="testing">Testing<a class="hash" href="#testing" aria-label="本段連結">#</a></h3>
 <pre><code class="language-powershell">cd agent-status\server
 go test ./...
@@ -194,8 +198,11 @@ python test_antigravity.py
 <h3 id="運作方式">運作方式<a class="hash" href="#運作方式" aria-label="本段連結">#</a></h3>
 <p>Claude Code、Codex、Antigravity 每個事件都會執行一支小的 Python hook（<code>agent-status/hook/agent_status_hook.py</code>），hook 為每個 session 寫一個狀態檔到 <code>%USERPROFILE%\.agent-status</code>。<code>AgentStatus.exe</code>（Go 程式）讀這些檔案，在 http://127.0.0.1:47100 提供看板。前端每隔幾秒輪詢 <code>/api/status</code>。每張卡片顯示狀態、上下文大小與步數；卡片底部的線是上下文佔 window 的比例，超過 <code>/compact</code> 建議門檻（Codex 250K，其他 300K）轉紅。清單依上下文由大到小排列。</p>
 <p>Codex 桌面版在沙箱內寫不進狀態資料夾，所以 Codex 的 session 改讀 Codex 自己的資料庫與 rollout 紀錄，不靠 hook。Codex 桌面版有可見視窗，或有 Codex CLI（<code>codex.exe</code>）在跑，才算 Codex 開啟。Codex 關閉或縮到系統匣時，Codex 分頁不列 session，改顯示「Codex未開啟」警示。</p>
-<p>頁面另有 Win排程 分頁，列出 <code>\Microsoft\</code> 以外的 Windows 排程，可以立即執行其中一個。其他電腦的排程列在 <code>%USERPROFILE%\.agent-status\remote-tasks.txt</code>，每行一個 <code>標籤=電腦名稱</code>。</p>
+<p>分頁分成四類：AI（Claude Code、Codex、Antigravity）、LLM（Tars、hq-ai01）、WIN（Win排程）、Code Search（EBS程式查詢）。分類上的數字是底下各分頁數字的加總。</p>
+<p>頁面另有 Win排程 分頁，列出 <code>\Microsoft\</code> 以外的 Windows 排程，可以立即執行其中一個。其他電腦的排程列在 <code>%USERPROFILE%\.agent-status\remote-tasks.txt</code>，每行一個 <code>標籤=電腦名稱</code>。排程若在狀態資料夾寫了 <code>task-progress\&lt;排程名稱&gt;.json</code>，詳情會多一張進度表（格式見 <code>plan.md</code>）。</p>
 <p>Tars 分頁顯示公司 LLM 是否活著。按「確認活著」會實際問模型一句話，有回答才算活著。</p>
+<p>hq-ai01 分頁列出公司模型閘道的每個模型，並顯示哪些有回應。按「全部確認」會對每個模型各問一句話。</p>
+<p>EBS程式查詢 分頁用程式名查 PROD 的 <code>SUNON*</code> 程式是做什麼的，顯示分析報告的摘要與原始碼開頭的說明註解。按鈕可以只列一種類型，例如 PACKAGE 或 VIEW。只查詢，不修改資料。</p>
 <p>看板只接受本機 Host 的請求。設計細節見 <code>plan.md</code>。</p>
 <h3 id="需求">需求<a class="hash" href="#需求" aria-label="本段連結">#</a></h3>
 <ul>
@@ -218,7 +225,7 @@ Start-Process ..\AgentStatus.exe
 </ul>
 <p>範例檔裡的專案路徑是 <code>C:/app/AI_dashboard_ontime</code>，請改成你自己的路徑。</p>
 <h3 id="設定">設定<a class="hash" href="#設定" aria-label="本段連結">#</a></h3>
-<p>沒有設定檔。狀態資料夾固定是 <code>%USERPROFILE%\.agent-status</code>。設定是該資料夾內的三個檔案：<code>remote-tasks.txt</code> 列出 Win排程 分頁要顯示的其他電腦；<code>tars.txt</code> 寫 Tars 分頁的聊天介面網址與模型（<code>url=...</code>、<code>model=...</code> 各一行）；<code>task-groups.txt</code> 把 Win排程 清單依用途分組（每行 <code>排程名稱=用途</code>）。</p>
+<p>沒有設定檔。狀態資料夾固定是 <code>%USERPROFILE%\.agent-status</code>。設定是該資料夾內的五個檔案：<code>remote-tasks.txt</code> 列出 Win排程 分頁要顯示的其他電腦；<code>tars.txt</code> 寫 Tars 分頁的聊天介面網址與模型（<code>url=...</code>、<code>model=...</code> 各一行）；<code>task-groups.txt</code> 把 Win排程 清單依用途分組（每行 <code>排程名稱=用途</code>）；<code>hq-ai01.txt</code> 寫 hq-ai01 分頁的閘道網址（<code>url=...</code>，到 <code>/v1</code> 為止）；<code>ebs-query.txt</code> 寫 EBS程式查詢 分頁用的快照查詢程式完整路徑（<code>script=...</code>），這個分頁需要 PATH 裡有 <code>python</code>。</p>
 <h3 id="測試">測試<a class="hash" href="#測試" aria-label="本段連結">#</a></h3>
 <pre><code class="language-powershell">cd agent-status\server
 go test ./...
@@ -230,7 +237,7 @@ python test_antigravity.py
 <p>開發中／內部使用。已知限制：僅支援 Windows；狀態判斷依賴各工具的本機檔案格式，格式變更時需同步更新。</p>
 <h3 id="授權">授權<a class="hash" href="#授權" aria-label="本段連結">#</a></h3>
 <p>MIT License，見 <a href="LICENSE">LICENSE</a>。</p>
-<footer class="doc-foot">原始檔 <code>README.md</code> · 產生於 2026-12-24 09:39</footer></main>
+<footer class="doc-foot">原始檔 <code>README.md</code> · 產生於 2026-12-24 15:46</footer></main>
   </div>
 <script>
 (function () {

@@ -1,0 +1,119 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestReadEbs(t *testing.T) {
+	dir := t.TempDir()
+	if got := readEbs(dir); got != "" {
+		t.Errorf("no file: got %q", got)
+	}
+	os.WriteFile(filepath.Join(dir, "ebs-query.txt"), []byte("\xef\xbb\xbfscript = C:\\x y\\query.py\r\n"), 0o644)
+	if got := readEbs(dir); got != `C:\x y\query.py` {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestHeaderComment(t *testing.T) {
+	for _, c := range []struct{ name, src, want string }{
+		{"block", "PROCEDURE X (A OUT NUMBER) /* one line */\nIS\n   /*=====\n   program name: x\n     detail\n   -------\n   modified by : jim\n   =====*/\nBEGIN", "program name: x\n  detail\n\nmodified by : jim"},
+		{"hint is not a comment", "SELECT /*+ parallel(a\nb\nc\nd) */ 1", ""},
+		{"dashes", "PROCEDURE X IS\n-- daily job\n-- for PO\nBEGIN\n-- later", "daily job\nfor PO"},
+		{"none", "PROCEDURE X IS\nBEGIN\nNULL;\nEND;", ""},
+		{"disabled code", "SELECT A\n/* CASE\n WHEN B\n THEN C\nEND */\nFROM T", ""},
+		{"note inside the code", "TRIGGER X\nBEGIN\n-- update the total\nNULL;", ""},
+		{"block far below", "PROCEDURE X IS\n" + strings.Repeat("NULL;\n", 100) + "/*\na\nb\nc\n*/", ""},
+		{"cut off", "/*\na\nb\nc", "a\nb\nc\n…"},
+	} {
+		if got := headerComment(c.src); got != c.want {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// fakeEbs answers like query.py and counts how often the object list is read.
+func fakeEbs(t *testing.T, lists *int) *ebsBoard {
+	t.Helper()
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "ebs-query.txt"), []byte("script=q.py"), 0o644)
+	return &ebsBoard{dir: dir, run: func(script, db, sql string) (*ebsRows, error) {
+		switch {
+		case script != "q.py":
+			t.Errorf("script %q", script)
+		case strings.Contains(sql, "all_objects"):
+			*lists++
+			return &ebsRows{Synced: "2026-12-24 12:31:09", Rows: [][]any{
+				{"SUNONPOP0105_1_P", "PROCEDURE", "VALID", "2026-08-11 11:43:59"},
+				{"SUNONPOP0105_P", "PROCEDURE", "VALID", "2026-08-11 11:45:31"},
+				{"SUNON_A_SUNONPOP0105_P", "PROCEDURE", "INVALID", ""},
+				{"SUNON_X_V", "VIEW", "VALID", "2026-08-11 11:45:31"},
+			}}, nil
+		case db == "analysis" && strings.Contains(sql, "SUNONPOP0105_P'"):
+			return &ebsRows{Rows: [][]any{{"2026-09-27 19:47:59", float64(1), "同步採購單", nil}}}, nil
+		case db == "analysis":
+			return &ebsRows{Rows: [][]any{}}, nil
+		case db == "prod":
+			return &ebsRows{Rows: [][]any{{"PROCEDURE", "PROCEDURE X IS\n"}, {"PROCEDURE", "/*\na\nb\nc\n*/\n"}}}, nil
+		}
+		return nil, errors.New("unexpected " + sql)
+	}}
+}
+
+func getEbs(h http.HandlerFunc, url string, v any) int {
+	w := httptest.NewRecorder()
+	h(w, httptest.NewRequest("GET", url, nil))
+	json.Unmarshal(w.Body.Bytes(), v)
+	return w.Code
+}
+
+func TestEbsSearch(t *testing.T) {
+	lists := 0
+	b := fakeEbs(t, &lists)
+	var got ebsList
+	getEbs(b.search, "/api/ebs?q=sunonpop0105_p", &got)
+	if !got.Configured || got.Total != 2 || got.Items[0].Name != "SUNONPOP0105_P" || got.Items[1].Status != "INVALID" {
+		t.Errorf("exact name must come first: %+v", got)
+	}
+	getEbs(b.search, "/api/ebs?q=0105", &got)
+	if got.Total != 3 || lists != 1 {
+		t.Errorf("total %d, list read %d times, want 3 and 1", got.Total, lists)
+	}
+	for query, want := range map[string]int{"q=0105&type=PROCEDURE": 3, "q=0105&type=VIEW": 0, "type=VIEW": 1, "q=": 0} {
+		if getEbs(b.search, "/api/ebs?"+query, &got); got.Total != want {
+			t.Errorf("%s: total %d, want %d", query, got.Total, want)
+		}
+	}
+	var none ebsList
+	getEbs((&ebsBoard{dir: t.TempDir()}).search, "/api/ebs?q=x", &none)
+	if none.Configured {
+		t.Error("configured without ebs-query.txt")
+	}
+}
+
+func TestEbsObject(t *testing.T) {
+	lists := 0
+	b := fakeEbs(t, &lists)
+	var got ebsDetail
+	getEbs(b.object, "/api/ebs/object?name=SUNONPOP0105_P&type=PROCEDURE", &got)
+	if got.Report == nil || !got.Report.Current || got.Report.Summary != "同步採購單" || got.Header != "a\nb\nc" {
+		t.Errorf("got %+v %+v", got, got.Report)
+	}
+	var none ebsDetail
+	getEbs(b.object, "/api/ebs/object?name=SUNONPOP0105_1_P&type=PROCEDURE", &none)
+	if none.Report != nil {
+		t.Errorf("report without a row: %+v", none.Report)
+	}
+	for _, u := range []string{"name=X'%20OR%201=1&type=PROCEDURE", "name=SUNONX&type=TABLE", "name=&type=VIEW"} {
+		if code := getEbs(b.object, "/api/ebs/object?"+u, &got); code != http.StatusBadRequest {
+			t.Errorf("%s: HTTP %d, want 400", u, code)
+		}
+	}
+}

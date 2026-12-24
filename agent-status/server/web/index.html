@@ -72,8 +72,13 @@
   .icon-btn.spinning svg { animation: spin .6s linear; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
+  .cats { display: flex; gap: 28px; }
+  .cats button { height: 36px; display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font-size: 16px; white-space: nowrap; cursor: pointer; }
+  .cats button:hover { color: var(--text); }
+  .cats button.active { border-bottom-color: var(--orange); color: var(--text); font-weight: 600; }
+  .seg-row { order: 3; width: 100%; }
   .seg { display: inline-flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
-  .seg button { border: 0; background: transparent; color: var(--muted); height: 32px; padding: 0 16px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+  .seg button { border: 0; background: transparent; color: var(--muted); height: 32px; padding: 0 12px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
   .seg button:hover { color: var(--text); }
   .seg button.active { background: var(--accent); color: var(--bg); font-weight: 500; }
   .count { min-width: 20px; padding: 0 8px; border-radius: 10px; font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; color: #fff; background: var(--d-blocked); font-variant-numeric: tabular-nums; }
@@ -165,6 +170,39 @@
   .goal { margin-top: 16px; padding: 12px 16px; border-radius: 12px; background: var(--surface2); }
   .label { font-size: 12px; color: var(--muted); font-weight: 500; }
   .goal .val { font-size: 14px; font-weight: 500; }
+  .prog { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; font-weight: 400; }
+  .prog th { text-align: left; color: var(--muted); font-size: 12px; font-weight: 500; }
+  .prog th, .prog td { padding: 6px 12px 6px 0; border-bottom: 1px solid var(--border); vertical-align: top; overflow-wrap: anywhere; }
+  .prog .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .prog .bad { color: var(--d-blocked); font-weight: 600; }
+  .prog tr > :first-child { min-width: 96px; }
+  .goal:has(> .prog) { overflow-x: auto; }
+  .prog button { border: 0; padding: 0; background: none; color: var(--link); cursor: pointer; white-space: nowrap; }
+
+  /* EBS程式查詢 */
+  .types { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 16px 8px; }
+  .types button { height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text2); font-size: 12px; cursor: pointer; }
+  .types button:hover { background: var(--hover); }
+  .types button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--bg); }
+  .p-item { width: 100%; display: flex; align-items: baseline; gap: 12px; padding: 8px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font-size: 13px; text-align: left; cursor: pointer; }
+  .p-item:hover { background: var(--hover); }
+  .p-item.sel { background: var(--sel); box-shadow: inset 3px 0 0 var(--orange); }
+  .p-item .nm { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .p-item .ty { flex: none; color: var(--muted); font-size: 12px; }
+  .p-item .ty.bad { color: var(--d-blocked); font-weight: 600; }
+  .p-head h2 { margin: 0; font-size: 24px; font-weight: 600; line-height: 1.3; color: var(--accent); overflow-wrap: anywhere; }
+  .p-facts { display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 16px 0 0; }
+  .p-facts dt { color: var(--muted); font-size: 12px; }
+  .p-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .p-facts dd.bad { color: var(--d-blocked); font-weight: 600; }
+  .p-sec { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
+  .p-sec h3 { margin: 0; font-size: 14px; font-weight: 600; }
+  .p-sec .from { margin-left: 12px; color: var(--muted); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
+  .p-text { max-width: 92ch; margin: 8px 0 0; font-size: 15px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .p-text.none { color: var(--muted); font-size: 14px; }
+  .p-text code { padding: 1px 4px; border-radius: 4px; background: var(--surface2); font: 13px Consolas, "Cascadia Mono", monospace; }
+  .p-warn { margin: 12px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--c-waiting); font-size: 13px; }
+  .p-src { margin: 12px 0 0; padding: 16px; border-radius: 8px; background: var(--surface2); font: 13px/1.7 Consolas, "Cascadia Mono", "Microsoft JhengHei", monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
   .goal .val.none { color: var(--muted); font-weight: 400; font-size: 13px; }
 
   .docs { margin-top: 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
@@ -211,7 +249,7 @@
   @media (max-width: 640px) {
     header { padding: 16px 16px 4px; gap: 12px; }
     .updated { display: none; }
-    .seg { order: 3; width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+    .seg { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
     .seg button { flex: 1 1 auto; justify-content: center; padding: 0 8px; white-space: nowrap; }
     main { padding: 12px 16px 32px; }
     .stats { grid-template-columns: repeat(2, 1fr); gap: 12px; }
@@ -227,19 +265,28 @@
 <aside>
   <div class="brand"><h1><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 18V10M10 18V6M16 18v-5M22 18H2"/></svg></span>Agent Status</h1></div>
   <div class="panel-head"><h2>Session 清單</h2><span class="sub" id="list-sub"></span><button class="clear" id="clear-filter" onclick="toggleFilter(filterState)" hidden>清除篩選</button></div>
-  <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="search" type="search" placeholder="搜尋名稱、路徑、分支" autocomplete="off" oninput="searchText = this.value; render()"></div>
+  <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="search" type="search" placeholder="搜尋名稱、路徑、分支" autocomplete="off" oninput="if (isEbs()) typeEbs(this.value); else { searchText = this.value; render(); }"></div>
+  <div class="types" id="types" hidden></div>
   <div id="list"></div>
   <div class="resizer" id="resizer" title="拖拉調整寬度，雙擊還原"></div>
 </aside>
 <div class="content">
 <header>
-  <nav class="seg">
+  <div class="cats">
+    <button data-cat="ai" onclick="selectCat('ai')">AI<span class="count" hidden></span><span class="cmp-star" title="有 session 建議 /compact" hidden>*</span></button>
+    <button data-cat="llm" onclick="selectCat('llm')">LLM<span class="count" hidden></span></button>
+    <button data-cat="win" onclick="selectCat('win')">WIN<span class="count" hidden></span></button>
+    <button data-cat="app" onclick="selectCat('app')">Code Search</button>
+  </div>
+  <div class="seg-row"><nav class="seg">
     <button data-tool="claude" onclick="selectTool('claude')">Claude Code<span class="count" id="todo-claude" hidden></span><span class="cmp-star" id="cmp-claude" hidden>*</span></button>
     <button data-tool="codex" onclick="selectTool('codex')">Codex<span class="count" id="todo-codex" hidden></span><span class="cmp-star" id="cmp-codex" hidden>*</span></button>
     <button data-tool="antigravity" onclick="selectTool('antigravity')">Antigravity<span class="count" id="todo-antigravity" hidden></span><span class="cmp-star" id="cmp-antigravity" hidden>*</span></button>
     <button data-tool="tasks" onclick="selectTool('tasks')">Win排程<span class="count" id="todo-tasks" hidden></span></button>
     <button data-tool="tars" onclick="selectTool('tars')">Tars<span class="count" id="todo-tars" hidden></span></button>
-  </nav>
+    <button data-tool="hq-ai01" onclick="selectTool('hq-ai01')">hq-ai01<span class="count" id="todo-hq-ai01" hidden></span></button>
+    <button data-tool="ebs" onclick="selectTool('ebs')">EBS程式查詢</button>
+  </nav></div>
   <span class="updated" id="updated"></span>
   <button class="icon-btn" id="refresh-btn" title="立即重新取得資料" onclick="manualRefresh()">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
@@ -273,7 +320,7 @@ const STATE_TEXT = { blocked: "卡住等人", waiting: "等你下一步", runnin
 const TOOL_TEXT = { claude: "Claude Code", codex: "Codex", antigravity: "Antigravity" };
 
 let currentTool = "claude";
-try { const t = localStorage.getItem("agent_tool"); if (t in TOOL_TEXT || t === "tasks" || t === "tars" || String(t).startsWith("tasks:")) currentTool = t; } catch (_) {}
+try { const t = localStorage.getItem("agent_tool"); if (t in TOOL_TEXT || t === "tasks" || t === "tars" || t === "hq-ai01" || t === "ebs" || String(t).startsWith("tasks:")) currentTool = t; } catch (_) {}
 // Win排程 tab: scheduled tasks outside \Microsoft\, from /api/tasks. Their state uses the same four keys.
 const TASK_TEXT = { blocked: "上次失敗", waiting: "正常", running: "執行中", stale: "已停用" };
 // Other computers from remote-tasks.txt get a tab each, "tasks:<label>"; tasksBy is keyed by label, "" = this one.
@@ -286,6 +333,8 @@ let taskNote = null;  // { id, text } after 立即執行
 // Task groups opened with +, by name; the others stay closed.
 let openGroups = new Set();
 try { openGroups = new Set(JSON.parse(localStorage.getItem("open_task_groups") || "[]")); } catch (_) {}
+// Progress table rows whose unfinished list is open, as "task id|type".
+const openProgress = new Set();
 const isTasks = () => currentTool === "tasks" || currentTool.startsWith("tasks:");
 const taskHost = () => currentTool.startsWith("tasks:") ? currentTool.slice(6) : "";
 // "電腦：HQ-XOAH-P37 · IP 10.1.2.3" for the current remote tab; the IP is left out when the name does not resolve.
@@ -299,6 +348,21 @@ let tars = null;
 let tarsAsking = false;
 let tarsNote = "";  // why the check itself could not run
 const isTars = () => currentTool === "tars";
+// hq-ai01 tab: every model of the company gateway, from /api/hq-ai01. Same 5 minute rule as Tars.
+let hqai = null;
+let hqaiAsking = false;
+let hqaiNote = "";
+let selectedModel = null;
+const isHqai = () => currentTool === "hq-ai01";
+// EBS程式查詢 tab: SUNON* programs of PROD, from /api/ebs (names) and /api/ebs/object (one program).
+let ebsText = "";
+let ebsType = "";      // the type button that is on; "" = all types
+let ebsFound = null;   // the last answer of /api/ebs
+let ebsPicked = null;  // the selected item of ebsFound
+let ebsInfo = null;    // its /api/ebs/object answer; { error } when that failed
+let ebsTimer = 0;
+let ebsAsk = 0;        // number of the newest request, so that a late answer to an older one is dropped
+const isEbs = () => currentTool === "ebs";
 const tasksUrl = h =>"/api/tasks" + (h ? "?host=" + encodeURIComponent(h) : "");
 function stateText(k) { return (isTasks() ? TASK_TEXT : STATE_TEXT)[k] || k; }
 let lastList = [];
@@ -503,6 +567,33 @@ function toggleGroup(name) {
   render();
 }
 
+function toggleProgress(key) {
+  if (openProgress.has(key)) openProgress.delete(key); else openProgress.add(key);
+  render();
+}
+
+// What the task wrote about its own work: finished / all per type, and on request the unfinished ones with the reason.
+function progressTable(t) {
+  const p = t.progress;
+  if (!p || !Array.isArray(p.rows)) return "";
+  const rank = { "失敗": 0, "排除": 1, "等待": 2 };
+  const n = (row, state) => row.pending.filter(x => x.state === state).length;
+  const sum = f => p.rows.reduce((a, row) => a + f(row), 0);
+  const cells = (name, done, all, bad, skip, wait, last) => `<tr><td>${name}</td><td class="n">${done.toLocaleString("en-US")} / ${all.toLocaleString("en-US")}</td>` +
+    `<td class="n">${all ? Math.floor(done * 1000 / all) / 10 : 100}%</td><td class="n${bad ? " bad" : ""}">${bad}</td><td class="n">${skip}</td><td class="n">${wait}</td><td>${last}</td></tr>`;
+  const body = p.rows.map(row => {
+    const key = t.id + "|" + row.type;
+    return cells(esc(row.type) + (row.note ? `<br><span class="d-meta">${esc(row.note)}</span>` : ""), row.done, row.all, n(row, "失敗"), n(row, "排除"), n(row, "等待"),
+      row.pending.length ? `<button onclick="${esc("toggleProgress(" + JSON.stringify(key) + ")")}">${openProgress.has(key) ? "收起" : "看清單"}</button>` : "");
+  }).join("");
+  const lists = p.rows.filter(row => row.pending.length && openProgress.has(t.id + "|" + row.type)).map(row =>
+    `<div class="goal"><div class="label">${esc(row.type)} 未完成 ${row.pending.length} 支</div><table class="prog"><tr><th>名稱</th><th>狀態</th><th>原因</th></tr>` +
+    row.pending.slice().sort((a, b) => rank[a.state] - rank[b.state]).map(x =>
+      `<tr><td>${esc(x.name)}</td><td${x.state === "失敗" ? ' class="bad"' : ""} style="white-space:nowrap">${esc(x.state)}</td><td>${esc(x.reason || "還沒輪到")}</td></tr>`).join("") + `</table></div>`).join("");
+  return `<div class="goal"><div class="label">分析進度 · ${when(p.at)} 更新</div><table class="prog"><tr><th>Type</th><th class="n">完成 / 全部</th><th class="n">比例</th><th class="n">失敗</th><th class="n">排除</th><th class="n">等待</th><th>未完成</th></tr>` +
+    body + cells("合計", sum(row => row.done), sum(row => row.all), sum(row => n(row, "失敗")), sum(row => n(row, "排除")), sum(row => n(row, "等待")), "") + `</table></div>` + lists;
+}
+
 function taskDetail(t) {
   if (!t) return `<div class="empty">左邊沒有排程可以顯示</div>`;
   const field = (label, val, none) => `<div class="goal"><div class="label">${label}</div><div class="val${none ? " none" : ""}">${val}</div></div>`;
@@ -514,6 +605,7 @@ function taskDetail(t) {
     `<button class="next-btn" id="run-btn" title="${canRun ? "立即執行這個排程" : "執行中或已停用的排程不能立即執行"}" onclick="runTask(${esc(JSON.stringify(t.id))})"${canRun ? "" : " disabled"}>` +
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M7 5l12 7-12 7z"/></svg>立即執行</button></div>` +
     field("說明", t.description ? esc(t.description) : "沒有說明", !t.description) +
+    progressTable(t) +
     field("上次執行", t.last_run ? `${when(t.last_run)} · ${esc(t.result_text)}` : "從未執行", !t.last_run) +
     field("下次執行", t.next_run ? when(t.next_run) : "沒有排定", !t.next_run) +
     field("執行的程式", `<span style="font-family:Consolas, 'Cascadia Mono', monospace;white-space:pre-wrap;word-break:break-all">${esc(t.action)}</span>`, false);
@@ -593,6 +685,162 @@ async function openTars() {
   if (isTars() && tars.configured && (!tars.last || Date.now() / 1000 - tars.last.at > 300)) checkTars();
 }
 
+function renderHqai() {
+  const last = hqai && hqai.last, models = (last && last.models) || [];
+  const age = last ? ago(Math.max(0, Math.round(Date.now() / 1000 - last.at))) : "";
+  const stateOf = m => hqaiAsking ? "running" : m.alive ? "waiting" : "blocked";
+  if (!models.some(m => m.id === selectedModel)) selectedModel = models.length ? models[0].id : null;
+  document.getElementById("list").innerHTML = models.map(m => `<div class="row"><button class="item${m.id === selectedModel ? " sel" : ""}" onclick="selectModel(${esc(JSON.stringify(m.id))})">` +
+    `<span class="dot ${stateOf(m)}" title="${TARS_TEXT[stateOf(m)]}"></span><span class="proj">${esc(m.id)}</span><span class="age">${age}</span>` +
+    `<span class="meta">${TARS_TEXT[stateOf(m)]}${!hqaiAsking && m.alive ? " · " + m.ms + " ms" : ""}</span></button></div>`).join("") ||
+    `<div class="empty">${hqaiAsking || !hqai ? "正在讀取模型清單" : "沒有模型清單"}</div>`;
+  document.getElementById("list-sub").textContent = models.length ? `${models.filter(m => m.alive).length} / ${models.length} 活著` : "";
+  document.getElementById("clear-filter").hidden = true;
+  document.getElementById("usage").hidden = true;
+  const el = document.getElementById("detail");
+  if (!hqai) { el.innerHTML = `<div class="empty">正在讀取 hq-ai01 設定</div>`; return; }
+  if (!hqai.configured) {
+    el.innerHTML = `<div class="empty">沒有設定 hq-ai01 位址。在 %USERPROFILE%\\.agent-status\\hq-ai01.txt 寫一行：url=閘道網址（到 /v1 為止）</div>`;
+    return;
+  }
+  const field = (label, val, none) => `<div class="goal"><div class="label">${label}</div><div class="val${none ? " none" : ""}">${val}</div></div>`;
+  const m = models.find(x => x.id === selectedModel);
+  const st = m ? stateOf(m) : hqaiAsking ? "running" : last ? "blocked" : "stale";
+  el.innerHTML = `<div class="d-top"><div style="flex:1 1 220px;min-width:0"><h2>${esc(m ? m.id : "hq-ai01")}</h2><div class="d-meta">${esc(hqai.url)}</div></div>` +
+    `<span class="badge ${st}">${TARS_TEXT[st]}</span>` +
+    `<button class="next-btn" id="hqai-btn" title="重讀模型清單，並對每個模型各問一句話" onclick="checkHqai()"${hqaiAsking ? " disabled" : ""}>` +
+    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>全部確認</button></div>` +
+    (hqaiNote ? field("無法確認", esc(hqaiNote), false) : "") +
+    field("上次確認", last ? `${when(last.at)} · ${age}` : "看板啟動後還沒有確認過", !last) +
+    (last && last.error ? field("讀不到模型清單", esc(last.error), false) : "") +
+    (!m ? "" : (m.alive
+      ? field("模型的回答", m.unfinished ? "有回應，但字數上限內還在推理，沒有答完" : esc(m.reply), m.unfinished) + field("回應時間", m.ms + " ms", false) +
+        (m.answered_by ? field("實際回答的模型", esc(m.answered_by), false) : "")
+      : field("錯誤", esc(m.error), false)) +
+      field("最大輸入", m.max_input ? m.max_input.toLocaleString("en-US") + " token" : "閘道沒有提供", !m.max_input));
+}
+
+function selectModel(id) {
+  selectedModel = id;
+  render();
+}
+
+async function checkHqai() {
+  if (hqaiAsking) return;
+  hqaiAsking = true;
+  hqaiNote = "";
+  render();
+  try {
+    const r = await fetch("/api/hq-ai01/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    if (r.ok) hqai = await r.json();
+    else hqaiNote = (await r.text()).trim();
+  } catch (_) { hqaiNote = "看板沒有回應"; }
+  hqaiAsking = false;
+  render();
+}
+
+async function openHqai() {
+  try { hqai = await (await fetch("/api/hq-ai01", { cache: "no-store" })).json(); } catch (_) { return; }
+  render();
+  if (isHqai() && hqai.configured && (!hqai.last || Date.now() / 1000 - hqai.last.at > 300)) checkHqai();
+}
+
+// Written only when it changed, so a text selection survives the 3-second refresh.
+function setHtml(id, html) {
+  const el = document.getElementById(id);
+  if (el.lastHtml === html && el.childNodes.length) return;
+  el.innerHTML = html;
+  el.lastHtml = html;
+}
+
+function pickEbsType(t) {
+  ebsType = t;
+  clearTimeout(ebsTimer);
+  findEbs();
+}
+
+function renderEbs() {
+  setHtml("types", ["", "PROCEDURE", "FUNCTION", "PACKAGE", "TRIGGER", "VIEW"].map(t =>
+    `<button aria-pressed="${t === ebsType}" onclick="pickEbsType('${t}')">${t || "全部"}</button>`).join(""));
+  const q = ebsText.trim(), asked = q || ebsType, items = (ebsFound && ebsFound.items) || [];
+  setHtml("list", !asked ? `<div class="empty">輸入程式名就會列出，打一部分也可以。<br>也可以只按類型</div>`
+    : !ebsFound ? `<div class="empty">正在讀取程式清單</div>`
+    : items.map((o, i) => `<button class="p-item${o === ebsPicked ? " sel" : ""}" onclick="pickEbs(${i})"><span class="nm">${esc(o.name)}</span>` +
+        `<span class="ty${o.status === "VALID" ? "" : " bad"}">${esc(o.status === "VALID" ? o.type : o.status)}</span></button>`).join("") ||
+      `<div class="empty">沒有符合「${esc(q)}」的 ${ebsType || "程式"}</div>`);
+  document.getElementById("list-sub").textContent = asked && ebsFound ? (ebsFound.total > items.length ? `前 ${items.length} / 共 ${ebsFound.total} 支` : ebsFound.total + " 支") : "";
+  document.getElementById("clear-filter").hidden = true;
+  document.getElementById("usage").hidden = true;
+  setHtml("detail", ebsDetail());
+}
+
+function ebsDetail() {
+  if (ebsFound && !ebsFound.configured && !ebsFound.error) return `<div class="empty">沒有設定查詢程式。在 %USERPROFILE%\\.agent-status\\ebs-query.txt 寫一行：script=query.py 的完整路徑</div>`;
+  if (ebsFound && ebsFound.error) return `<div class="empty">讀不到 PROD 快照：${esc(ebsFound.error)}</div>`;
+  const o = ebsPicked;
+  if (!o) return `<div class="empty">查 PROD 的 SUNON* 程式（PROCEDURE、FUNCTION、PACKAGE、TRIGGER、VIEW）是做什麼的。<br>在清單上方輸入程式名，例如 SUNONPOP0105_P</div>`;
+  const fact = (name, val, bad) => `<div><dt>${name}</dt><dd${bad ? ` class="bad"` : ""}>${esc(val)}</dd></div>`;
+  const section = (title, from, body) => `<section class="p-sec"><h3>${title}${from ? `<span class="from">${from}</span>` : ""}</h3>${body}</section>`;
+  const none = text => `<p class="p-text none">${text}</p>`;
+  // Program and table names inside the sentences are set as code.
+  const prose = text => `<p class="p-text">${esc(text).replace(/\b(?:[A-Z][A-Z0-9$#]*\.)?[A-Z][A-Z0-9$#]*(?:_[A-Z0-9$#]+)+(?:\.[A-Z][A-Z0-9_$#]*)?/gi, "<code>$&</code>")}</p>`;
+  const top = `<div class="p-head"><h2>${esc(o.name)}</h2><dl class="p-facts">` +
+    fact("類型", o.type) + fact("狀態", o.status, o.status !== "VALID") +
+    fact("最後編譯", (o.last_ddl || "不明").slice(0, 16)) + fact("PROD 快照", (ebsFound.synced || "").slice(0, 16)) + `</dl></div>`;
+  const d = ebsInfo;
+  if (!d) return top + `<div class="empty">正在查詢</div>`;
+  if (d.error) return top + section("查詢失敗", "", none(esc(d.error)));
+  const rep = d.report;
+  return top +
+    (d.report_error ? section("功能摘要", "", none("讀不到分析報告：" + esc(d.report_error)))
+      : !rep ? section("功能摘要", "", none("還沒有分析報告"))
+      : section("功能摘要", `模型產生，可能有錯 · ${esc(rep.created.slice(0, 16))}`,
+          (rep.current ? "" : `<p class="p-warn">程式在這份報告之後改過，摘要可能已過時</p>`) + (rep.summary ? prose(rep.summary) : none("報告沒有摘要"))) +
+        (rep.note ? section("人工補充", "與摘要不同時以這裡為準", prose(rep.note)) : "")) +
+    (d.header_error ? section("程式開頭的說明註解", "", none("讀不到原始碼：" + esc(d.header_error)))
+      : d.header ? section("程式開頭的說明註解", "", `<pre class="p-src">${esc(d.header)}</pre>`)
+      : section("程式開頭的說明註解", "", none("原始碼開頭沒有說明註解")));
+}
+
+function typeEbs(v) {
+  ebsText = v.toUpperCase();
+  const box = document.getElementById("search"), at = box.selectionStart;
+  if (box.value !== ebsText) { box.value = ebsText; box.setSelectionRange(at, at); } // keep the caret where it was
+  clearTimeout(ebsTimer);
+  ebsTimer = setTimeout(findEbs, 250);
+}
+
+async function findEbs() {
+  const ask = ++ebsAsk;
+  let found;
+  try { found = await (await fetch("/api/ebs?q=" + encodeURIComponent(ebsText.trim()) + "&type=" + ebsType, { cache: "no-store" })).json(); }
+  catch (_) { found = { configured: true, items: [], total: 0, error: "看板沒有回應" }; }
+  if (ask !== ebsAsk) return;
+  ebsFound = found;
+  // Keep the program on screen while it is still in the list; one exact or only match opens by itself.
+  const items = found.items, old = ebsPicked && items.findIndex(o => o.name === ebsPicked.name && o.type === ebsPicked.type);
+  if (old !== null && old >= 0) ebsPicked = items[old];
+  else {
+    ebsPicked = ebsInfo = null;
+    if (items.length === 1 || (items.length && items[0].name === ebsText.trim().toUpperCase())) return pickEbs(0);
+  }
+  render();
+}
+
+async function pickEbs(i) {
+  const o = ebsPicked = ebsFound.items[i];
+  ebsInfo = null;
+  render();
+  let info;
+  try {
+    const r = await fetch(`/api/ebs/object?name=${encodeURIComponent(o.name)}&type=${o.type}`, { cache: "no-store" });
+    info = r.ok ? await r.json() : { error: (await r.text()).trim() };
+  } catch (_) { info = { error: "看板沒有回應" }; }
+  if (!ebsPicked || ebsPicked.name !== o.name || ebsPicked.type !== o.type) return;
+  ebsInfo = info;
+  render();
+}
+
 function selectTask(id) {
   selectedTask = id;
   render();
@@ -635,17 +883,35 @@ function render() {
   const tarsDown = document.getElementById("todo-tars");
   tarsDown.textContent = 1;
   tarsDown.hidden = !(tars && tars.last && !tars.last.alive);
-  document.querySelector(".stats").hidden = isTars();
-  document.querySelector(".search").hidden = isTars();
-  document.querySelectorAll(".seg button").forEach(b => b.classList.toggle("active", b.dataset.tool === currentTool));
-  document.querySelector(".panel-head h2").textContent = isTars() ? "TARS" : isTasks() ? "排程清單" + (taskHost() ? " · " + taskHost() : "") : "Session 清單";
-  document.getElementById("search").placeholder = isTasks() ? "搜尋名稱、資料夾、程式" : "搜尋名稱、路徑、分支";
+  const hqaiLast = hqai && hqai.last, hqaiBad = !hqaiLast ? 0 : hqaiLast.error ? 1 : hqaiLast.models.filter(m => !m.alive).length;
+  const hqaiDown = document.getElementById("todo-hq-ai01");
+  hqaiDown.textContent = hqaiBad;
+  hqaiDown.hidden = hqaiBad === 0;
+  document.querySelector(".stats").hidden = isTars() || isHqai() || isEbs();
+  document.querySelector(".search").hidden = isTars() || isHqai();
+  document.getElementById("types").hidden = !isEbs();
+  const tabs = [...document.querySelectorAll(".seg button")];
+  tabs.forEach(b => { b.classList.toggle("active", b.dataset.tool === currentTool); b.hidden = catOf(b.dataset.tool) !== catOf(currentTool); });
+  // A category shows the sum of its tabs, so a tab out of sight still calls for attention.
+  document.querySelectorAll(".cats button").forEach(c => {
+    c.classList.toggle("active", c.dataset.cat === catOf(currentTool));
+    const own = tabs.filter(b => catOf(b.dataset.tool) === c.dataset.cat), count = c.querySelector(".count"), star = c.querySelector(".cmp-star");
+    if (count) {
+      count.textContent = own.reduce((n, b) => n + Number(b.querySelector(".count:not([hidden])")?.textContent || 0), 0);
+      count.hidden = count.textContent === "0";
+    }
+    if (star) star.hidden = !own.some(b => b.querySelector(".cmp-star:not([hidden])"));
+  });
+  document.querySelector(".panel-head h2").textContent = isTars() ? "TARS" : isHqai() ? "模型清單" : isEbs() ? "程式清單" : isTasks() ? "排程清單" + (taskHost() ? " · " + taskHost() : "") : "Session 清單";
+  const box = document.getElementById("search"), boxText = isEbs() ? ebsText : searchText;
+  if (box.value !== boxText) box.value = boxText;
+  box.placeholder = isEbs() ? "程式名，例如 SUNONPOP0105" : isTasks() ? "搜尋名稱、資料夾、程式" : "搜尋名稱、路徑、分支";
   document.querySelectorAll(".stat").forEach(b => {
     b.querySelector(".name").textContent = stateText(b.dataset.state);
     b.classList.toggle("on", b.dataset.state === filterState);
   });
-  if (isTasks() || isTars()) {
-    if (isTars()) renderTars(); else renderTasks();
+  if (isTasks() || isTars() || isHqai() || isEbs()) {
+    if (isTars()) renderTars(); else if (isHqai()) renderHqai(); else if (isEbs()) renderEbs(); else renderTasks();
     const todo = live.filter(needsYou).length;
     document.title = (todo ? `(${todo}) ` : "") + "Agent Status";
     document.getElementById("next-panel").hidden = true;
@@ -730,6 +996,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") document.get
 function addHostTabs() {
   const local = document.querySelector('.seg button[data-tool="tasks"]');
   for (const h of taskHosts.slice().reverse()) {
+    if (document.getElementById("todo-tasks:" + h.label)) continue; // two refreshes at the start can both get here
     const b = document.createElement("button");
     b.dataset.tool = "tasks:" + h.label;
     b.title = h.host;
@@ -739,13 +1006,24 @@ function addHostTabs() {
   }
 }
 
+// The upper row of tabs. A category opens the tab last used in it.
+const catOf = tool => tool in TOOL_TEXT ? "ai" : tool === "ebs" ? "app" : tool.startsWith("tasks") ? "win" : "llm";
+const lastInCat = { ai: "claude", llm: "tars", win: "tasks", app: "ebs" };
+function selectCat(cat) {
+  if (cat !== catOf(currentTool)) selectTool(lastInCat[cat]);
+}
+
 function selectTool(tool) {
+  lastInCat[catOf(currentTool)] = currentTool;
   currentTool = tool;
+  document.getElementById("list").lastHtml = document.getElementById("detail").lastHtml = null;
   selectedId = null;
   try { localStorage.setItem("agent_tool", tool); } catch (_) {}
   render();
   if (isTasks() && !tasksBy[taskHost()]) refresh();
   if (isTars()) openTars();
+  if (isHqai()) openHqai();
+  if (isEbs()) { findEbs(); document.getElementById("search").focus(); }
 }
 
 function selectSession(id) {
@@ -884,6 +1162,8 @@ resizer.addEventListener("dblclick", () => {
 
 refresh();
 if (isTars()) openTars();
+if (isHqai()) openHqai();
+if (isEbs()) findEbs();
 setInterval(refresh, 3000);
 </script>
 </body>

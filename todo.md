@@ -39,3 +39,9 @@
 - [x] 33. 拿掉釘選功能（含 `/api/pins`、「已釘選／其他」群組），清單只依上下文 token 由多到少排 → `go test` PASS；`/api/pins` 回 404；瀏覽器 Antigravity 分頁依序 268K、76K、69K、4K，釘選鈕 0 個、無 console 錯誤；舊檔 `~\.agent-status\pinned_sessions.txt` 程式不再讀取（v1.14.0）
 - [x] 34. Tars 頁簽：公司 LLM 狀態與「確認活著」按鈕，位址放 `tars.txt` → `TestReadTars`、`TestCheckTars`、`TestTarsHandlers` 全數 PASS；瀏覽器確認活著、沒有回應、未設定三種畫面
 - [x] 35. Win排程依用途分組，按 + 展開、− 收起，對照放 `task-groups.txt` → `TestTaskGroups` 改前 4 項 FAIL、改後 PASS；瀏覽器確認展開、收起、搜尋、篩選、V: 分頁
+- [x] 36. hq-ai01 頁簽：列出閘道每個模型的名稱與狀況，位址放 `hq-ai01.txt` → `TestReadHqai`、`TestCheckHqai`、`TestHqaiHandlers` 改前編譯失敗、改後 PASS；正式看板 1280 與 375 寬檢查通過，與閘道實際回應一致
+- [x] 37. `LangGraph_DailyAnalyze` 詳情用表格顯示各 Type 的完成／全部與未完成原因，資料由 LangGraph 寫 `task-progress` → `TestTaskProgress` 改前編譯失敗、改後 PASS；預覽版 1280 與 375 寬、正式看板 1280 寬檢查通過，批次執行中數字會更新
+- [x] 38. EBS程式查詢 頁簽：輸入程式名顯示 PROD 程式的功能摘要與開頭說明註解，`query.py` 路徑放 `ebs-query.txt` → `TestReadEbs`、`TestHeaderComment`、`TestEbsSearch`、`TestEbsObject` PASS；預覽版 1280 與 375 寬檢查通過，五種類型都用 PROD 快照查過；正式看板 API 查 `SUNONPOP0105_P` 正確
+- [x] 39. EBS程式查詢 改版面，搜尋框自動轉大寫 → 正式看板輸入小寫 `sunonpop0105` 轉成大寫並列出 4 支
+- [x] 40. EBS程式查詢 加類型按鈕，後端 `/api/ebs` 加 `type` → `TestEbsSearch` 改前 FAIL、改後 PASS；正式看板五種類型的支數與 PROD 快照一致
+- [x] 41. 分頁上方加大分類 AI／LLM／WIN／Code Search，紅點數字加總；同一台電腦的 Win排程 分頁不會重複加入 → 正式看板四個分類的分頁與加總檢查 PASS；重複加入的成因未重現過

@@ -8,7 +8,7 @@ AgentStatus 在一個本機網頁上列出 Claude Code、Codex、Antigravity 的
 
 - `agent-status\hook\agent_status_hook.py`：Claude Code 與 Codex 的 hook，每個事件把該 session 的狀態寫成一個檔案到 `%USERPROFILE%\.agent-status`。hook 讀環境變數 `AGENT_STATUS_DIR` 可改目錄，但 server 不讀它（`todo.md` 第 10 項），所以實際上只能用預設目錄。平行的 `PostToolUse` 用 `msvcrt` 檔案鎖避免互相覆蓋。
 - `agent-status\hook\antigravity_status.py`：Antigravity 的狀態檔寫入器。
-- `agent-status\server`：Go 寫的 `AgentStatus.exe`，讀狀態檔並提供 `/api/status`、`/api/tasks`、`/api/tars`、`/api/usage`、`/doc/`。
+- `agent-status\server`：Go 寫的 `AgentStatus.exe`，讀狀態檔並提供 `/api/status`、`/api/tasks`、`/api/tars`、`/api/hq-ai01`、`/api/ebs`、`/api/usage`、`/doc/`。
 - `agent-status\server\web\index.html`：前端，內嵌在 exe 內，改了要重新 build。
 - 狀態檔超過 7 天會被清掉，連同 `.lock` 檔。
 
@@ -16,7 +16,7 @@ AgentStatus 在一個本機網頁上列出 Claude Code、Codex、Antigravity 的
 
 - 只接受 Host 標頭是本機的請求，其他 Host 回 403，防止網頁用 DNS rebinding 讀看板。
 - 專案內的 `.html`、`.svg` 經 `/doc/` 開啟時帶 sandbox CSP，無法讀 `/api/status` 或其他專案的檔案。
-- `/api/tasks/run` 與 `/api/tars/check` 只接受看板自己頁面發出的 POST，其他網站與 sandbox 頁面（Origin 為 `null`）一律拒絕。
+- `/api/tasks/run`、`/api/tars/check` 與 `/api/hq-ai01/check` 只接受看板自己頁面發出的 POST，其他網站與 sandbox 頁面（Origin 為 `null`）一律拒絕。
 
 ## 3. 各工具的資料來源
 
@@ -49,6 +49,8 @@ Codex 開啟的判斷：桌面版（`ChatGPT.exe` 啟動的 `codex.exe`）要有
 - 步數顯示在卡片 meta 列的「x/y 步」。
 - 已移除釘選功能（v1.14.0），`/api/pins` 不存在。舊的 `%USERPROFILE%\.agent-status\pinned_sessions.txt` 程式不再讀。
 
+- 分頁上方有一列大分類：AI（Claude Code、Codex、Antigravity）、LLM（Tars、hq-ai01）、WIN（Win排程與其他電腦）、Code Search（EBS程式查詢）。下面只顯示該分類的分頁，切回分類時開上次看的那個。分類的紅點數字是底下各分頁的加總。
+
 ## 6. Win排程分頁
 
 - 資料由 PowerShell 讀工作排程器，列出 `\Microsoft\` 以外、由本帳號建立或以本帳號執行的任務，結果快取 10 秒。
@@ -56,6 +58,7 @@ Codex 開啟的判斷：桌面版（`ChatGPT.exe` 啟動的 `codex.exe`）要有
 - 清單依用途分組，預設收起，按 `+` 展開、`−` 收起，展開狀態存在瀏覽器。搜尋或點狀態卡篩選時全部展開。組內有上次失敗的排程時，標題顯示紅色數字。
 - 分組對照在 `%USERPROFILE%\.agent-status\task-groups.txt`，每行 `排程名稱=用途`，順序就是分組順序；沒列到的歸「其他」，沒有這個檔就不分組。每次讀取清單時重讀，改完不用重啟。
 - 「立即執行」按鈕呼叫 `/api/tasks/run`，由工作排程器啟動該任務，結果碼要等任務結束才會更新。
+- 排程可以自己寫進度檔 `%USERPROFILE%\.agent-status\task-progress\<排程名稱>.json`，看板有讀到就在該排程的詳情用表格顯示各類型的完成數，並可展開未完成清單。格式是 `{"at": unix 秒, "rows": [{"type", "done", "all", "note", "pending": [{"name", "state", "reason"}]}]}`，`state` 是 `失敗`、`排除` 或 `等待`。只讀本機排程，檔案不是有效 JSON 就不顯示。目前只有 `LangGraph_DailyAnalyze` 會寫。
 - 其他電腦的排程列在 `%USERPROFILE%\.agent-status\remote-tasks.txt`，每行 `標籤=電腦名稱`，例如 `V:=HQ-XOAH-P37`。遠端用 `Schedule.Service` COM（RPC）讀取，不需要對方開 WinRM。
 
 ## 7. Tars 分頁
@@ -65,6 +68,27 @@ Codex 開啟的判斷：桌面版（`ChatGPT.exe` 啟動的 `codex.exe`）要有
 - 上次確認失敗時，分頁標籤顯示紅點數字 1。
 - 位址與模型寫在 `%USERPROFILE%\.agent-status\tars.txt`（`url=`、`model=` 各一行），不寫進 repo。
 - 請求的 User-Agent 是 `AgentStatus`。公司網路會重設 User-Agent 為 `curl` 的連線（2026-12-24 實測），所以 curl 預設值測不出 TARS 的死活。
+
+### 7.1 hq-ai01 分頁
+
+- hq-ai01 是公司的模型閘道，後面有多個模型。分頁左邊列出每個模型的名稱與狀況，右邊顯示選取模型的回答、回應時間或錯誤。
+- 模型清單每次確認時從閘道的 `/models` 讀，不寫死。讀到清單後同時對每個模型各問一句話，每個模型 30 秒沒有回應算失敗。
+- 模型有回答，或只回了推理內容（`reasoning_content`）就用完字數上限，都算活著；後者在畫面註明沒有答完。
+- 回應的 `model` 與模型名稱不同時，畫面顯示實際回答的模型。
+- 何時自動確認與 Tars 分頁相同。分頁標籤的紅點數字是沒有回應的模型數，讀不到清單時是 1。
+- 位址寫在 `%USERPROFILE%\.agent-status\hq-ai01.txt`（一行 `url=`，到 `/v1` 為止），不寫進 repo。
+
+### 7.2 EBS程式查詢 分頁
+
+- 用程式名查 PROD `APPS` 的 `SUNON*` 程式（PROCEDURE、FUNCTION、PACKAGE、TRIGGER、VIEW）是做什麼的。只查詢，不呼叫模型。
+- 資料一律經 `query.py` 讀取，不直接開快照的 `.db`。`query.py` 的完整路徑寫在 `%USERPROFILE%\.agent-status\ebs-query.txt`（一行 `script=`），不寫進 repo。
+- `query.py` 不收綁定變數，所以 `/api/ebs/object` 只接受符合識別字格式的名稱與上述五種類型，其他回 400。
+- 程式清單讀一次約 5 秒，在記憶體保留 30 分鐘，搜尋直接從清單篩選。完全同名的排第一，其次是開頭相符的，最多列 100 支。
+- 類型按鈕由 `/api/ebs` 的 `type` 參數篩選，先篩類型再取前 100 支，所以不會漏掉排在後面的。沒有輸入程式名、只選類型也會列出。
+- 搜尋框輸入的字自動轉成大寫，只限這個分頁。
+- 功能摘要取最新一份 LangGraph 分析報告，畫面標明由模型產生。報告的原始碼與目前快照不同時，提示摘要可能過時。
+- 說明註解取原始碼前 80 行內第一段三行以上的區塊註解；沒有就取程式碼開始之前的 `--` 註解。被註解掉的程式碼不算。PACKAGE 先看 spec，再看 body。
+- 沒有嵌入 LangGraph 的分析工作台：那個網頁要另外啟動，查一支程式的步驟也較多（2026-12-24 使用者決定）。
 
 ## 8. 建置與發佈
 

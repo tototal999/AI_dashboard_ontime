@@ -35,6 +35,8 @@ type Task struct {
 	Author      string `json:"author"` // who created it, e.g. SUNON\TF000054
 	User        string `json:"user"`   // the account it runs as
 	Group       string `json:"group"`  // purpose from task-groups.txt, "" = not listed
+	// Progress is <dir>\task-progress\<name>.json as the task itself wrote it, see plan.md.
+	Progress json.RawMessage `json:"progress,omitempty"`
 }
 
 type TaskReply struct {
@@ -328,6 +330,22 @@ func withGroups(r TaskReply, dir string) TaskReply {
 	return r
 }
 
+// withProgress returns a copy of r with the progress files of this computer's tasks.
+func withProgress(r TaskReply, dir string) TaskReply {
+	r.Tasks = append([]Task{}, r.Tasks...)
+	for i := range r.Tasks {
+		name := r.Tasks[i].Name
+		if name == "" || filepath.Base(name) != name {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(dir, "task-progress", name+".json"))
+		if err == nil && json.Valid(data) {
+			r.Tasks[i].Progress = data
+		}
+	}
+	return r
+}
+
 func tasksHandler(ls *taskLists) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		l := ls.pick(r.URL.Query().Get("host"))
@@ -336,7 +354,11 @@ func tasksHandler(ls *taskLists) http.HandlerFunc {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		json.NewEncoder(w).Encode(withGroups(l.get(time.Now()), ls.dir))
+		reply := withGroups(l.get(time.Now()), ls.dir)
+		if l.host == "" {
+			reply = withProgress(reply, ls.dir)
+		}
+		json.NewEncoder(w).Encode(reply)
 	}
 }
 
