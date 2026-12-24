@@ -142,6 +142,10 @@
   .search svg { position: absolute; left: 12px; top: 10px; width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
   .search input { width: 100%; box-sizing: border-box; height: 36px; padding: 0 12px 0 36px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface2); color: var(--text); font: inherit; font-size: 13px; }
   .search input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .group { width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 12px; margin-top: 4px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+  .group:hover { background: var(--hover); }
+  .group .sign { width: 20px; height: 20px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 4px; background: var(--surface2); font-size: 16px; line-height: 1; }
+  .group .n { margin-left: auto; color: var(--muted); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
   .row { position: relative; }
   .row .item .meta { padding-right: 28px; }
   .acts { position: absolute; right: 8px; bottom: 4px; display: flex; gap: 4px; }
@@ -234,6 +238,7 @@
     <button data-tool="codex" onclick="selectTool('codex')">Codex<span class="count" id="todo-codex" hidden></span><span class="cmp-star" id="cmp-codex" hidden>*</span></button>
     <button data-tool="antigravity" onclick="selectTool('antigravity')">Antigravity<span class="count" id="todo-antigravity" hidden></span><span class="cmp-star" id="cmp-antigravity" hidden>*</span></button>
     <button data-tool="tasks" onclick="selectTool('tasks')">Win排程<span class="count" id="todo-tasks" hidden></span></button>
+    <button data-tool="tars" onclick="selectTool('tars')">Tars<span class="count" id="todo-tars" hidden></span></button>
   </nav>
   <span class="updated" id="updated"></span>
   <button class="icon-btn" id="refresh-btn" title="立即重新取得資料" onclick="manualRefresh()">
@@ -268,7 +273,7 @@ const STATE_TEXT = { blocked: "卡住等人", waiting: "等你下一步", runnin
 const TOOL_TEXT = { claude: "Claude Code", codex: "Codex", antigravity: "Antigravity" };
 
 let currentTool = "claude";
-try { const t = localStorage.getItem("agent_tool"); if (t in TOOL_TEXT || t === "tasks" || String(t).startsWith("tasks:")) currentTool = t; } catch (_) {}
+try { const t = localStorage.getItem("agent_tool"); if (t in TOOL_TEXT || t === "tasks" || t === "tars" || String(t).startsWith("tasks:")) currentTool = t; } catch (_) {}
 // Win排程 tab: scheduled tasks outside \Microsoft\, from /api/tasks. Their state uses the same four keys.
 const TASK_TEXT = { blocked: "上次失敗", waiting: "正常", running: "執行中", stale: "已停用" };
 // Other computers from remote-tasks.txt get a tab each, "tasks:<label>"; tasksBy is keyed by label, "" = this one.
@@ -278,6 +283,9 @@ let lastTasks = null;
 let tasksAt = 0;
 let selectedTask = null;
 let taskNote = null;  // { id, text } after 立即執行
+// Task groups opened with +, by name; the others stay closed.
+let openGroups = new Set();
+try { openGroups = new Set(JSON.parse(localStorage.getItem("open_task_groups") || "[]")); } catch (_) {}
 const isTasks = () => currentTool === "tasks" || currentTool.startsWith("tasks:");
 const taskHost = () => currentTool.startsWith("tasks:") ? currentTool.slice(6) : "";
 // "電腦：HQ-XOAH-P37 · IP 10.1.2.3" for the current remote tab; the IP is left out when the name does not resolve.
@@ -285,6 +293,12 @@ function hostText() {
   const h = (taskHosts || []).find(x => x.label === taskHost()) || { host: taskHost() };
   return "電腦：" + h.host + (h.ip ? " · IP " + h.ip : "");
 }
+// Tars tab: the company LLM, from /api/tars. Opening the tab asks it again when the last answer is over 5 minutes old.
+const TARS_TEXT = { blocked: "沒有回應", waiting: "活著", running: "確認中", stale: "尚未確認" };
+let tars = null;
+let tarsAsking = false;
+let tarsNote = "";  // why the check itself could not run
+const isTars = () => currentTool === "tars";
 const tasksUrl = h =>"/api/tasks" + (h ? "?host=" + encodeURIComponent(h) : "");
 function stateText(k) { return (isTasks() ? TASK_TEXT : STATE_TEXT)[k] || k; }
 let lastList = [];
@@ -467,6 +481,28 @@ function taskItem(t) {
     `<span class="meta">${esc(meta)}</span></button></div>`;
 }
 
+// The list by purpose, from task-groups.txt; tasks not in that file go under 其他, and without the file the list stays flat.
+// A search or a state filter opens every group, so no match stays out of sight.
+function taskList(list, groups, openAll) {
+  if (!groups.length) return list.map(taskItem).join("");
+  return [...groups, ""].map(g => {
+    const tasks = list.filter(t => (t.group || "") === g);
+    if (!tasks.length) return "";
+    const name = g || "其他", open = openAll || openGroups.has(name);
+    const failed = tasks.filter(t => t.state === "blocked").length;
+    return `<button class="group" aria-expanded="${open}" onclick="toggleGroup(${esc(JSON.stringify(name))})"${openAll ? " disabled" : ""}>` +
+      `<span class="sign">${open ? "−" : "+"}</span>${esc(name)}<span class="n">${tasks.length} 筆</span>` +
+      (failed ? `<span class="count" title="${failed} 個上次失敗">${failed}</span>` : "") + `</button>` +
+      (open ? tasks.map(taskItem).join("") : "");
+  }).join("");
+}
+
+function toggleGroup(name) {
+  if (openGroups.has(name)) openGroups.delete(name); else openGroups.add(name);
+  try { localStorage.setItem("open_task_groups", JSON.stringify([...openGroups])); } catch (_) {}
+  render();
+}
+
 function taskDetail(t) {
   if (!t) return `<div class="empty">左邊沒有排程可以顯示</div>`;
   const field = (label, val, none) => `<div class="goal"><div class="label">${label}</div><div class="val${none ? " none" : ""}">${val}</div></div>`;
@@ -484,7 +520,10 @@ function taskDetail(t) {
 }
 
 function renderTasks() {
-  const all = lastTasks ? lastTasks.tasks || [] : [];
+  // In group order, so the task selected by default is in the first group.
+  const groups = (lastTasks && lastTasks.groups) || [];
+  const rank = t => t.group ? groups.indexOf(t.group) : groups.length;
+  const all = lastTasks ? (lastTasks.tasks || []).slice().sort((a, b) => rank(a) - rank(b)) : [];
   const count = { blocked: 0, waiting: 0, running: 0, stale: 0 };
   for (const t of all) if (t.state in count) count[t.state]++;
   for (const k in count) document.getElementById("cnt-" + k).textContent = count[k];
@@ -492,7 +531,7 @@ function renderTasks() {
   const byState = filterState ? all.filter(t => t.state === filterState) : all;
   const list = q ? byState.filter(t => [t.name, t.path, t.action, t.description].some(v => String(v || "").toLowerCase().includes(q))) : byState;
   if (!list.some(t => t.id === selectedTask)) selectedTask = (list.find(t => t.state === "blocked") || list[0] || {}).id ?? null;
-  document.getElementById("list").innerHTML = list.length ? list.map(taskItem).join("")
+  document.getElementById("list").innerHTML = list.length ? taskList(list, groups, !!(q || filterState))
     : !lastTasks ? `<div class="empty">正在讀取排程</div>`
     : q ? `<div class="empty">沒有符合「${esc(searchText.trim())}」的排程</div>`
     : `<div class="empty">目前沒有${filterState ? "「" + stateText(filterState) + "」的" : "自訂的"}排程</div>`;
@@ -502,6 +541,56 @@ function renderTasks() {
   document.getElementById("detail").innerHTML = (lastTasks && lastTasks.error ? `<div class="empty">${esc(lastTasks.error)}</div>` : "") +
     taskDetail(list.find(t => t.id === selectedTask));
   document.getElementById("usage").hidden = true;
+}
+
+function tarsState() {
+  return tarsAsking ? "running" : !tars || !tars.last ? "stale" : tars.last.alive ? "waiting" : "blocked";
+}
+
+function renderTars() {
+  const st = tarsState(), last = tars && tars.last;
+  const age = last ? ago(Math.max(0, Math.round(Date.now() / 1000 - last.at))) : "";
+  document.getElementById("list").innerHTML = `<div class="row"><button class="item sel"><span class="dot ${st}" title="${TARS_TEXT[st]}"></span>` +
+    `<span class="proj">公司 TARS</span><span class="age">${age}</span><span class="meta">${TARS_TEXT[st]}${last && last.alive ? " · " + last.ms + " ms" : ""}</span></button></div>`;
+  document.getElementById("list-sub").textContent = "";
+  document.getElementById("clear-filter").hidden = true;
+  document.getElementById("usage").hidden = true;
+  const el = document.getElementById("detail");
+  if (!tars) { el.innerHTML = `<div class="empty">正在讀取 TARS 設定</div>`; return; }
+  if (!tars.configured) {
+    el.innerHTML = `<div class="empty">沒有設定 TARS 位址。在 %USERPROFILE%\\.agent-status\\tars.txt 寫兩行：url=聊天介面網址、model=模型名稱</div>`;
+    return;
+  }
+  const field = (label, val, none) => `<div class="goal"><div class="label">${label}</div><div class="val${none ? " none" : ""}">${val}</div></div>`;
+  el.innerHTML = `<div class="d-top"><div style="flex:1 1 220px;min-width:0"><h2>公司 TARS</h2><div class="d-meta">${esc(tars.model)} · ${esc(tars.url)}</div></div>` +
+    `<span class="badge ${st}">${TARS_TEXT[st]}</span>` +
+    `<button class="next-btn" id="tars-btn" title="實際問 TARS 一句話，有回答才算活著" onclick="checkTars()"${tarsAsking ? " disabled" : ""}>` +
+    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>確認活著</button></div>` +
+    (tarsNote ? field("無法確認", esc(tarsNote), false) : "") +
+    field("上次確認", last ? `${when(last.at)} · ${age}` : "看板啟動後還沒有確認過", !last) +
+    (!last ? "" : last.alive
+      ? field("TARS 的回答", esc(last.reply), false) + field("回應時間", last.ms + " ms", false)
+      : field("錯誤", esc(last.error), false));
+}
+
+async function checkTars() {
+  if (tarsAsking) return;
+  tarsAsking = true;
+  tarsNote = "";
+  render();
+  try {
+    const r = await fetch("/api/tars/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    if (r.ok) tars = await r.json();
+    else tarsNote = (await r.text()).trim();
+  } catch (_) { tarsNote = "看板沒有回應"; }
+  tarsAsking = false;
+  render();
+}
+
+async function openTars() {
+  try { tars = await (await fetch("/api/tars", { cache: "no-store" })).json(); } catch (_) { return; }
+  render();
+  if (isTars() && tars.configured && (!tars.last || Date.now() / 1000 - tars.last.at > 300)) checkTars();
 }
 
 function selectTask(id) {
@@ -543,15 +632,20 @@ function render() {
     const failed = tasksBy[h] ? (tasksBy[h].tasks || []).filter(t => t.state === "blocked").length : 0;
     if (el) { el.textContent = failed; el.hidden = failed === 0; }
   }
+  const tarsDown = document.getElementById("todo-tars");
+  tarsDown.textContent = 1;
+  tarsDown.hidden = !(tars && tars.last && !tars.last.alive);
+  document.querySelector(".stats").hidden = isTars();
+  document.querySelector(".search").hidden = isTars();
   document.querySelectorAll(".seg button").forEach(b => b.classList.toggle("active", b.dataset.tool === currentTool));
-  document.querySelector(".panel-head h2").textContent = isTasks() ? "排程清單" + (taskHost() ? " · " + taskHost() : "") : "Session 清單";
+  document.querySelector(".panel-head h2").textContent = isTars() ? "TARS" : isTasks() ? "排程清單" + (taskHost() ? " · " + taskHost() : "") : "Session 清單";
   document.getElementById("search").placeholder = isTasks() ? "搜尋名稱、資料夾、程式" : "搜尋名稱、路徑、分支";
   document.querySelectorAll(".stat").forEach(b => {
     b.querySelector(".name").textContent = stateText(b.dataset.state);
     b.classList.toggle("on", b.dataset.state === filterState);
   });
-  if (isTasks()) {
-    renderTasks();
+  if (isTasks() || isTars()) {
+    if (isTars()) renderTars(); else renderTasks();
     const todo = live.filter(needsYou).length;
     document.title = (todo ? `(${todo}) ` : "") + "Agent Status";
     document.getElementById("next-panel").hidden = true;
@@ -651,6 +745,7 @@ function selectTool(tool) {
   try { localStorage.setItem("agent_tool", tool); } catch (_) {}
   render();
   if (isTasks() && !tasksBy[taskHost()]) refresh();
+  if (isTars()) openTars();
 }
 
 function selectSession(id) {
@@ -788,6 +883,7 @@ resizer.addEventListener("dblclick", () => {
 });
 
 refresh();
+if (isTars()) openTars();
 setInterval(refresh, 3000);
 </script>
 </body>

@@ -14,6 +14,8 @@ Codex desktop cannot write the status folder from its sandbox, so Codex sessions
 
 The page also has a Win排程 tab that lists Windows scheduled tasks (outside `\Microsoft\`) and can start one. Tasks on other computers are listed from `%USERPROFILE%\.agent-status\remote-tasks.txt`, one `label=computer` per line.
 
+The Tars tab shows whether the company LLM is alive. Its button asks the model one short question; only a real answer counts as alive.
+
 The dashboard accepts requests for the local host only. See `plan.md` for the design.
 
 ### Requirements
@@ -44,7 +46,7 @@ The example files use `C:/app/AI_dashboard_ontime` as the project path. Change i
 
 ### Configuration
 
-There is no configuration file. The status folder is always `%USERPROFILE%\.agent-status`. The only setting is `remote-tasks.txt` in that folder, which lists other computers for the Win排程 tab.
+There is no configuration file. The status folder is always `%USERPROFILE%\.agent-status`. The settings are three files in that folder: `remote-tasks.txt`, which lists other computers for the Win排程 tab, and `tars.txt`, which holds the chat completions address and the model for the Tars tab (`url=...` and `model=...`, one per line). The third, `task-groups.txt`, groups the Win排程 list by purpose (`task name=group`, one per line).
 
 ### Testing
 
@@ -78,6 +80,8 @@ Codex 桌面版在沙箱內寫不進狀態資料夾，所以 Codex 的 session �
 
 頁面另有 Win排程 分頁，列出 `\Microsoft\` 以外的 Windows 排程，可以立即執行其中一個。其他電腦的排程列在 `%USERPROFILE%\.agent-status\remote-tasks.txt`，每行一個 `標籤=電腦名稱`。
 
+Tars 分頁顯示公司 LLM 是否活著。按「確認活著」會實際問模型一句話，有回答才算活著。
+
 看板只接受本機 Host 的請求。設計細節見 `plan.md`。
 
 ### 需求
@@ -108,7 +112,7 @@ Start-Process ..\AgentStatus.exe
 
 ### 設定
 
-沒有設定檔。狀態資料夾固定是 `%USERPROFILE%\.agent-status`。唯一的設定是該資料夾內的 `remote-tasks.txt`，用來列出 Win排程 分頁要顯示的其他電腦。
+沒有設定檔。狀態資料夾固定是 `%USERPROFILE%\.agent-status`。設定是該資料夾內的三個檔案：`remote-tasks.txt` 列出 Win排程 分頁要顯示的其他電腦；`tars.txt` 寫 Tars 分頁的聊天介面網址與模型（`url=...`、`model=...` 各一行）；`task-groups.txt` 把 Win排程 清單依用途分組（每行 `排程名稱=用途`）。
 
 ### 測試
 

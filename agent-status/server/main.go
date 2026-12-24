@@ -766,6 +766,9 @@ func main() {
 	mux.HandleFunc("/api/tasks", tasksHandler(tasks))
 	mux.HandleFunc("/api/tasks/hosts", tasksHostsHandler(tasks))
 	mux.HandleFunc("/api/tasks/run", tasksRunHandler(tasks))
+	tars := &tarsBoard{dir: dir}
+	mux.HandleFunc("/api/tars", tars.status)
+	mux.HandleFunc("/api/tars/check", tars.check)
 	codex := &codexLive{home: codexHome}
 	mux.HandleFunc("/api/usage", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")

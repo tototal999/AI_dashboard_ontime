@@ -145,65 +145,72 @@
   <header class="topbar"><button type="button" class="toc-btn toc-show" id="tocShow" aria-controls="layout" aria-expanded="false" title="展開目錄" hidden>☰ 目錄</button><span class="doc-title">待辦</span><button type="button" class="theme-toggle" id="themeToggle" aria-label="切換為深色模式" title="切換為深色模式">深色</button></header>
   <div class="layout" id="layout">
     <nav aria-label="文件目錄"><strong><span>文件目錄 <span class="toc-pos" id="tocPos" aria-live="off"></span></span><button type="button" class="toc-btn" id="tocHide" aria-controls="layout" aria-expanded="true" title="收起目錄">« 收起</button></strong><ol><li><div class="toc-item-row"><a href="#第一批正確性與資料外洩-已完成v111檔案鎖於-v120-commit">第一批（正確性與資料外洩）— 已完成（v1.1.1；檔案鎖於 v1.2.0 commit）</a></div></li><li><div class="toc-item-row"><a href="#之後輪到才展開">之後（輪到才展開）</a></div></li></ol></nav>
-    <main><h1 id="待辦">待辦</h1><p class="doc-meta"><span>約 6 分鐘</span><span>2 章</span><span>更新 2026-12-17</span></p>
+    <main><h1 id="待辦">待辦</h1><p class="doc-meta"><span>約 6 分鐘</span><span>2 章</span><span>更新 2026-12-24</span></p>
 <h2 id="第一批正確性與資料外洩-已完成v111檔案鎖於-v120-commit">第一批（正確性與資料外洩）— 已完成（v1.1.1；檔案鎖於 v1.2.0 commit）<a class="hash" href="#第一批正確性與資料外洩-已完成v111檔案鎖於-v120-commit" aria-label="本段連結">#</a></h2>
 <ul>
-<li><input checked="" disabled="" type="checkbox"> 1. 看板檢查 Host 標頭 → <code>TestLocalOnly</code> 改前 5 筆 FAIL、改後 PASS；實機外來 Host 回 403</li>
-<li><input checked="" disabled="" type="checkbox"> 2. hook 沿用狀態檔的 cwd，只有 <code>SessionStart</code> 重設 → <code>test_hook.py</code> 改前 4 項 FAIL、改後 PASS</li>
-<li><input checked="" disabled="" type="checkbox"> 3. 平行的 <code>PostToolUse</code> 蓋掉步驟 → Codex 審查指出隨機排程測試證明不了；改用 <code>msvcrt</code> 檔案鎖，持鎖測試改前 FAIL、改後 PASS</li>
-<li><input checked="" disabled="" type="checkbox"> 4. hook 測試搬進 <code>agent-status\hook\test_hook.py</code> → 現 47 項全數 PASS</li>
-<li><input checked="" disabled="" type="checkbox"> 5. README 驗證狀態表與 <code>main.go</code>、hook 的過期註解 → 已改</li>
+<li>[x] 1. 看板檢查 Host 標頭 → <code>TestLocalOnly</code> 改前 5 筆 FAIL、改後 PASS；實機外來 Host 回 403</li>
+<li>[x] 2. hook 沿用狀態檔的 cwd，只有 <code>SessionStart</code> 重設 → <code>test_hook.py</code> 改前 4 項 FAIL、改後 PASS</li>
+<li>[x] 3. 平行的 <code>PostToolUse</code> 蓋掉步驟 → Codex 審查指出隨機排程測試證明不了；改用 <code>msvcrt</code> 檔案鎖，持鎖測試改前 FAIL、改後 PASS</li>
+<li>[x] 4. hook 測試搬進 <code>agent-status\hook\test_hook.py</code> → 現 47 項全數 PASS</li>
+<li>[x] 5. README 驗證狀態表與 <code>main.go</code>、hook 的過期註解 → 已改</li>
 </ul>
 <h2 id="之後輪到才展開">之後（輪到才展開）<a class="hash" href="#之後輪到才展開" aria-label="本段連結">#</a></h2>
 <ul>
-<li><ol start="7">
+<li>
+<ol start="7">
 <li>安裝腳本 — 要裝到別台機器時才做</li>
 </ol>
 </li>
-<li><ol start="8">
+<li>
+<ol start="8">
 <li><code>/api/status</code> 的文件搜尋加快取 — session 多到畫面卡頓時才做（2026-11-17 量過：8 個 session、git 快取有效時整個 <code>/api/status</code> 是 0.018 到 0.046 秒，還不需要）</li>
 </ol>
 </li>
-<li><ol start="9">
+<li>
+<ol start="9">
 <li>hook 改寫進 exe 省掉 Python 啟動 — 覺得 agent 變慢時才做</li>
 </ol>
 </li>
-<li><ol start="10">
+<li>
+<ol start="10">
 <li>看板讀 <code>AGENT_STATUS_DIR</code> — 要改目錄時才做</li>
 </ol>
 </li>
-<li><ol start="11">
+<li>
+<ol start="11">
 <li>實機驗證 — Codex 事件、<code>blocked</code> 畫面、375px 下一步面板已驗證（見 README）；剩 Codex <code>update_plan</code> 步驟（<code>codex exec</code> 沒有這個工具，要在桌面版驗）與 <code>stale</code></li>
 </ol>
 </li>
-<li><input checked="" disabled="" type="checkbox"> 12. 375px 寬詳情卡標題列被擠壓 → 標題區塊改 <code>flex:1 1 220px</code>，375px 與 1280 寬實機檢查通過</li>
-<li><input checked="" disabled="" type="checkbox"> 13. 專案 <code>.html</code>、<code>.svg</code> 帶 sandbox CSP → <code>TestDocSandbox</code> 改前 FAIL、改後 PASS</li>
-<li><input checked="" disabled="" type="checkbox"> 14. 刪掉超過 7 天的狀態檔與 <code>.lock</code> → <code>TestCleanOld</code> 改前 FAIL、改後 PASS</li>
-<li><input checked="" disabled="" type="checkbox"> 15. git 快取過期時先回舊值、背景更新 → <code>TestCachedGitInfo</code> 改前 FAIL、改後 PASS</li>
-<li><input checked="" disabled="" type="checkbox"> 16. Antigravity 分頁（狀態檔由 <code>claude_hook_adapter.py</code> 寫入）→ 瀏覽器 1280／375 寬檢查通過</li>
-<li><input checked="" disabled="" type="checkbox"> 17. Antigravity 用量卡片（<code>agy -p /usage</code>）→ <code>TestParseAgyUsage</code>、<code>TestFetchAgyUsageMissing</code> 改前 FAIL、改後 PASS</li>
-<li><input checked="" disabled="" type="checkbox"> 18. Antigravity 改用 repo 內的 <code>antigravity_status.py</code> → <code>test_antigravity.py</code> 改前 12 筆 FAIL、改後 18 項 PASS；CLI 與桌面版實機通過</li>
-<li><input checked="" disabled="" type="checkbox"> 19. Win排程分頁（非系統排程、可立即執行）→ <code>tasks_test.go</code> 改前 FAIL、改後 PASS；測試排程實際執行通過</li>
-<li><input checked="" disabled="" type="checkbox"> 21. 其他電腦的 Win排程分頁（<code>remote-tasks.txt</code>，V: = HQ-XOAH-P37）→ <code>TestRemoteTasks</code> 改前 FAIL、改後 PASS；清單與 <code>schtasks /s</code> 一致；遠端立即執行未實測</li>
-<li><input checked="" disabled="" type="checkbox"> 22. Win排程只列自己的排程、<code>0x40010004</code> 算被終止、遠端分頁顯示電腦與 IP → <code>TestTaskOwner</code>、<code>TestParseTasks</code>、<code>TestRemoteTasks</code> 改前 FAIL、改後 PASS；HQ-XOAH-P37 只剩 <code>ERP_TO_EXCEL_Backup</code></li>
-<li><ol start="20">
+<li>[x] 12. 375px 寬詳情卡標題列被擠壓 → 標題區塊改 <code>flex:1 1 220px</code>，375px 與 1280 寬實機檢查通過</li>
+<li>[x] 13. 專案 <code>.html</code>、<code>.svg</code> 帶 sandbox CSP → <code>TestDocSandbox</code> 改前 FAIL、改後 PASS</li>
+<li>[x] 14. 刪掉超過 7 天的狀態檔與 <code>.lock</code> → <code>TestCleanOld</code> 改前 FAIL、改後 PASS</li>
+<li>[x] 15. git 快取過期時先回舊值、背景更新 → <code>TestCachedGitInfo</code> 改前 FAIL、改後 PASS</li>
+<li>[x] 16. Antigravity 分頁（狀態檔由 <code>claude_hook_adapter.py</code> 寫入）→ 瀏覽器 1280／375 寬檢查通過</li>
+<li>[x] 17. Antigravity 用量卡片（<code>agy -p /usage</code>）→ <code>TestParseAgyUsage</code>、<code>TestFetchAgyUsageMissing</code> 改前 FAIL、改後 PASS</li>
+<li>[x] 18. Antigravity 改用 repo 內的 <code>antigravity_status.py</code> → <code>test_antigravity.py</code> 改前 12 筆 FAIL、改後 18 項 PASS；CLI 與桌面版實機通過</li>
+<li>[x] 19. Win排程分頁（非系統排程、可立即執行）→ <code>tasks_test.go</code> 改前 FAIL、改後 PASS；測試排程實際執行通過</li>
+<li>[x] 21. 其他電腦的 Win排程分頁（<code>remote-tasks.txt</code>，V: = HQ-XOAH-P37）→ <code>TestRemoteTasks</code> 改前 FAIL、改後 PASS；清單與 <code>schtasks /s</code> 一致；遠端立即執行未實測</li>
+<li>[x] 22. Win排程只列自己的排程、<code>0x40010004</code> 算被終止、遠端分頁顯示電腦與 IP → <code>TestTaskOwner</code>、<code>TestParseTasks</code>、<code>TestRemoteTasks</code> 改前 FAIL、改後 PASS；HQ-XOAH-P37 只剩 <code>ERP_TO_EXCEL_Backup</code></li>
+<li>
+<ol start="20">
 <li>Antigravity 訂閱到期日 — 沒有公開的唯讀介面，使用者喊停；要做時再選手動填日期或探測桌面版本機服務</li>
 </ol>
 </li>
-<li><input checked="" disabled="" type="checkbox"> 23. README 是 Big5 時專案目的亂碼 → <code>TestReadmeGoalBig5</code> 改前 FAIL、改後 PASS（v1.10.1）</li>
-<li><input checked="" disabled="" type="checkbox"> 24. 每個 session 顯示上下文大小、建議 <code>/compact</code>；Antigravity token 監看 → <code>test_hook.py</code>、<code>test_antigravity.py</code> 改前 FAIL、改後 PASS（v1.11.0）</li>
-<li><input checked="" disabled="" type="checkbox"> 25. Antigravity 壓縮後仍算舊上下文 → <code>CHECKPOINT</code> 測試改前 FAIL（477,941）、改後 PASS（6,364）（v1.11.0）</li>
-<li><input checked="" disabled="" type="checkbox"> 26. 上限 Claude／Agy 1M、Codex 用 rollout 記錄值；門檻 Claude／Agy 300K、Codex 100K；卡片顯示「xxK / 上限（%）」、建議壓縮的排最前面 → <code>TestCompactAdvised</code>、<code>TestSessionCompactAntigravity</code>、<code>TestCompactFirst</code> 改前 FAIL、改後 PASS</li>
-<li><input checked="" disabled="" type="checkbox"> 27. Codex 桌面版 26.1212 的 hook 在沙箱寫不進狀態檔 → 看板改讀 <code>state_5.sqlite</code>、<code>thread_history_1.sqlite</code> 與 rollout；<code>TestReadCodexSessions</code>、<code>TestBoardSessions</code> 改前編譯失敗、改後 PASS；正式資料顯示 PO_SIMP</li>
-<li><input checked="" disabled="" type="checkbox"> 28. Antigravity session 只顯示資料夾名稱、分不出是哪個對話 → 讀 <code>annotations\&lt;id&gt;.pbtxt</code> 的標題；<code>TestAgyTitle</code> 改前編譯失敗、改後 PASS；正式資料顯示「自動開立PR-2.Form3計算邏輯」</li>
-<li><input checked="" disabled="" type="checkbox"> 29. Codex 沒開仍列出今天的 session → Codex 桌面版沒有可見視窗（含縮到系統匣）且沒有 CLI 時，Codex 分頁顯示「Codex未開啟」；<code>TestBoardSessions</code>、<code>TestCodexOpenIn</code> 改前編譯失敗、改後 PASS；正式環境系統匣狀態回 false，開視窗回 true 未實測</li>
-<li><input checked="" disabled="" type="checkbox"> 30. Codex 828K 的 session 在 100K（約 12%）就建議 <code>/compact</code> → Codex 門檻改 250K；<code>TestCompactAdvised</code> 改前 FAIL、改後 PASS；正式資料 491130（130K）不再提示（v1.13.3）</li>
-<li><input checked="" disabled="" type="checkbox"> 31. 卡片底部的線改成上下文佔比（原為任務進度，步數仍顯示在 meta 列），一般為文字色、超過 <code>/compact</code> 門檻為紅色 → 瀏覽器核對 Claude Code 9 張、Codex 1 張卡的線寬與 % 一致；紅色用假資料（260K / 258K）核對（v1.13.4）</li>
-<li><input checked="" disabled="" type="checkbox"> 32. 清單改成釘選在最上面、其餘依上下文 token 由多到少排（取代第 26 項「建議壓縮的排最前面」）→ <code>TestMostContextFirst</code> 改前 FAIL（b a c d e）、改後 PASS（c b a e d）；瀏覽器核對 Claude Code 9 張卡由 266K 遞減到 106K，暫時釘選 106K 那張時排在「已釘選」群（v1.13.5）</li>
-<li><input checked="" disabled="" type="checkbox"> 33. 拿掉釘選功能（含 <code>/api/pins</code>、「已釘選／其他」群組），清單只依上下文 token 由多到少排 → <code>go test</code> PASS；<code>/api/pins</code> 回 404；瀏覽器 Antigravity 分頁依序 268K、76K、69K、4K，釘選鈕 0 個、無 console 錯誤；舊檔 <code>~\.agent-status\pinned_sessions.txt</code> 程式不再讀取（v1.14.0）</li>
+<li>[x] 23. README 是 Big5 時專案目的亂碼 → <code>TestReadmeGoalBig5</code> 改前 FAIL、改後 PASS（v1.10.1）</li>
+<li>[x] 24. 每個 session 顯示上下文大小、建議 <code>/compact</code>；Antigravity token 監看 → <code>test_hook.py</code>、<code>test_antigravity.py</code> 改前 FAIL、改後 PASS（v1.11.0）</li>
+<li>[x] 25. Antigravity 壓縮後仍算舊上下文 → <code>CHECKPOINT</code> 測試改前 FAIL（477,941）、改後 PASS（6,364）（v1.11.0）</li>
+<li>[x] 26. 上限 Claude／Agy 1M、Codex 用 rollout 記錄值；門檻 Claude／Agy 300K、Codex 100K；卡片顯示「xxK / 上限（%）」、建議壓縮的排最前面 → <code>TestCompactAdvised</code>、<code>TestSessionCompactAntigravity</code>、<code>TestCompactFirst</code> 改前 FAIL、改後 PASS</li>
+<li>[x] 27. Codex 桌面版 26.1212 的 hook 在沙箱寫不進狀態檔 → 看板改讀 <code>state_5.sqlite</code>、<code>thread_history_1.sqlite</code> 與 rollout；<code>TestReadCodexSessions</code>、<code>TestBoardSessions</code> 改前編譯失敗、改後 PASS；正式資料顯示 PO_SIMP</li>
+<li>[x] 28. Antigravity session 只顯示資料夾名稱、分不出是哪個對話 → 讀 <code>annotations\&lt;id&gt;.pbtxt</code> 的標題；<code>TestAgyTitle</code> 改前編譯失敗、改後 PASS；正式資料顯示「自動開立PR-2.Form3計算邏輯」</li>
+<li>[x] 29. Codex 沒開仍列出今天的 session → Codex 桌面版沒有可見視窗（含縮到系統匣）且沒有 CLI 時，Codex 分頁顯示「Codex未開啟」；<code>TestBoardSessions</code>、<code>TestCodexOpenIn</code> 改前編譯失敗、改後 PASS；正式環境系統匣狀態回 false，開視窗回 true 未實測</li>
+<li>[x] 30. Codex 828K 的 session 在 100K（約 12%）就建議 <code>/compact</code> → Codex 門檻改 250K；<code>TestCompactAdvised</code> 改前 FAIL、改後 PASS；正式資料 491130（130K）不再提示（v1.13.3）</li>
+<li>[x] 31. 卡片底部的線改成上下文佔比（原為任務進度，步數仍顯示在 meta 列），一般為文字色、超過 <code>/compact</code> 門檻為紅色 → 瀏覽器核對 Claude Code 9 張、Codex 1 張卡的線寬與 % 一致；紅色用假資料（260K / 258K）核對（v1.13.4）</li>
+<li>[x] 32. 清單改成釘選在最上面、其餘依上下文 token 由多到少排（取代第 26 項「建議壓縮的排最前面」）→ <code>TestMostContextFirst</code> 改前 FAIL（b a c d e）、改後 PASS（c b a e d）；瀏覽器核對 Claude Code 9 張卡由 266K 遞減到 106K，暫時釘選 106K 那張時排在「已釘選」群（v1.13.5）</li>
+<li>[x] 33. 拿掉釘選功能（含 <code>/api/pins</code>、「已釘選／其他」群組），清單只依上下文 token 由多到少排 → <code>go test</code> PASS；<code>/api/pins</code> 回 404；瀏覽器 Antigravity 分頁依序 268K、76K、69K、4K，釘選鈕 0 個、無 console 錯誤；舊檔 <code>~\.agent-status\pinned_sessions.txt</code> 程式不再讀取（v1.14.0）</li>
+<li>[x] 34. Tars 頁簽：公司 LLM 狀態與「確認活著」按鈕，位址放 <code>tars.txt</code> → <code>TestReadTars</code>、<code>TestCheckTars</code>、<code>TestTarsHandlers</code> 全數 PASS；瀏覽器確認活著、沒有回應、未設定三種畫面</li>
+<li>[x] 35. Win排程依用途分組，按 + 展開、− 收起，對照放 <code>task-groups.txt</code> → <code>TestTaskGroups</code> 改前 4 項 FAIL、改後 PASS；瀏覽器確認展開、收起、搜尋、篩選、V: 分頁</li>
 </ul>
-
-<footer class="doc-foot">原始檔 <code>todo.md</code> · 產生於 2026-12-17 19:37</footer></main>
+<footer class="doc-foot">原始檔 <code>todo.md</code> · 產生於 2026-12-24 09:39</footer></main>
   </div>
 <script>
 (function () {

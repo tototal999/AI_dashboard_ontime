@@ -144,15 +144,15 @@
 <body>
   <header class="topbar"><button type="button" class="toc-btn toc-show" id="tocShow" aria-controls="layout" aria-expanded="false" title="展開目錄" hidden>☰ 目錄</button><span class="doc-title">AgentStatus 設計</span><button type="button" class="theme-toggle" id="themeToggle" aria-label="切換為深色模式" title="切換為深色模式">深色</button></header>
   <div class="layout" id="layout">
-    <nav aria-label="文件目錄"><strong><span>文件目錄 <span class="toc-pos" id="tocPos" aria-live="off"></span></span><button type="button" class="toc-btn" id="tocHide" aria-controls="layout" aria-expanded="true" title="收起目錄">« 收起</button></strong><ol><li><div class="toc-item-row"><a href="#1-架構">1. 架構</a></div></li><li><div class="toc-item-row"><a href="#2-安全限制">2. 安全限制</a></div></li><li><div class="toc-item-row"><a href="#3-各工具的資料來源">3. 各工具的資料來源</a></div></li><li><div class="toc-item-row"><a href="#4-用量卡">4. 用量卡</a></div></li><li><div class="toc-item-row"><a href="#5-看板規則">5. 看板規則</a></div></li><li><div class="toc-item-row"><a href="#6-win排程分頁">6. Win排程分頁</a></div></li><li><div class="toc-item-row"><a href="#7-建置與發佈">7. 建置與發佈</a></div></li></ol></nav>
-    <main><h1 id="agentstatus-設計">AgentStatus 設計</h1><p class="doc-meta"><span>約 5 分鐘</span><span>7 章</span><span>更新 2026-12-23</span></p>
+    <nav aria-label="文件目錄"><strong><span>文件目錄 <span class="toc-pos" id="tocPos" aria-live="off"></span></span><button type="button" class="toc-btn" id="tocHide" aria-controls="layout" aria-expanded="true" title="收起目錄">« 收起</button></strong><ol><li><div class="toc-item-row"><a href="#1-架構">1. 架構</a></div></li><li><div class="toc-item-row"><a href="#2-安全限制">2. 安全限制</a></div></li><li><div class="toc-item-row"><a href="#3-各工具的資料來源">3. 各工具的資料來源</a></div></li><li><div class="toc-item-row"><a href="#4-用量卡">4. 用量卡</a></div></li><li><div class="toc-item-row"><a href="#5-看板規則">5. 看板規則</a></div></li><li><div class="toc-item-row"><a href="#6-win排程分頁">6. Win排程分頁</a></div></li><li><div class="toc-item-row"><a href="#7-tars-分頁">7. Tars 分頁</a></div></li><li><div class="toc-item-row"><a href="#8-建置與發佈">8. 建置與發佈</a></div></li></ol></nav>
+    <main><h1 id="agentstatus-設計">AgentStatus 設計</h1><p class="doc-meta"><span>約 6 分鐘</span><span>8 章</span><span>更新 2026-12-24</span></p>
 <p>AgentStatus 在一個本機網頁上列出 Claude Code、Codex、Antigravity 的所有 session，顯示每個 session 的狀態與上下文用量，另有 Windows 排程分頁。看板位址是 <code>http://127.0.0.1:47100</code>。</p>
 <p>待辦與驗證紀錄見 <code>todo.md</code>，安裝與使用見 <code>README.md</code>。</p>
 <h2 id="1-架構">1. 架構<a class="hash" href="#1-架構" aria-label="本段連結">#</a></h2>
 <ul>
 <li><code>agent-status\hook\agent_status_hook.py</code>：Claude Code 與 Codex 的 hook，每個事件把該 session 的狀態寫成一個檔案到 <code>%USERPROFILE%\.agent-status</code>。hook 讀環境變數 <code>AGENT_STATUS_DIR</code> 可改目錄，但 server 不讀它（<code>todo.md</code> 第 10 項），所以實際上只能用預設目錄。平行的 <code>PostToolUse</code> 用 <code>msvcrt</code> 檔案鎖避免互相覆蓋。</li>
 <li><code>agent-status\hook\antigravity_status.py</code>：Antigravity 的狀態檔寫入器。</li>
-<li><code>agent-status\server</code>：Go 寫的 <code>AgentStatus.exe</code>，讀狀態檔並提供 <code>/api/status</code>、<code>/api/tasks</code>、<code>/api/usage</code>、<code>/doc/</code>。</li>
+<li><code>agent-status\server</code>：Go 寫的 <code>AgentStatus.exe</code>，讀狀態檔並提供 <code>/api/status</code>、<code>/api/tasks</code>、<code>/api/tars</code>、<code>/api/usage</code>、<code>/doc/</code>。</li>
 <li><code>agent-status\server\web\index.html</code>：前端，內嵌在 exe 內，改了要重新 build。</li>
 <li>狀態檔超過 7 天會被清掉，連同 <code>.lock</code> 檔。</li>
 </ul>
@@ -160,7 +160,7 @@
 <ul>
 <li>只接受 Host 標頭是本機的請求，其他 Host 回 403，防止網頁用 DNS rebinding 讀看板。</li>
 <li>專案內的 <code>.html</code>、<code>.svg</code> 經 <code>/doc/</code> 開啟時帶 sandbox CSP，無法讀 <code>/api/status</code> 或其他專案的檔案。</li>
-<li><code>/api/tasks/run</code> 只接受看板自己頁面發出的 POST，其他網站與 sandbox 頁面（Origin 為 <code>null</code>）一律拒絕。</li>
+<li><code>/api/tasks/run</code> 與 <code>/api/tars/check</code> 只接受看板自己頁面發出的 POST，其他網站與 sandbox 頁面（Origin 為 <code>null</code>）一律拒絕。</li>
 </ul>
 <h2 id="3-各工具的資料來源">3. 各工具的資料來源<a class="hash" href="#3-各工具的資料來源" aria-label="本段連結">#</a></h2>
 <div class="tbl-wrap"><table>
@@ -172,7 +172,8 @@
 <th>window</th>
 </tr>
 </thead>
-<tbody><tr>
+<tbody>
+<tr>
 <td>Claude Code</td>
 <td>hook 狀態檔</td>
 <td>hook 寫入</td>
@@ -190,7 +191,8 @@
 <td>rollout 的 <code>token_count</code> 事件，取 <code>last_token_usage.total_tokens</code></td>
 <td>rollout 的 <code>model_context_window</code>，隨模型不同</td>
 </tr>
-</tbody></table></div>
+</tbody>
+</table></div>
 <p>Codex 桌面版的 hook 在沙箱內寫不進狀態資料夾，所以 Codex 不靠 hook。Codex 沒有待核准的紀錄，Codex session 的狀態只有 <code>running</code> 與 <code>waiting</code>，不會是 <code>blocked</code>。</p>
 <p>Codex 開啟的判斷：桌面版（<code>ChatGPT.exe</code> 啟動的 <code>codex.exe</code>）要有可見視窗才算開啟，縮到系統匣算關閉；其他 <code>codex.exe</code> 視為 CLI，算開啟。兩者都沒有時，Codex 分頁顯示「Codex未開啟」。</p>
 <h2 id="4-用量卡">4. 用量卡<a class="hash" href="#4-用量卡" aria-label="本段連結">#</a></h2>
@@ -201,7 +203,8 @@
 <th>取得方式</th>
 </tr>
 </thead>
-<tbody><tr>
+<tbody>
+<tr>
 <td>Claude</td>
 <td>啟動 <code>claude -p</code>，讀 <code>get_usage</code> 回應；不送 prompt、不耗 token；hook 關閉，避免這次執行出現在看板</td>
 </tr>
@@ -213,7 +216,8 @@
 <td>Antigravity</td>
 <td><code>agy -p /usage --output-format json</code></td>
 </tr>
-</tbody></table></div>
+</tbody>
+</table></div>
 <p>三者都是啟動時讀一次，之後定期更新。讀取失敗時保留上一次的數字並附上錯誤訊息。Claude 用量只能由 PowerShell 啟動的 exe 讀到，從 Bash 啟動會因找不到 <code>claude</code> 失敗。</p>
 <h2 id="5-看板規則">5. 看板規則<a class="hash" href="#5-看板規則" aria-label="本段連結">#</a></h2>
 <ul>
@@ -228,18 +232,27 @@
 <ul>
 <li>資料由 PowerShell 讀工作排程器，列出 <code>\Microsoft\</code> 以外、由本帳號建立或以本帳號執行的任務，結果快取 10 秒。</li>
 <li>卡片狀態對應：上次執行失敗是 <code>blocked</code>，正常是 <code>waiting</code>，執行中是 <code>running</code>，已停用是 <code>stale</code>。<code>0x40010004</code>（被終止）不算失敗。</li>
+<li>清單依用途分組，預設收起，按 <code>+</code> 展開、<code>−</code> 收起，展開狀態存在瀏覽器。搜尋或點狀態卡篩選時全部展開。組內有上次失敗的排程時，標題顯示紅色數字。</li>
+<li>分組對照在 <code>%USERPROFILE%\.agent-status\task-groups.txt</code>，每行 <code>排程名稱=用途</code>，順序就是分組順序；沒列到的歸「其他」，沒有這個檔就不分組。每次讀取清單時重讀，改完不用重啟。</li>
 <li>「立即執行」按鈕呼叫 <code>/api/tasks/run</code>，由工作排程器啟動該任務，結果碼要等任務結束才會更新。</li>
 <li>其他電腦的排程列在 <code>%USERPROFILE%\.agent-status\remote-tasks.txt</code>，每行 <code>標籤=電腦名稱</code>，例如 <code>V:=HQ-XOAH-P37</code>。遠端用 <code>Schedule.Service</code> COM（RPC）讀取，不需要對方開 WinRM。</li>
 </ul>
-<h2 id="7-建置與發佈">7. 建置與發佈<a class="hash" href="#7-建置與發佈" aria-label="本段連結">#</a></h2>
+<h2 id="7-tars-分頁">7. Tars 分頁<a class="hash" href="#7-tars-分頁" aria-label="本段連結">#</a></h2>
+<ul>
+<li>TARS 是公司的 LLM。「確認活著」實際問它一句話，收到回答才算活著；閘道有回應但沒有回答（例如 HTTP 502）算沒有回應。30 秒沒有回應算失敗。</li>
+<li>開啟分頁時，若上次確認超過 5 分鐘或還沒確認過，會自動問一次。不在背景定時詢問。結果只存在記憶體，看板重啟後清空。</li>
+<li>上次確認失敗時，分頁標籤顯示紅點數字 1。</li>
+<li>位址與模型寫在 <code>%USERPROFILE%\.agent-status\tars.txt</code>（<code>url=</code>、<code>model=</code> 各一行），不寫進 repo。</li>
+<li>請求的 User-Agent 是 <code>AgentStatus</code>。公司網路會重設 User-Agent 為 <code>curl</code> 的連線（2026-12-24 實測），所以 curl 預設值測不出 TARS 的死活。</li>
+</ul>
+<h2 id="8-建置與發佈">8. 建置與發佈<a class="hash" href="#8-建置與發佈" aria-label="本段連結">#</a></h2>
 <ul>
 <li>重啟：用 PowerShell 停止 <code>AgentStatus</code>，<code>go build -ldflags &quot;-H windowsgui&quot; -o ..\AgentStatus.exe .</code>，再 <code>Start-Process</code>。不可從 Bash 啟動。</li>
 <li>測試：<code>go test</code>（server）與 <code>python test_hook.py</code>、<code>python test_antigravity.py</code>（hook）。修 bug 先寫能重現的測試。</li>
 <li>版號用 git tag。新增或移除功能升 minor，修正升 patch。</li>
 <li>使用者訊息含「上Git」時才 commit、push、tag，三件一起做。</li>
 </ul>
-
-<footer class="doc-foot">原始檔 <code>plan.md</code> · 產生於 2026-12-23 11:59</footer></main>
+<footer class="doc-foot">原始檔 <code>plan.md</code> · 產生於 2026-12-24 09:39</footer></main>
   </div>
 <script>
 (function () {

@@ -34,11 +34,13 @@ type Task struct {
 	Description string `json:"description"`
 	Author      string `json:"author"` // who created it, e.g. SUNON\TF000054
 	User        string `json:"user"`   // the account it runs as
+	Group       string `json:"group"`  // purpose from task-groups.txt, "" = not listed
 }
 
 type TaskReply struct {
-	Tasks []Task `json:"tasks"`
-	Error string `json:"error,omitempty"`
+	Tasks  []Task   `json:"tasks"`
+	Groups []string `json:"groups"` // the groups in use, in task-groups.txt order
+	Error  string   `json:"error,omitempty"`
 }
 
 // Task Scheduler result codes that are not failures.
@@ -291,6 +293,41 @@ func tasksHostsHandler(ls *taskLists) http.HandlerFunc {
 	}
 }
 
+// withGroups returns a copy of r whose tasks carry their group from <dir>\task-groups.txt:
+// one "task name=group" per line, # for comments. The first line for a name wins, and
+// groups keep the order of the file. The cached list behind r stays as it is.
+func withGroups(r TaskReply, dir string) TaskReply {
+	r.Groups = []string{}
+	data, err := os.ReadFile(filepath.Join(dir, "task-groups.txt"))
+	if err != nil {
+		return r
+	}
+	groupOf := map[string]string{}
+	order := []string{}
+	for _, line := range strings.Split(strings.TrimPrefix(string(data), "\xef\xbb\xbf"), "\n") {
+		name, group, _ := strings.Cut(strings.TrimSpace(line), "=")
+		name, group = strings.ToLower(strings.TrimSpace(name)), strings.TrimSpace(group)
+		if name == "" || strings.HasPrefix(name, "#") || group == "" || groupOf[name] != "" {
+			continue
+		}
+		groupOf[name] = group
+		order = append(order, group)
+	}
+	used := map[string]bool{}
+	r.Tasks = append([]Task{}, r.Tasks...)
+	for i := range r.Tasks {
+		r.Tasks[i].Group = groupOf[strings.ToLower(r.Tasks[i].Name)]
+		used[r.Tasks[i].Group] = true
+	}
+	for _, g := range order {
+		if used[g] {
+			r.Groups = append(r.Groups, g)
+			used[g] = false
+		}
+	}
+	return r
+}
+
 func tasksHandler(ls *taskLists) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		l := ls.pick(r.URL.Query().Get("host"))
@@ -299,27 +336,35 @@ func tasksHandler(ls *taskLists) http.HandlerFunc {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		json.NewEncoder(w).Encode(l.get(time.Now()))
+		json.NewEncoder(w).Encode(withGroups(l.get(time.Now()), ls.dir))
 	}
 }
 
-// tasksRunHandler starts one listed task. Only this board's own page may call it:
+// boardPost answers and returns false unless r is a JSON POST from this board's own page:
 // another site, or a project page sandboxed under /doc/ (Origin "null"), is refused,
 // and the JSON content type makes the browser ask first before any cross-site POST.
+func boardPost(w http.ResponseWriter, r *http.Request) bool {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return false
+	}
+	_, port, _ := net.SplitHostPort(listenAddr)
+	origin := strings.ToLower(r.Header.Get("Origin"))
+	if origin != "http://127.0.0.1:"+port && origin != "http://localhost:"+port {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return false
+	}
+	if ct, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); ct != "application/json" {
+		http.Error(w, "unsupported media type", http.StatusUnsupportedMediaType)
+		return false
+	}
+	return true
+}
+
+// tasksRunHandler starts one listed task.
 func tasksRunHandler(ls *taskLists) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
-		_, port, _ := net.SplitHostPort(listenAddr)
-		origin := strings.ToLower(r.Header.Get("Origin"))
-		if origin != "http://127.0.0.1:"+port && origin != "http://localhost:"+port {
-			http.Error(w, "forbidden", http.StatusForbidden)
-			return
-		}
-		if ct, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); ct != "application/json" {
-			http.Error(w, "unsupported media type", http.StatusUnsupportedMediaType)
+		if !boardPost(w, r) {
 			return
 		}
 		var body struct {
