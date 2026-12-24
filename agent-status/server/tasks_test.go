@@ -62,16 +62,16 @@ func TestParseTasks(t *testing.T) {
 // Only tasks created by, or run as, the board's own Windows account are listed.
 func TestTaskOwner(t *testing.T) {
 	const owners = `[
-{"path":"\\","name":"MadeByMe","task_state":"Ready","author":"sunon\\tf000054","user":"SYSTEM"},
-{"path":"\\","name":"RunAsMe","task_state":"Ready","author":"","user":"TF000054"},
-{"path":"\\","name":"RunAsMeFull","task_state":"Ready","author":"","user":"SUNON\\TF000054"},
+{"path":"\\","name":"MadeByMe","task_state":"Ready","author":"corp\\USER01","user":"SYSTEM"},
+{"path":"\\","name":"RunAsMe","task_state":"Ready","author":"","user":"user01"},
+{"path":"\\","name":"RunAsMeFull","task_state":"Ready","author":"","user":"CORP\\user01"},
 {"path":"\\","name":"Adobe","task_state":"Ready","author":"Adobe Systems Incorporated","user":""},
 {"path":"\\","name":"Edge","task_state":"Ready","author":"","user":"SYSTEM"},
-{"path":"\\Google\\","name":"Helper","task_state":"Ready","author":"HQ-XOAH-037\\user","user":"S-1-5-21-1-1001"},
-{"path":"\\","name":"Other","task_state":"Ready","author":"ExplorerShellUnelevated","user":"hqadm"}
+{"path":"\\Google\\","name":"Helper","task_state":"Ready","author":"PC-LOCAL-01\\user","user":"S-1-5-21-1-1001"},
+{"path":"\\","name":"Other","task_state":"Ready","author":"ExplorerShellUnelevated","user":"otheradmin"}
 ]`
 	tl := &taskList{ps: func(ctx context.Context, script string, env ...string) ([]byte, error) { return []byte(owners), nil },
-		domain: "SUNON", user: "TF000054"}
+		domain: "CORP", user: "user01"}
 	var names []string
 	for _, task := range tl.get(time.Now()).Tasks {
 		names = append(names, task.Name)
@@ -168,9 +168,9 @@ func TestTaskListCache(t *testing.T) {
 func TestRemoteTasks(t *testing.T) {
 	dir := t.TempDir()
 	mustWrite(t, filepath.Join(dir, "remote-tasks.txt"),
-		"# comment\nV:=HQ-XOAH-P37\nbad=host;calc\nnoequals\nV:=dup\n W: = srv2.corp \n")
+		"# comment\nV:=PC-REMOTE-01\nbad=host;calc\nnoequals\nV:=dup\n W: = srv2.corp \n")
 	hosts := readTaskHosts(dir)
-	if len(hosts) != 2 || hosts[0] != (TaskHost{Label: "V:", Host: "HQ-XOAH-P37"}) || hosts[1] != (TaskHost{Label: "W:", Host: "srv2.corp"}) {
+	if len(hosts) != 2 || hosts[0] != (TaskHost{Label: "V:", Host: "PC-REMOTE-01"}) || hosts[1] != (TaskHost{Label: "W:", Host: "srv2.corp"}) {
 		t.Fatalf("hosts = %+v", hosts)
 	}
 	if got := readTaskHosts(t.TempDir()); len(got) != 0 {
@@ -187,7 +187,7 @@ func TestRemoteTasks(t *testing.T) {
 	if code, _ := get("/api/tasks?host=V:"); code != http.StatusOK {
 		t.Fatalf("remote list: status %d", code)
 	}
-	if len(f.listed) != 1 || f.listed[0] != "AS_HOST=HQ-XOAH-P37" {
+	if len(f.listed) != 1 || f.listed[0] != "AS_HOST=PC-REMOTE-01" {
 		t.Errorf("remote list env = %v", f.listed)
 	}
 	if code, _ := get("/api/tasks"); code != http.StatusOK || len(f.listed) != 2 || f.listed[1] != "" {
@@ -201,14 +201,14 @@ func TestRemoteTasks(t *testing.T) {
 	lookup := lookupIPv4
 	defer func() { lookupIPv4 = lookup }()
 	lookupIPv4 = func(host string) string {
-		if host == "HQ-XOAH-P37" {
+		if host == "PC-REMOTE-01" {
 			return "10.1.2.3"
 		}
 		return ""
 	}
 	w := httptest.NewRecorder()
 	tasksHostsHandler(ls)(w, httptest.NewRequest("GET", "/api/tasks/hosts", nil))
-	if body := strings.TrimSpace(w.Body.String()); body != `[{"label":"V:","host":"HQ-XOAH-P37","ip":"10.1.2.3"},{"label":"W:","host":"srv2.corp","ip":""}]` {
+	if body := strings.TrimSpace(w.Body.String()); body != `[{"label":"V:","host":"PC-REMOTE-01","ip":"10.1.2.3"},{"label":"W:","host":"srv2.corp","ip":""}]` {
 		t.Errorf("hosts reply = %s", body)
 	}
 
@@ -226,7 +226,7 @@ func TestRemoteTasks(t *testing.T) {
 	if code := run(`{"id":"\\Claude\\Bad","host":"V:"}`); code != http.StatusNoContent {
 		t.Fatalf("remote run: status %d, want 204", code)
 	}
-	if len(f.started) != 1 || f.started[0] != `AS_HOST=HQ-XOAH-P37|AS_TASK_PATH=\Claude\|AS_TASK_NAME=Bad` {
+	if len(f.started) != 1 || f.started[0] != `AS_HOST=PC-REMOTE-01|AS_TASK_PATH=\Claude\|AS_TASK_NAME=Bad` {
 		t.Errorf("started = %v", f.started)
 	}
 }

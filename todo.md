@@ -23,8 +23,8 @@
 - [x] 17. Antigravity 用量卡片（`agy -p /usage`）→ `TestParseAgyUsage`、`TestFetchAgyUsageMissing` 改前 FAIL、改後 PASS
 - [x] 18. Antigravity 改用 repo 內的 `antigravity_status.py` → `test_antigravity.py` 改前 12 筆 FAIL、改後 18 項 PASS；CLI 與桌面版實機通過
 - [x] 19. Win排程分頁（非系統排程、可立即執行）→ `tasks_test.go` 改前 FAIL、改後 PASS；測試排程實際執行通過
-- [x] 21. 其他電腦的 Win排程分頁（`remote-tasks.txt`，V: = HQ-XOAH-P37）→ `TestRemoteTasks` 改前 FAIL、改後 PASS；清單與 `schtasks /s` 一致；遠端立即執行未實測
-- [x] 22. Win排程只列自己的排程、`0x40010004` 算被終止、遠端分頁顯示電腦與 IP → `TestTaskOwner`、`TestParseTasks`、`TestRemoteTasks` 改前 FAIL、改後 PASS；HQ-XOAH-P37 只剩 `ERP_TO_EXCEL_Backup`
+- [x] 21. 其他電腦的 Win排程分頁（`remote-tasks.txt`，V: = PC-REMOTE-01）→ `TestRemoteTasks` 改前 FAIL、改後 PASS；清單與 `schtasks /s` 一致；遠端立即執行未實測
+- [x] 22. Win排程只列自己的排程、`0x40010004` 算被終止、遠端分頁顯示電腦與 IP → `TestTaskOwner`、`TestParseTasks`、`TestRemoteTasks` 改前 FAIL、改後 PASS；PC-REMOTE-01 只剩 `ERP_TO_EXCEL_Backup`
 - 20. Antigravity 訂閱到期日 — 沒有公開的唯讀介面，使用者喊停；要做時再選手動填日期或探測桌面版本機服務
 - [x] 23. README 是 Big5 時專案目的亂碼 → `TestReadmeGoalBig5` 改前 FAIL、改後 PASS（v1.10.1）
 - [x] 24. 每個 session 顯示上下文大小、建議 `/compact`；Antigravity token 監看 → `test_hook.py`、`test_antigravity.py` 改前 FAIL、改後 PASS（v1.11.0）
@@ -41,7 +41,7 @@
 - [x] 35. Win排程依用途分組，按 + 展開、− 收起，對照放 `task-groups.txt` → `TestTaskGroups` 改前 4 項 FAIL、改後 PASS；瀏覽器確認展開、收起、搜尋、篩選、V: 分頁
 - [x] 36. hq-ai01 頁簽：列出閘道每個模型的名稱與狀況，位址放 `hq-ai01.txt` → `TestReadHqai`、`TestCheckHqai`、`TestHqaiHandlers` 改前編譯失敗、改後 PASS；正式看板 1280 與 375 寬檢查通過，與閘道實際回應一致
 - [x] 37. `LangGraph_DailyAnalyze` 詳情用表格顯示各 Type 的完成／全部與未完成原因，資料由 LangGraph 寫 `task-progress` → `TestTaskProgress` 改前編譯失敗、改後 PASS；預覽版 1280 與 375 寬、正式看板 1280 寬檢查通過，批次執行中數字會更新
-- [x] 38. EBS程式查詢 頁簽：輸入程式名顯示 PROD 程式的功能摘要與開頭說明註解，`query.py` 路徑放 `ebs-query.txt` → `TestReadEbs`、`TestHeaderComment`、`TestEbsSearch`、`TestEbsObject` PASS；預覽版 1280 與 375 寬檢查通過，五種類型都用 PROD 快照查過；正式看板 API 查 `SUNONPOP0105_P` 正確
-- [x] 39. EBS程式查詢 改版面，搜尋框自動轉大寫 → 正式看板輸入小寫 `sunonpop0105` 轉成大寫並列出 4 支
+- [x] 38. EBS程式查詢 頁簽：輸入程式名顯示 PROD 程式的功能摘要與開頭說明註解，`query.py` 路徑放 `ebs-query.txt` → `TestReadEbs`、`TestHeaderComment`、`TestEbsSearch`、`TestEbsObject` PASS；預覽版 1280 與 375 寬檢查通過，五種類型都用 PROD 快照查過；正式看板 API 查 `SUNONDEMO0001_P` 正確
+- [x] 39. EBS程式查詢 改版面，搜尋框自動轉大寫 → 正式看板輸入小寫 `sunondemo0001` 轉成大寫並列出 4 支
 - [x] 40. EBS程式查詢 加類型按鈕，後端 `/api/ebs` 加 `type` → `TestEbsSearch` 改前 FAIL、改後 PASS；正式看板五種類型的支數與 PROD 快照一致
 - [x] 41. 分頁上方加大分類 AI／LLM／WIN／Code Search，紅點數字加總；同一台電腦的 Win排程 分頁不會重複加入 → 正式看板四個分類的分頁與加總檢查 PASS；重複加入的成因未重現過

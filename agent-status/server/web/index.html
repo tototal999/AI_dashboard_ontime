@@ -337,7 +337,7 @@ try { openGroups = new Set(JSON.parse(localStorage.getItem("open_task_groups") |
 const openProgress = new Set();
 const isTasks = () => currentTool === "tasks" || currentTool.startsWith("tasks:");
 const taskHost = () => currentTool.startsWith("tasks:") ? currentTool.slice(6) : "";
-// "電腦：HQ-XOAH-P37 · IP 10.1.2.3" for the current remote tab; the IP is left out when the name does not resolve.
+// "電腦：PC-REMOTE-01 · IP 10.1.2.3" for the current remote tab; the IP is left out when the name does not resolve.
 function hostText() {
   const h = (taskHosts || []).find(x => x.label === taskHost()) || { host: taskHost() };
   return "電腦：" + h.host + (h.ip ? " · IP " + h.ip : "");
@@ -778,7 +778,7 @@ function ebsDetail() {
   if (ebsFound && !ebsFound.configured && !ebsFound.error) return `<div class="empty">沒有設定查詢程式。在 %USERPROFILE%\\.agent-status\\ebs-query.txt 寫一行：script=query.py 的完整路徑</div>`;
   if (ebsFound && ebsFound.error) return `<div class="empty">讀不到 PROD 快照：${esc(ebsFound.error)}</div>`;
   const o = ebsPicked;
-  if (!o) return `<div class="empty">查 PROD 的 SUNON* 程式（PROCEDURE、FUNCTION、PACKAGE、TRIGGER、VIEW）是做什麼的。<br>在清單上方輸入程式名，例如 SUNONPOP0105_P</div>`;
+  if (!o) return `<div class="empty">查 PROD 的 SUNON* 程式（PROCEDURE、FUNCTION、PACKAGE、TRIGGER、VIEW）是做什麼的。<br>在清單上方輸入程式名，例如 SUNONDEMO0001_P</div>`;
   const fact = (name, val, bad) => `<div><dt>${name}</dt><dd${bad ? ` class="bad"` : ""}>${esc(val)}</dd></div>`;
   const section = (title, from, body) => `<section class="p-sec"><h3>${title}${from ? `<span class="from">${from}</span>` : ""}</h3>${body}</section>`;
   const none = text => `<p class="p-text none">${text}</p>`;
@@ -905,7 +905,7 @@ function render() {
   document.querySelector(".panel-head h2").textContent = isTars() ? "TARS" : isHqai() ? "模型清單" : isEbs() ? "程式清單" : isTasks() ? "排程清單" + (taskHost() ? " · " + taskHost() : "") : "Session 清單";
   const box = document.getElementById("search"), boxText = isEbs() ? ebsText : searchText;
   if (box.value !== boxText) box.value = boxText;
-  box.placeholder = isEbs() ? "程式名，例如 SUNONPOP0105" : isTasks() ? "搜尋名稱、資料夾、程式" : "搜尋名稱、路徑、分支";
+  box.placeholder = isEbs() ? "程式名，例如 SUNONDEMO0001" : isTasks() ? "搜尋名稱、資料夾、程式" : "搜尋名稱、路徑、分支";
   document.querySelectorAll(".stat").forEach(b => {
     b.querySelector(".name").textContent = stateText(b.dataset.state);
     b.classList.toggle("on", b.dataset.state === filterState);

@@ -32,7 +32,7 @@ type Task struct {
 	ResultText  string `json:"result_text"`
 	Action      string `json:"action"`
 	Description string `json:"description"`
-	Author      string `json:"author"` // who created it, e.g. SUNON\TF000054
+	Author      string `json:"author"` // who created it, e.g. CORP\user01
 	User        string `json:"user"`   // the account it runs as
 	Group       string `json:"group"`  // purpose from task-groups.txt, "" = not listed
 	// Progress is <dir>\task-progress\<name>.json as the task itself wrote it, see plan.md.
@@ -230,7 +230,7 @@ var lookupIPv4 = func(host string) string {
 
 var hostName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.-]*$`)
 
-// readTaskHosts reads <dir>\remote-tasks.txt: one "label=host" per line, e.g. "V:=HQ-XOAH-P37".
+// readTaskHosts reads <dir>\remote-tasks.txt: one "label=host" per line, e.g. "V:=PC-REMOTE-01".
 // Lines starting with #, lines without =, host names with other characters and repeated labels are skipped.
 func readTaskHosts(dir string) []TaskHost {
 	hosts := []TaskHost{}

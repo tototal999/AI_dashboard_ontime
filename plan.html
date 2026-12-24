@@ -251,7 +251,7 @@
 <li>分組對照在 <code>%USERPROFILE%\.agent-status\task-groups.txt</code>，每行 <code>排程名稱=用途</code>，順序就是分組順序；沒列到的歸「其他」，沒有這個檔就不分組。每次讀取清單時重讀，改完不用重啟。</li>
 <li>「立即執行」按鈕呼叫 <code>/api/tasks/run</code>，由工作排程器啟動該任務，結果碼要等任務結束才會更新。</li>
 <li>排程可以自己寫進度檔 <code>%USERPROFILE%\.agent-status\task-progress\&lt;排程名稱&gt;.json</code>，看板有讀到就在該排程的詳情用表格顯示各類型的完成數，並可展開未完成清單。格式是 <code>{&quot;at&quot;: unix 秒, &quot;rows&quot;: [{&quot;type&quot;, &quot;done&quot;, &quot;all&quot;, &quot;note&quot;, &quot;pending&quot;: [{&quot;name&quot;, &quot;state&quot;, &quot;reason&quot;}]}]}</code>，<code>state</code> 是 <code>失敗</code>、<code>排除</code> 或 <code>等待</code>。只讀本機排程，檔案不是有效 JSON 就不顯示。目前只有 <code>LangGraph_DailyAnalyze</code> 會寫。</li>
-<li>其他電腦的排程列在 <code>%USERPROFILE%\.agent-status\remote-tasks.txt</code>，每行 <code>標籤=電腦名稱</code>，例如 <code>V:=HQ-XOAH-P37</code>。遠端用 <code>Schedule.Service</code> COM（RPC）讀取，不需要對方開 WinRM。</li>
+<li>其他電腦的排程列在 <code>%USERPROFILE%\.agent-status\remote-tasks.txt</code>，每行 <code>標籤=電腦名稱</code>，例如 <code>V:=PC-REMOTE-01</code>。遠端用 <code>Schedule.Service</code> COM（RPC）讀取，不需要對方開 WinRM。</li>
 </ul>
 <h2 id="7-tars-分頁">7. Tars 分頁<a class="hash" href="#7-tars-分頁" aria-label="本段連結">#</a></h2>
 <ul>
@@ -289,7 +289,7 @@
 <li>版號用 git tag。新增或移除功能升 minor，修正升 patch。</li>
 <li>使用者訊息含「上Git」時才 commit、push、tag，三件一起做。</li>
 </ul>
-<footer class="doc-foot">原始檔 <code>plan.md</code> · 產生於 2026-12-24 15:46</footer></main>
+<footer class="doc-foot">原始檔 <code>plan.md</code> · 產生於 2026-12-24 16:12</footer></main>
   </div>
 <script>
 (function () {

@@ -59,7 +59,7 @@ Codex 開啟的判斷：桌面版（`ChatGPT.exe` 啟動的 `codex.exe`）要有
 - 分組對照在 `%USERPROFILE%\.agent-status\task-groups.txt`，每行 `排程名稱=用途`，順序就是分組順序；沒列到的歸「其他」，沒有這個檔就不分組。每次讀取清單時重讀，改完不用重啟。
 - 「立即執行」按鈕呼叫 `/api/tasks/run`，由工作排程器啟動該任務，結果碼要等任務結束才會更新。
 - 排程可以自己寫進度檔 `%USERPROFILE%\.agent-status\task-progress\<排程名稱>.json`，看板有讀到就在該排程的詳情用表格顯示各類型的完成數，並可展開未完成清單。格式是 `{"at": unix 秒, "rows": [{"type", "done", "all", "note", "pending": [{"name", "state", "reason"}]}]}`，`state` 是 `失敗`、`排除` 或 `等待`。只讀本機排程，檔案不是有效 JSON 就不顯示。目前只有 `LangGraph_DailyAnalyze` 會寫。
-- 其他電腦的排程列在 `%USERPROFILE%\.agent-status\remote-tasks.txt`，每行 `標籤=電腦名稱`，例如 `V:=HQ-XOAH-P37`。遠端用 `Schedule.Service` COM（RPC）讀取，不需要對方開 WinRM。
+- 其他電腦的排程列在 `%USERPROFILE%\.agent-status\remote-tasks.txt`，每行 `標籤=電腦名稱`，例如 `V:=PC-REMOTE-01`。遠端用 `Schedule.Service` COM（RPC）讀取，不需要對方開 WinRM。
 
 ## 7. Tars 分頁
 
