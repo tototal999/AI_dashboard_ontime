@@ -60,6 +60,16 @@ func fakeEbs(t *testing.T, lists *int) *ebsBoard {
 			return &ebsRows{Rows: [][]any{{"2026-09-27 19:47:59", float64(1), "同步採購單", nil}}}, nil
 		case db == "analysis":
 			return &ebsRows{Rows: [][]any{}}, nil
+		case strings.Contains(sql, "all_dependencies") && strings.Contains(sql, "= 'SUNONDEMO0001_P'"):
+			return &ebsRows{Rows: [][]any{{"APPS", "SUNON_CALLER_PKG", "PACKAGE"}, {"OTHER", "CALLER_V", "VIEW"}}}, nil
+		case strings.Contains(sql, "all_dependencies"):
+			return nil, errors.New("snapshot busy")
+		case db == "prod_prgman" && strings.Contains(sql, "sunon_custom_all") && strings.Contains(sql, "'SUNONDEMO0001_P'"):
+			return &ebsRows{Rows: [][]any{{"SUNONDEMO0001_P:示範", "需求說明", nil, "user01", "王小明"}}}, nil
+		case db == "prod_prgman" && strings.Contains(sql, "fnd_conc_programs") && strings.Contains(sql, "'SUNONDEMO0001_P'"):
+			return &ebsRows{Rows: [][]any{{"DEMO_CP", "示範報表", "Y"}, {"DEMO_OLD", "舊的", "N"}}}, nil
+		case db == "prod_prgman":
+			return &ebsRows{Rows: [][]any{}}, nil
 		case db == "prod":
 			return &ebsRows{Rows: [][]any{{"PROCEDURE", "PROCEDURE X IS\n"}, {"PROCEDURE", "/*\na\nb\nc\n*/\n"}}}, nil
 		}
@@ -106,10 +116,23 @@ func TestEbsObject(t *testing.T) {
 	if got.Report == nil || !got.Report.Current || got.Report.Summary != "同步採購單" || got.Header != "a\nb\nc" {
 		t.Errorf("got %+v %+v", got, got.Report)
 	}
+	if len(got.Registered) != 1 || got.Registered[0] != (ebsRegistered{"SUNONDEMO0001_P:示範", "需求說明", "", "user01", "王小明"}) {
+		t.Errorf("registered %+v", got.Registered)
+	}
+	if len(got.Concurrent) != 2 || got.Concurrent[0] != (ebsConcurrent{"DEMO_CP", "示範報表", true}) || got.Concurrent[1].Enabled {
+		t.Errorf("concurrent %+v", got.Concurrent)
+	}
+	if len(got.UsedBy) != 2 || got.UsedBy[0] != (ebsUse{"APPS", "SUNON_CALLER_PKG", "PACKAGE"}) || got.UsedError != "" {
+		t.Errorf("used by %+v %q", got.UsedBy, got.UsedError)
+	}
 	var none ebsDetail
 	getEbs(b.object, "/api/ebs/object?name=SUNONDEMO0001_1_P&type=PROCEDURE", &none)
 	if none.Report != nil {
 		t.Errorf("report without a row: %+v", none.Report)
+	}
+	// One failed query does not hide the other answers.
+	if none.UsedError != "snapshot busy" || none.Header != "a\nb\nc" || none.Registered == nil || len(none.Registered) != 0 || none.RegisteredError != "" {
+		t.Errorf("got %+v", none)
 	}
 	for _, u := range []string{"name=X'%20OR%201=1&type=PROCEDURE", "name=SUNONX&type=TABLE", "name=&type=VIEW"} {
 		if code := getEbs(b.object, "/api/ebs/object?"+u, &got); code != http.StatusBadRequest {

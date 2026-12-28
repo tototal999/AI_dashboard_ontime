@@ -8,7 +8,7 @@ AgentStatus 在一個本機網頁上列出 Claude Code、Codex、Antigravity 的
 
 - `agent-status\hook\agent_status_hook.py`：Claude Code 與 Codex 的 hook，每個事件把該 session 的狀態寫成一個檔案到 `%USERPROFILE%\.agent-status`。hook 讀環境變數 `AGENT_STATUS_DIR` 可改目錄，但 server 不讀它（`todo.md` 第 10 項），所以實際上只能用預設目錄。平行的 `PostToolUse` 用 `msvcrt` 檔案鎖避免互相覆蓋。
 - `agent-status\hook\antigravity_status.py`：Antigravity 的狀態檔寫入器。
-- `agent-status\server`：Go 寫的 `AgentStatus.exe`，讀狀態檔並提供 `/api/status`、`/api/tasks`、`/api/tars`、`/api/hq-ai01`、`/api/ebs`、`/api/usage`、`/doc/`。
+- `agent-status\server`：Go 寫的 `AgentStatus.exe`，讀狀態檔並提供 `/api/status`、`/api/tasks`、`/api/tars`、`/api/hq-ai01`、`/api/ebs`、`/api/notes`、`/api/usage`、`/doc/`、`/note/`。
 - `agent-status\server\web\index.html`：前端，內嵌在 exe 內，改了要重新 build。
 - 狀態檔超過 7 天會被清掉，連同 `.lock` 檔。
 
@@ -49,7 +49,7 @@ Codex 開啟的判斷：桌面版（`ChatGPT.exe` 啟動的 `codex.exe`）要有
 - 步數顯示在卡片 meta 列的「x/y 步」。
 - 已移除釘選功能（v1.14.0），`/api/pins` 不存在。舊的 `%USERPROFILE%\.agent-status\pinned_sessions.txt` 程式不再讀。
 
-- 分頁上方有一列大分類：AI（Claude Code、Codex、Antigravity）、LLM（Tars、hq-ai01）、WIN（Win排程與其他電腦）、Code Search（EBS程式查詢）。下面只顯示該分類的分頁，切回分類時開上次看的那個。分類的紅點數字是底下各分頁的加總。
+- 分頁上方有一列大分類：AI（Claude Code、Codex、Antigravity）、LLM（Tars、hq-ai01）、WIN（Win排程與其他電腦）、Code Search（EBS程式查詢、PO筆記）。下面只顯示該分類的分頁，切回分類時開上次看的那個。分類的紅點數字是底下各分頁的加總。
 
 ## 6. Win排程分頁
 
@@ -88,7 +88,22 @@ Codex 開啟的判斷：桌面版（`ChatGPT.exe` 啟動的 `codex.exe`）要有
 - 搜尋框輸入的字自動轉成大寫，只限這個分頁。
 - 功能摘要取最新一份 LangGraph 分析報告，畫面標明由模型產生。報告的原始碼與目前快照不同時，提示摘要可能過時。
 - 說明註解取原始碼前 80 行內第一段三行以上的區塊註解；沒有就取程式碼開始之前的 `--` 註解。被註解掉的程式碼不算。PACKAGE 先看 spec，再看 body。
+- IT 負責人與登記的需求取自 `prod_prgman` 的客製程式清單。登記名稱有 `名稱:說明`、`名稱-說明`、`PKG.子程式` 三種寫法，比對時只取開頭的識別字，所以一個 PACKAGE 可能有多筆。
+- Concurrent 程式只列執行方式是 PL/SQL 預存程序（代碼 `I`）的，已停用的會標示。
+- 「誰用到這支程式」取 `all_dependencies` 的直接相依，PACKAGE 自己的 body 不算。動態 SQL、Form、報表的呼叫查不到，畫面有註明。
+- 五個查詢同時執行。其中一個失敗時，只有那一段顯示錯誤，其他段照常顯示。
 - 沒有嵌入 LangGraph 的分析工作台：那個網頁要另外啟動，查一支程式的步驟也較多（2026-12-24 使用者決定）。
+
+### 7.3 PO筆記 分頁
+
+- 搜尋並顯示本機一個資料夾的 Markdown 筆記，只讀。編輯用筆記自己的工具，避免兩邊同時改同一篇。
+- 資料夾寫在 `%USERPROFILE%\.agent-status\po-notes.txt`（一行 `dir=`）。筆記是私人內容，標題、內文與路徑都不寫進 repo，測試用假筆記。
+- 只列檔名是三位數序號開頭的 `.md`（`NNN_名稱.md`），子資料夾不列。
+- 搜尋不分大小寫，用空格分開的每個字都要出現。標題符合的排最前面，其次是「語意用途」那一行，再來是內文，最多列 100 篇。圖片裡的字搜不到。
+- 還沒輸入關鍵字時，依 `%USERPROFILE%\.agent-status\po-groups.txt` 的主題分群，預設收起，展開的群記在瀏覽器。一行一群（`主題=關鍵字,關鍵字`），行的順序就是畫面的順序。沒有這個檔就不分群。
+- 每篇只放一群：取標題裡最先出現的關鍵字，標題沒有才看「語意用途」，都沒有就放「其他」。英文關鍵字要是獨立的字，`PR` 不會配到 `PRICE`；在「語意用途」裡 `PO_LINES` 這種表名也不算。
+- 筆記留在記憶體，每次搜尋時只重讀修改時間或大小有變的檔案，所以在別處改完不用重啟看板。
+- 筆記用 `/note/<檔名>` 開成獨立頁面，再以 iframe 放進看板。頁面的 CSP 不准執行筆記裡的 script，所以筆記內的 HTML 無法呼叫看板的 API。圖片只收 `images` 資料夾下的 png 與 jpg。
 
 ## 8. 建置與發佈
 

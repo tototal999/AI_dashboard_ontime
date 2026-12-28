@@ -637,6 +637,14 @@ const mdViewCSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsa
 // The page also gets no localStorage, so a theme chosen inside it is not remembered.
 const docSandboxCSP = "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads allow-forms allow-modals"
 
+func serveMdPage(w http.ResponseWriter) {
+	page, _ := webFS.ReadFile("web/md.html")
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Security-Policy", mdViewCSP)
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Write(page)
+}
+
 // docHandler serves /doc/<session_id>/<path>: files under the cwd of a
 // session shown on today's board, limited to docTypes.
 func docHandler(dir, codexHome string) http.HandlerFunc {
@@ -653,11 +661,7 @@ func docHandler(dir, codexHome string) http.HandlerFunc {
 			}
 			// Markdown opens as a rendered page; md-view.js fetches the text again with ?raw=1.
 			if strings.EqualFold(filepath.Ext(full), ".md") && r.URL.Query().Get("raw") == "" {
-				page, _ := webFS.ReadFile("web/md.html")
-				w.Header().Set("Content-Type", "text/html; charset=utf-8")
-				w.Header().Set("Content-Security-Policy", mdViewCSP)
-				w.Header().Set("Cache-Control", "no-cache")
-				w.Write(page)
+				serveMdPage(w)
 				return
 			}
 			// ServeContent, not ServeFile: ServeFile redirects .../index.html to the folder.
@@ -775,6 +779,9 @@ func main() {
 	ebs := &ebsBoard{dir: dir, run: runEbsQuery}
 	mux.HandleFunc("/api/ebs", ebs.search)
 	mux.HandleFunc("/api/ebs/object", ebs.object)
+	notes := &notesBoard{dir: dir}
+	mux.HandleFunc("/api/notes", notes.search)
+	mux.HandleFunc("/note/", notes.page)
 	codex := &codexLive{home: codexHome}
 	mux.HandleFunc("/api/usage", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")

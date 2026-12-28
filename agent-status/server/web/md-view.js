@@ -1,4 +1,4 @@
-// Renders /doc/<session>/<file>.md: md.html loads this, and the Markdown comes from <same path>?raw=1.
+// Renders /doc/<session>/<file>.md and /note/<file>.md: md.html loads this, and the Markdown comes from <same path>?raw=1.
 // The page's CSP blocks inline scripts, so HTML inside the Markdown cannot run code.
 try {
   const m = localStorage.getItem("dark_mode");
@@ -11,6 +11,15 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.title = name;
   document.getElementById("name").textContent = name;
   document.getElementById("raw").href = raw;
+  if (self !== top) { // inside the PO筆記 tab: keep the note in place and follow the board's theme
+    document.getElementById("raw").target = "_blank";
+    document.getElementById("theme").hidden = true;
+    addEventListener("storage", e => {
+      if (e.key !== "dark_mode") return;
+      if (e.newValue === "1") document.documentElement.dataset.theme = "dark";
+      else delete document.documentElement.dataset.theme;
+    });
+  }
   // Same key as the board, so the choice carries over both ways.
   document.getElementById("theme").addEventListener("click", () => {
     const dark = document.documentElement.dataset.theme !== "dark";

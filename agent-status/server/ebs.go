@@ -102,6 +102,36 @@ type ebsDetail struct {
 	ReportError string     `json:"report_error"`
 	Header      string     `json:"header"`
 	HeaderError string     `json:"header_error"`
+
+	Registered      []ebsRegistered `json:"registered"`
+	RegisteredError string          `json:"registered_error"`
+	Concurrent      []ebsConcurrent `json:"concurrent"`
+	ConcurrentError string          `json:"concurrent_error"`
+	UsedBy          []ebsUse        `json:"used_by"`
+	UsedError       string          `json:"used_error"`
+}
+
+// ebsRegistered is an entry of the custom program list. A package can have one per subprogram.
+type ebsRegistered struct {
+	Name   string `json:"name"` // as registered, for example "PKG.SUBPROGRAM" or "NAME:說明"
+	Need   string `json:"need"`
+	Note   string `json:"note"`
+	IT     string `json:"it"`
+	ITName string `json:"it_name"`
+}
+
+// ebsConcurrent is a concurrent program that runs the object.
+type ebsConcurrent struct {
+	Code    string `json:"code"`
+	Name    string `json:"name"`
+	Enabled bool   `json:"enabled"`
+}
+
+// ebsUse is an object whose code names this one.
+type ebsUse struct {
+	Owner string `json:"owner"`
+	Name  string `json:"name"`
+	Type  string `json:"type"`
 }
 
 // ebsBoard keeps the object list, since reading it takes seconds.
@@ -195,9 +225,48 @@ func (b *ebsBoard) object(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "沒有設定 ebs-query.txt", http.StatusNotFound)
 		return
 	}
-	var d ebsDetail
+	d := ebsDetail{Registered: []ebsRegistered{}, Concurrent: []ebsConcurrent{}, UsedBy: []ebsUse{}}
 	var wg sync.WaitGroup
-	wg.Add(2)
+	wg.Add(5)
+	go func() {
+		defer wg.Done()
+		res, err := b.run(script, "prod_prgman", registeredSQL(name))
+		if err != nil {
+			d.RegisteredError = err.Error()
+			return
+		}
+		for _, r := range res.Rows {
+			if len(r) == 5 {
+				d.Registered = append(d.Registered, ebsRegistered{text(r[0]), text(r[1]), text(r[2]), text(r[3]), text(r[4])})
+			}
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		res, err := b.run(script, "prod_prgman", concurrentSQL(name))
+		if err != nil {
+			d.ConcurrentError = err.Error()
+			return
+		}
+		for _, r := range res.Rows {
+			if len(r) == 3 {
+				d.Concurrent = append(d.Concurrent, ebsConcurrent{text(r[0]), text(r[1]), text(r[2]) == "Y"})
+			}
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		res, err := b.run(script, "prod", usedSQL(name))
+		if err != nil {
+			d.UsedError = err.Error()
+			return
+		}
+		for _, r := range res.Rows {
+			if len(r) == 3 {
+				d.UsedBy = append(d.UsedBy, ebsUse{text(r[0]), text(r[1]), text(r[2])})
+			}
+		}
+	}()
 	go func() {
 		defer wg.Done()
 		res, err := b.run(script, "analysis", reportSQL(name, typ))
@@ -248,6 +317,33 @@ func reportSQL(name, typ string) string {
 	}
 	return "SELECT datetime(a.created_at, '+8 hours'), " + current + ", json_extract(a.result_json, '$.summary'), a.manual_note" +
 		" FROM analyses a WHERE a.source_path = 'PROD:APPS." + name + "' ORDER BY a.created_at DESC, a.rowid DESC LIMIT 1"
+}
+
+// startsWithName is true when the column holds the name alone or followed by something that is not
+// part of a name: the lists also have "PKG.SUBPROGRAM", "NAME:說明" and "NAME-說明".
+func startsWithName(col, name string) string {
+	col = "upper(trim(" + col + "))"
+	return fmt.Sprintf("substr(%s, 1, %d) = '%s' AND substr(%s, %d, 1) NOT GLOB '[A-Z0-9_$#]'", col, len(name), name, col, len(name)+1)
+}
+
+func registeredSQL(name string) string {
+	return "SELECT c.NAME, c.REQ_DESC, c.DESCRIPTION, c.IT_USER, u.DESCRIPTION FROM sunon_custom_all c" +
+		" LEFT JOIN fnd_user u ON u.USER_NAME = c.IT_USER WHERE c.TYPE IN ('" + strings.Join(ebsTypes, "','") + "') AND " +
+		startsWithName("c.NAME", name) + " ORDER BY c.NAME LIMIT 200"
+}
+
+// concurrentSQL finds the concurrent programs whose executable is a stored procedure (method I) with this name.
+func concurrentSQL(name string) string {
+	return "SELECT CONCURRENT_PROGRAM_NAME, USER_CONCURRENT_PROGRAM_NAME, ENABLED_FLAG FROM fnd_conc_programs" +
+		" WHERE EXECUTION_METHOD_CODE = 'I' AND " + startsWithName("EXECUTION_FILE_NAME", name) +
+		" ORDER BY ENABLED_FLAG DESC, 1 LIMIT 200"
+}
+
+// usedSQL lists the direct users of the object; a package's own body is not one of them.
+func usedSQL(name string) string {
+	return "SELECT DISTINCT owner, name, CASE type WHEN 'PACKAGE BODY' THEN 'PACKAGE' ELSE type END AS t FROM all_dependencies" +
+		" WHERE referenced_owner = 'APPS' AND referenced_name = '" + name + "' AND NOT (owner = 'APPS' AND name = '" + name + "')" +
+		" ORDER BY 2, 1, 3 LIMIT 2000"
 }
 
 func sourceSQL(name, typ string) string {

@@ -179,6 +179,9 @@
   .goal:has(> .prog) { overflow-x: auto; }
   .prog button { border: 0; padding: 0; background: none; color: var(--link); cursor: pointer; white-space: nowrap; }
 
+  /* PO筆記: the note is its own page, so HTML inside a note cannot reach the board */
+  .note { display: block; width: 100%; height: calc(100vh - 228px); min-height: 400px; border: 0; border-radius: 8px; }
+
   /* EBS程式查詢 */
   .types { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 16px 8px; }
   .types button { height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text2); font-size: 12px; cursor: pointer; }
@@ -187,10 +190,15 @@
   .p-item { width: 100%; display: flex; align-items: baseline; gap: 12px; padding: 8px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font-size: 13px; text-align: left; cursor: pointer; }
   .p-item:hover { background: var(--hover); }
   .p-item.sel { background: var(--sel); box-shadow: inset 3px 0 0 var(--orange); }
+  .p-item .nm small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
   .p-item .nm { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .p-item .ty { flex: none; color: var(--muted); font-size: 12px; }
   .p-item .ty.bad { color: var(--d-blocked); font-weight: 600; }
   .p-head h2 { margin: 0; font-size: 24px; font-weight: 600; line-height: 1.3; color: var(--accent); overflow-wrap: anywhere; }
+  .p-list { max-height: 320px; margin: 8px 0 0; padding: 0; overflow-y: auto; list-style: none; }
+  .p-list li { display: flex; flex-wrap: wrap; gap: 0 16px; padding: 4px 0; overflow-wrap: anywhere; }
+  .p-list .nm { flex: 1 1 200px; min-width: 0; }
+  .p-list .ty { max-width: 100%; color: var(--muted); font-size: 12px; }
   .p-facts { display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 16px 0 0; }
   .p-facts dt { color: var(--muted); font-size: 12px; }
   .p-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
@@ -265,7 +273,7 @@
 <aside>
   <div class="brand"><h1><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 18V10M10 18V6M16 18v-5M22 18H2"/></svg></span>Agent Status</h1></div>
   <div class="panel-head"><h2>Session 清單</h2><span class="sub" id="list-sub"></span><button class="clear" id="clear-filter" onclick="toggleFilter(filterState)" hidden>清除篩選</button></div>
-  <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="search" type="search" placeholder="搜尋名稱、路徑、分支" autocomplete="off" oninput="if (isEbs()) typeEbs(this.value); else { searchText = this.value; render(); }"></div>
+  <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="search" type="search" placeholder="搜尋名稱、路徑、分支" autocomplete="off" oninput="if (isEbs()) typeEbs(this.value); else if (isNotes()) typeNotes(this.value); else { searchText = this.value; render(); }"></div>
   <div class="types" id="types" hidden></div>
   <div id="list"></div>
   <div class="resizer" id="resizer" title="拖拉調整寬度，雙擊還原"></div>
@@ -286,6 +294,7 @@
     <button data-tool="tars" onclick="selectTool('tars')">Tars<span class="count" id="todo-tars" hidden></span></button>
     <button data-tool="hq-ai01" onclick="selectTool('hq-ai01')">hq-ai01<span class="count" id="todo-hq-ai01" hidden></span></button>
     <button data-tool="ebs" onclick="selectTool('ebs')">EBS程式查詢</button>
+    <button data-tool="notes" onclick="selectTool('notes')">PO筆記</button>
   </nav></div>
   <span class="updated" id="updated"></span>
   <button class="icon-btn" id="refresh-btn" title="立即重新取得資料" onclick="manualRefresh()">
@@ -320,7 +329,7 @@ const STATE_TEXT = { blocked: "卡住等人", waiting: "等你下一步", runnin
 const TOOL_TEXT = { claude: "Claude Code", codex: "Codex", antigravity: "Antigravity" };
 
 let currentTool = "claude";
-try { const t = localStorage.getItem("agent_tool"); if (t in TOOL_TEXT || t === "tasks" || t === "tars" || t === "hq-ai01" || t === "ebs" || String(t).startsWith("tasks:")) currentTool = t; } catch (_) {}
+try { const t = localStorage.getItem("agent_tool"); if (t in TOOL_TEXT || t === "tasks" || t === "tars" || t === "hq-ai01" || t === "ebs" || t === "notes" || String(t).startsWith("tasks:")) currentTool = t; } catch (_) {}
 // Win排程 tab: scheduled tasks outside \Microsoft\, from /api/tasks. Their state uses the same four keys.
 const TASK_TEXT = { blocked: "上次失敗", waiting: "正常", running: "執行中", stale: "已停用" };
 // Other computers from remote-tasks.txt get a tab each, "tasks:<label>"; tasksBy is keyed by label, "" = this one.
@@ -363,6 +372,15 @@ let ebsInfo = null;    // its /api/ebs/object answer; { error } when that failed
 let ebsTimer = 0;
 let ebsAsk = 0;        // number of the newest request, so that a late answer to an older one is dropped
 const isEbs = () => currentTool === "ebs";
+// PO筆記 tab: a folder of Markdown notes, from /api/notes (search) and /note/<file> (one note as a page).
+let notesText = "";
+let notesFound = null;   // the last answer of /api/notes
+let notePicked = "";     // file name of the note on screen
+let notesTimer = 0;
+let notesAsk = 0;
+let openNoteGroups = new Set();
+try { openNoteGroups = new Set(JSON.parse(localStorage.getItem("open_note_groups") || "[]")); } catch (_) {}
+const isNotes = () => currentTool === "notes";
 const tasksUrl = h =>"/api/tasks" + (h ? "?host=" + encodeURIComponent(h) : "");
 function stateText(k) { return (isTasks() ? TASK_TEXT : STATE_TEXT)[k] || k; }
 let lastList = [];
@@ -784,14 +802,24 @@ function ebsDetail() {
   const none = text => `<p class="p-text none">${text}</p>`;
   // Program and table names inside the sentences are set as code.
   const prose = text => `<p class="p-text">${esc(text).replace(/\b(?:[A-Z][A-Z0-9$#]*\.)?[A-Z][A-Z0-9$#]*(?:_[A-Z0-9$#]+)+(?:\.[A-Z][A-Z0-9_$#]*)?/gi, "<code>$&</code>")}</p>`;
+  const d = ebsInfo, got = d && !d.error;
+  const owners = got ? [...new Set(d.registered.map(r => r.it_name ? `${r.it_name}（${r.it}）` : r.it))].join("、") : "";
   const top = `<div class="p-head"><h2>${esc(o.name)}</h2><dl class="p-facts">` +
     fact("類型", o.type) + fact("狀態", o.status, o.status !== "VALID") +
+    (got ? fact("IT 負責人", owners || (d.registered_error ? "讀不到" : "沒有登記")) : "") +
     fact("最後編譯", (o.last_ddl || "不明").slice(0, 16)) + fact("PROD 快照", (ebsFound.synced || "").slice(0, 16)) + `</dl></div>`;
-  const d = ebsInfo;
   if (!d) return top + `<div class="empty">正在查詢</div>`;
   if (d.error) return top + section("查詢失敗", "", none(esc(d.error)));
   const rep = d.report;
+  const list = rows => `<ul class="p-list" tabindex="0">${rows.map(([nm, ty]) => `<li><span class="nm">${esc(nm)}</span><span class="ty">${esc(ty)}</span></li>`).join("")}</ul>`;
+  const needText = r => [r.need, r.note].filter(Boolean).join("\n") || "沒有填寫說明";
   return top +
+    (d.registered_error ? section("登記的需求", "", none("讀不到客製程式清單：" + esc(d.registered_error)))
+      : !d.registered.length ? section("登記的需求", "", none("客製程式清單沒有登記這支程式"))
+      : section("登記的需求", d.registered.length > 1 ? d.registered.length + " 筆" : "", d.registered.length === 1 ? prose(needText(d.registered[0]))
+          : list(d.registered.map(r => [needText(r), r.name])))) +
+    (d.concurrent_error ? section("Concurrent 程式", "", none("讀不到 Concurrent 設定：" + esc(d.concurrent_error)))
+      : d.concurrent.length ? section("Concurrent 程式", "使用者在 EBS 看到的名稱", list(d.concurrent.map(c => [c.name, c.code + (c.enabled ? "" : " · 已停用")]))) : "") +
     (d.report_error ? section("功能摘要", "", none("讀不到分析報告：" + esc(d.report_error)))
       : !rep ? section("功能摘要", "", none("還沒有分析報告"))
       : section("功能摘要", `模型產生，可能有錯 · ${esc(rep.created.slice(0, 16))}`,
@@ -799,7 +827,11 @@ function ebsDetail() {
         (rep.note ? section("人工補充", "與摘要不同時以這裡為準", prose(rep.note)) : "")) +
     (d.header_error ? section("程式開頭的說明註解", "", none("讀不到原始碼：" + esc(d.header_error)))
       : d.header ? section("程式開頭的說明註解", "", `<pre class="p-src">${esc(d.header)}</pre>`)
-      : section("程式開頭的說明註解", "", none("原始碼開頭沒有說明註解")));
+      : section("程式開頭的說明註解", "", none("原始碼開頭沒有說明註解"))) +
+    (d.used_error ? section("誰用到這支程式", "", none("讀不到相依資料：" + esc(d.used_error)))
+      : section("誰用到這支程式", `${d.used_by.length} 支 · 動態 SQL、Form、報表的呼叫查不到`, d.used_by.length
+          ? list(d.used_by.map(u => [(u.owner === "APPS" ? "" : u.owner + ".") + u.name, u.type]))
+          : none(o.type === "TRIGGER" ? "TRIGGER 由資料異動觸發，不會被其他程式呼叫" : "資料庫裡沒有程式直接用到它")));
 }
 
 function typeEbs(v) {
@@ -838,6 +870,55 @@ async function pickEbs(i) {
   } catch (_) { info = { error: "看板沒有回應" }; }
   if (!ebsPicked || ebsPicked.name !== o.name || ebsPicked.type !== o.type) return;
   ebsInfo = info;
+  render();
+}
+
+function renderNotes() {
+  const q = notesText.trim(), f = notesFound, items = (f && f.items) || [], groups = (f && f.groups) || [];
+  const item = n => `<button class="p-item${n.file === notePicked ? " sel" : ""}" onclick="pickNote(${esc(JSON.stringify(n.file))})"><span class="nm">${esc(n.title)}` +
+    `<small>${esc(n.line || n.purpose)}</small></span><span class="ty">${esc(n.file.slice(0, 3))}</span></button>`;
+  setHtml("list", !q && groups.length ? groups.map(g => {
+      const open = openNoteGroups.has(g.name);
+      return `<button class="group" aria-expanded="${open}" onclick="toggleNoteGroup(${esc(JSON.stringify(g.name))})"><span class="sign">${open ? "−" : "+"}</span>${esc(g.name)}` +
+        `<span class="n">${g.items.length} 篇</span></button>` + (open ? g.items.map(item).join("") : "");
+    }).join("")
+    : !q ? `<div class="empty">輸入關鍵字，用空格分開就是每個字都要有</div>`
+    : !f ? `<div class="empty">正在搜尋</div>`
+    : items.map(item).join("") ||
+      (f.configured && !f.error ? `<div class="empty">沒有筆記提到「${esc(q)}」</div>` : ""));
+  document.getElementById("list-sub").textContent = f && (q || groups.length) ? (q && f.total > items.length ? `前 ${items.length} / 共 ${f.total} 篇` : f.total + " 篇") : "";
+  document.getElementById("clear-filter").hidden = true;
+  document.getElementById("usage").hidden = true;
+  setHtml("detail", f && !f.configured && !f.error ? `<div class="empty">沒有設定筆記資料夾。在 %USERPROFILE%\\.agent-status\\po-notes.txt 寫一行：dir=筆記資料夾的完整路徑</div>`
+    : f && f.error ? `<div class="empty">讀不到筆記：${esc(f.error)}</div>`
+    : notePicked ? `<iframe class="note" title="筆記內容" src="/note/${encodeURIComponent(notePicked)}"></iframe>`
+    : `<div class="empty">搜尋 PO 工作筆記的標題、用途與內文。圖片裡的字搜不到。</div>`);
+}
+
+function typeNotes(v) {
+  notesText = v;
+  clearTimeout(notesTimer);
+  notesTimer = setTimeout(findNotes, 250);
+}
+
+async function findNotes() {
+  const ask = ++notesAsk;
+  let found;
+  try { found = await (await fetch("/api/notes?q=" + encodeURIComponent(notesText.trim()), { cache: "no-store" })).json(); }
+  catch (_) { found = { configured: true, items: [], total: 0, error: "看板沒有回應" }; }
+  if (ask !== notesAsk) return;
+  notesFound = found;
+  if (isNotes()) render();
+}
+
+function pickNote(file) {
+  notePicked = file;
+  render();
+}
+
+function toggleNoteGroup(name) {
+  if (openNoteGroups.has(name)) openNoteGroups.delete(name); else openNoteGroups.add(name);
+  try { localStorage.setItem("open_note_groups", JSON.stringify([...openNoteGroups])); } catch (_) {}
   render();
 }
 
@@ -887,7 +968,7 @@ function render() {
   const hqaiDown = document.getElementById("todo-hq-ai01");
   hqaiDown.textContent = hqaiBad;
   hqaiDown.hidden = hqaiBad === 0;
-  document.querySelector(".stats").hidden = isTars() || isHqai() || isEbs();
+  document.querySelector(".stats").hidden = isTars() || isHqai() || isEbs() || isNotes();
   document.querySelector(".search").hidden = isTars() || isHqai();
   document.getElementById("types").hidden = !isEbs();
   const tabs = [...document.querySelectorAll(".seg button")];
@@ -902,16 +983,16 @@ function render() {
     }
     if (star) star.hidden = !own.some(b => b.querySelector(".cmp-star:not([hidden])"));
   });
-  document.querySelector(".panel-head h2").textContent = isTars() ? "TARS" : isHqai() ? "模型清單" : isEbs() ? "程式清單" : isTasks() ? "排程清單" + (taskHost() ? " · " + taskHost() : "") : "Session 清單";
-  const box = document.getElementById("search"), boxText = isEbs() ? ebsText : searchText;
+  document.querySelector(".panel-head h2").textContent = isTars() ? "TARS" : isHqai() ? "模型清單" : isEbs() ? "程式清單" : isNotes() ? "筆記清單" : isTasks() ? "排程清單" + (taskHost() ? " · " + taskHost() : "") : "Session 清單";
+  const box = document.getElementById("search"), boxText = isEbs() ? ebsText : isNotes() ? notesText : searchText;
   if (box.value !== boxText) box.value = boxText;
-  box.placeholder = isEbs() ? "程式名，例如 SUNONDEMO0001" : isTasks() ? "搜尋名稱、資料夾、程式" : "搜尋名稱、路徑、分支";
+  box.placeholder = isEbs() ? "程式名，例如 SUNONDEMO0001" : isNotes() ? "搜尋標題、用途、內文" : isTasks() ? "搜尋名稱、資料夾、程式" : "搜尋名稱、路徑、分支";
   document.querySelectorAll(".stat").forEach(b => {
     b.querySelector(".name").textContent = stateText(b.dataset.state);
     b.classList.toggle("on", b.dataset.state === filterState);
   });
-  if (isTasks() || isTars() || isHqai() || isEbs()) {
-    if (isTars()) renderTars(); else if (isHqai()) renderHqai(); else if (isEbs()) renderEbs(); else renderTasks();
+  if (isTasks() || isTars() || isHqai() || isEbs() || isNotes()) {
+    if (isTars()) renderTars(); else if (isHqai()) renderHqai(); else if (isEbs()) renderEbs(); else if (isNotes()) renderNotes(); else renderTasks();
     const todo = live.filter(needsYou).length;
     document.title = (todo ? `(${todo}) ` : "") + "Agent Status";
     document.getElementById("next-panel").hidden = true;
@@ -1007,7 +1088,7 @@ function addHostTabs() {
 }
 
 // The upper row of tabs. A category opens the tab last used in it.
-const catOf = tool => tool in TOOL_TEXT ? "ai" : tool === "ebs" ? "app" : tool.startsWith("tasks") ? "win" : "llm";
+const catOf = tool => tool in TOOL_TEXT ? "ai" : tool === "ebs" || tool === "notes" ? "app" : tool.startsWith("tasks") ? "win" : "llm";
 const lastInCat = { ai: "claude", llm: "tars", win: "tasks", app: "ebs" };
 function selectCat(cat) {
   if (cat !== catOf(currentTool)) selectTool(lastInCat[cat]);
@@ -1024,6 +1105,7 @@ function selectTool(tool) {
   if (isTars()) openTars();
   if (isHqai()) openHqai();
   if (isEbs()) { findEbs(); document.getElementById("search").focus(); }
+  if (isNotes()) { findNotes(); document.getElementById("search").focus(); }
 }
 
 function selectSession(id) {
@@ -1164,6 +1246,7 @@ refresh();
 if (isTars()) openTars();
 if (isHqai()) openHqai();
 if (isEbs()) findEbs();
+if (isNotes()) findNotes();
 setInterval(refresh, 3000);
 </script>
 </body>

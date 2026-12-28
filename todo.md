@@ -45,3 +45,6 @@
 - [x] 39. EBS程式查詢 改版面，搜尋框自動轉大寫 → 正式看板輸入小寫 `sunondemo0001` 轉成大寫並列出 4 支
 - [x] 40. EBS程式查詢 加類型按鈕，後端 `/api/ebs` 加 `type` → `TestEbsSearch` 改前 FAIL、改後 PASS；正式看板五種類型的支數與 PROD 快照一致
 - [x] 41. 分頁上方加大分類 AI／LLM／WIN／Code Search，紅點數字加總；同一台電腦的 Win排程 分頁不會重複加入 → 正式看板四個分類的分頁與加總檢查 PASS；重複加入的成因未重現過
+- [x] 42. PO筆記 頁簽：搜尋並顯示本機筆記資料夾，路徑放 `po-notes.txt` → `TestNotesSearch`、`TestNotesLimit`、`TestNotesNotSet`、`TestNotesPage` 改前 FAIL、改後 PASS；預覽版 774 篇都能開啟，1280 與 375 寬、深淺色檢查通過；中文輸入法逐字選字未測
+- [x] 43. EBS程式查詢 加 IT 負責人、登記的需求、Concurrent 程式名稱、誰用到這支程式 → `go test` PASS；正式看板抽 8 支程式，三種筆數都與 PROD 快照一致
+- [x] 44. PO筆記 左邊依業務主題分群，主題與關鍵字放 `po-groups.txt` → `TestNotesGroups` 改前編譯失敗、改後 PASS；預覽版 1280 與 375 寬檢查通過；正式看板每篇都剛好在一群
