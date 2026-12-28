@@ -769,6 +769,7 @@ func main() {
 	tasks := &taskLists{dir: dir, ps: runPowerShell, domain: os.Getenv("USERDOMAIN"), user: os.Getenv("USERNAME")}
 	mux.HandleFunc("/api/tasks", tasksHandler(tasks))
 	mux.HandleFunc("/api/tasks/hosts", tasksHostsHandler(tasks))
+	mux.HandleFunc("/api/tasks/host", hostInfoHandler(tasks))
 	mux.HandleFunc("/api/tasks/run", tasksRunHandler(tasks))
 	tars := &tarsBoard{dir: dir}
 	mux.HandleFunc("/api/tars", tars.status)
@@ -779,6 +780,7 @@ func main() {
 	ebs := &ebsBoard{dir: dir, run: runEbsQuery}
 	mux.HandleFunc("/api/ebs", ebs.search)
 	mux.HandleFunc("/api/ebs/object", ebs.object)
+	mux.HandleFunc("/api/ebs/source", ebs.source)
 	notes := &notesBoard{dir: dir}
 	mux.HandleFunc("/api/notes", notes.search)
 	mux.HandleFunc("/note/", notes.page)

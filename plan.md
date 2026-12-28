@@ -60,6 +60,9 @@ Codex 開啟的判斷：桌面版（`ChatGPT.exe` 啟動的 `codex.exe`）要有
 - 「立即執行」按鈕呼叫 `/api/tasks/run`，由工作排程器啟動該任務，結果碼要等任務結束才會更新。
 - 排程可以自己寫進度檔 `%USERPROFILE%\.agent-status\task-progress\<排程名稱>.json`，看板有讀到就在該排程的詳情用表格顯示各類型的完成數，並可展開未完成清單。格式是 `{"at": unix 秒, "rows": [{"type", "done", "all", "note", "pending": [{"name", "state", "reason"}]}]}`，`state` 是 `失敗`、`排除` 或 `等待`。只讀本機排程，檔案不是有效 JSON 就不顯示。目前只有 `LangGraph_DailyAnalyze` 會寫。
 - 其他電腦的排程列在 `%USERPROFILE%\.agent-status\remote-tasks.txt`，每行 `標籤=電腦名稱`，例如 `V:=PC-REMOTE-01`。遠端用 `Schedule.Service` COM（RPC）讀取，不需要對方開 WinRM。
+- 「電腦資訊」按鈕呼叫 `/api/tasks/host`，顯示機型、作業系統、CPU、RAM、本機磁碟與開機時間，本機與其他電腦都有。資料由 CIM 讀取，遠端走 DCOM，用看板的 Windows 帳號連線，也不需要 WinRM。
+- 電腦資訊每次展開讀一次，不定時更新，畫面標示讀取時間。CPU 使用率是讀取當下的值。連不到電腦時顯示 Windows 的錯誤訊息。
+- `/api/tasks/host` 只接受 `remote-tasks.txt` 裡的標籤，其他回 404。
 
 ## 7. Tars 分頁
 
@@ -92,6 +95,9 @@ Codex 開啟的判斷：桌面版（`ChatGPT.exe` 啟動的 `codex.exe`）要有
 - Concurrent 程式只列執行方式是 PL/SQL 預存程序（代碼 `I`）的，已停用的會標示。
 - 「誰用到這支程式」取 `all_dependencies` 的直接相依，PACKAGE 自己的 body 不算。動態 SQL、Form、報表的呼叫查不到，畫面有註明。
 - 五個查詢同時執行。其中一個失敗時，只有那一段顯示錯誤，其他段照常顯示。
+- 「看原始碼」呼叫 `/api/ebs/source`，按了才讀，顯示時取代說明各段，再按一次回到說明。名稱與類型的檢查與 `/api/ebs/object` 相同。
+- 原始碼附行號。PACKAGE 的 spec 與 body 分成兩段，各自從第 1 行起算，與 Oracle 錯誤訊息的行號一致。
+- 「複製」給的是 `all_source`（VIEW 是 `all_views`）的原文，不補 `CREATE OR REPLACE`，避免誤貼就編譯。
 - 沒有嵌入 LangGraph 的分析工作台：那個網頁要另外啟動，查一支程式的步驟也較多（2026-12-24 使用者決定）。
 
 ### 7.3 PO筆記 分頁
@@ -104,10 +110,13 @@ Codex 開啟的判斷：桌面版（`ChatGPT.exe` 啟動的 `codex.exe`）要有
 - 每篇只放一群：取標題裡最先出現的關鍵字，標題沒有才看「語意用途」，都沒有就放「其他」。英文關鍵字要是獨立的字，`PR` 不會配到 `PRICE`；在「語意用途」裡 `PO_LINES` 這種表名也不算。
 - 筆記留在記憶體，每次搜尋時只重讀修改時間或大小有變的檔案，所以在別處改完不用重啟看板。
 - 筆記用 `/note/<檔名>` 開成獨立頁面，再以 iframe 放進看板。頁面的 CSP 不准執行筆記裡的 script，所以筆記內的 HTML 無法呼叫看板的 API。圖片只收 `images` 資料夾下的 png 與 jpg。
+- 筆記由 Excel 轉成，SQL 一行佔表格一列。`md-view.js` 把整段獨佔其列的 SQL 轉成程式碼區塊，附複製按鈕。只改顯示，不改筆記檔，也只套用在 `/note/`。
+- 旁邊欄位有資料，或語句看起來不完整（例如後面還有 `WHERE`、括號沒收完）時，留在表格，避免複製到漏掉條件的 `UPDATE` 或 `DELETE`。
+- 連續的空白列收成一列，表格結尾的空白列不顯示。SQL 區塊內的空白行保留。
 
 ## 8. 建置與發佈
 
 - 重啟：用 PowerShell 停止 `AgentStatus`，`go build -ldflags "-H windowsgui" -o ..\AgentStatus.exe .`，再 `Start-Process`。不可從 Bash 啟動。
-- 測試：`go test`（server）與 `python test_hook.py`、`python test_antigravity.py`（hook）。修 bug 先寫能重現的測試。
+- 測試：`go test` 與 `node mdview_sql_test.mjs`（server），以及 `python test_hook.py`、`python test_antigravity.py`（hook）。修 bug 先寫能重現的測試。
 - 版號用 git tag。新增或移除功能升 minor，修正升 patch。
 - 使用者訊息含「上Git」時才 commit、push、tag，三件一起做。

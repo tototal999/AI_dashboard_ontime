@@ -48,3 +48,7 @@
 - [x] 42. PO筆記 頁簽：搜尋並顯示本機筆記資料夾，路徑放 `po-notes.txt` → `TestNotesSearch`、`TestNotesLimit`、`TestNotesNotSet`、`TestNotesPage` 改前 FAIL、改後 PASS；預覽版 774 篇都能開啟，1280 與 375 寬、深淺色檢查通過；中文輸入法逐字選字未測
 - [x] 43. EBS程式查詢 加 IT 負責人、登記的需求、Concurrent 程式名稱、誰用到這支程式 → `go test` PASS；正式看板抽 8 支程式，三種筆數都與 PROD 快照一致
 - [x] 44. PO筆記 左邊依業務主題分群，主題與關鍵字放 `po-groups.txt` → `TestNotesGroups` 改前編譯失敗、改後 PASS；預覽版 1280 與 375 寬檢查通過；正式看板每篇都剛好在一群
+- [x] 45. PO筆記 表格裡的 SQL 獨立成程式碼區塊並附複製按鈕 → `mdview_sql_test.mjs` 改前 10 項 FAIL、改後 PASS；781 篇轉換前後內容比對 0 篇有差異；沒有實際貼到 TOAD 試過（v1.18.0）
+- [x] 46. PO筆記 連續空白列收成一列 → `mdview_sql_test.mjs` 改前 1 項 FAIL、改後 20 項 PASS（v1.18.0）
+- [x] 47. EBS程式查詢 加「看原始碼」，附行號與複製按鈕 → `TestEbsSource` 改前 FAIL、改後 PASS；PROCEDURE、PACKAGE、TRIGGER、VIEW 各一支與 PROD 快照逐字一致；FUNCTION 未單獨測
+- [x] 48. Win排程 加「電腦資訊」，顯示 CPU、RAM、磁碟與開機時間 → `TestHostInfo` 改前 FAIL、改後 PASS；PC-REMOTE-01 的磁碟容量與網路磁碟機一致，CPU 與 RAM 沒有第二個來源可核對

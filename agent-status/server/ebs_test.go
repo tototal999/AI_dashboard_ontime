@@ -140,3 +140,50 @@ func TestEbsObject(t *testing.T) {
 		}
 	}
 }
+
+func TestEbsSource(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "ebs-query.txt"), []byte("script=q.py"), 0o644)
+	long := strings.Repeat("NULL;\n", 1000)
+	b := &ebsBoard{dir: dir, run: func(script, db, sql string) (*ebsRows, error) {
+		switch {
+		case db != "prod" || !strings.Contains(sql, "LIMIT"):
+			t.Errorf("db %q, sql %q", db, sql)
+		case strings.Contains(sql, "'SUNON_DEMO_PKG'") && strings.Contains(sql, "'PACKAGE','PACKAGE BODY'"):
+			return &ebsRows{Rows: [][]any{{"PACKAGE", "PACKAGE X IS\n"}, {"PACKAGE", "END;"}, {"PACKAGE BODY", long}, {"PACKAGE BODY", "END;"}}}, nil
+		case strings.Contains(sql, "view_name = 'SUNON_X_V'") && !strings.Contains(sql, "substr"):
+			return &ebsRows{Rows: [][]any{{"VIEW", "SELECT 1\nFROM dual"}}}, nil
+		case strings.Contains(sql, "'SUNONBUSY_P'"):
+			return nil, errors.New("snapshot busy")
+		}
+		return &ebsRows{Rows: [][]any{}}, nil
+	}}
+	get := func(name, typ string) (v ebsSource) {
+		if code := getEbs(b.source, "/api/ebs/source?name="+name+"&type="+typ, &v); code != http.StatusOK {
+			t.Errorf("%s: HTTP %d", name, code)
+		}
+		return
+	}
+	// Spec and body stay apart, because the line numbers of Oracle errors start at 1 in each.
+	if got := get("SUNON_DEMO_PKG", "PACKAGE"); len(got.Parts) != 2 || got.Parts[0] != (ebsPart{"PACKAGE", "PACKAGE X IS\nEND;"}) || got.Parts[1] != (ebsPart{"PACKAGE BODY", long + "END;"}) {
+		t.Errorf("package: %d parts", len(got.Parts))
+	}
+	if got := get("SUNON_X_V", "VIEW"); len(got.Parts) != 1 || got.Parts[0].Text != "SELECT 1\nFROM dual" {
+		t.Errorf("view: %+v", got)
+	}
+	if got := get("SUNONBUSY_P", "PROCEDURE"); got.Error != "snapshot busy" {
+		t.Errorf("error: %+v", got)
+	}
+	if got := get("SUNONGONE_P", "PROCEDURE"); got.Parts == nil || len(got.Parts) != 0 || got.Error != "" {
+		t.Errorf("not found: %+v", got)
+	}
+	var v ebsSource
+	for _, u := range []string{"name=X'%20OR%201=1&type=PROCEDURE", "name=SUNONX&type=TABLE"} {
+		if code := getEbs(b.source, "/api/ebs/source?"+u, &v); code != http.StatusBadRequest {
+			t.Errorf("%s: HTTP %d, want 400", u, code)
+		}
+	}
+	if code := getEbs((&ebsBoard{dir: t.TempDir()}).source, "/api/ebs/source?name=SUNONX&type=VIEW", &v); code != http.StatusNotFound {
+		t.Errorf("not configured: HTTP %d, want 404", code)
+	}
+}

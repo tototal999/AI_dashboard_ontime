@@ -134,6 +134,17 @@ type ebsUse struct {
 	Type  string `json:"type"`
 }
 
+// ebsPart is the whole text of one part: the spec and the body of a package are two parts.
+type ebsPart struct {
+	Type string `json:"type"`
+	Text string `json:"text"`
+}
+
+type ebsSource struct {
+	Parts []ebsPart `json:"parts"`
+	Error string    `json:"error"`
+}
+
 // ebsBoard keeps the object list, since reading it takes seconds.
 type ebsBoard struct {
 	dir    string
@@ -214,15 +225,47 @@ func (b *ebsBoard) search(w http.ResponseWriter, r *http.Request) {
 	reply.Items = reply.Items[:min(reply.Total, ebsMaxItems)]
 }
 
-func (b *ebsBoard) object(w http.ResponseWriter, r *http.Request) {
-	name, typ := r.URL.Query().Get("name"), r.URL.Query().Get("type")
+// asked reads the program that a request names; ok is false when the error is already sent.
+func (b *ebsBoard) asked(w http.ResponseWriter, r *http.Request) (name, typ, script string, ok bool) {
+	name, typ = r.URL.Query().Get("name"), r.URL.Query().Get("type")
 	if !ebsName.MatchString(name) || !slices.Contains(ebsTypes, typ) {
 		http.Error(w, "程式名稱或類型不正確", http.StatusBadRequest)
 		return
 	}
-	script := readEbs(b.dir)
-	if script == "" {
+	if script = readEbs(b.dir); script == "" {
 		http.Error(w, "沒有設定 ebs-query.txt", http.StatusNotFound)
+		return
+	}
+	return name, typ, script, true
+}
+
+// source sends the whole source of one program.
+func (b *ebsBoard) source(w http.ResponseWriter, r *http.Request) {
+	name, typ, script, ok := b.asked(w, r)
+	if !ok {
+		return
+	}
+	reply := ebsSource{Parts: []ebsPart{}}
+	res, err := b.run(script, "prod", fullSourceSQL(name, typ))
+	if err != nil {
+		reply.Error = err.Error()
+	} else {
+		var src strings.Builder
+		for i, row := range res.Rows {
+			src.WriteString(text(row[1]))
+			if i == len(res.Rows)-1 || text(res.Rows[i+1][0]) != text(row[0]) {
+				reply.Parts = append(reply.Parts, ebsPart{text(row[0]), src.String()})
+				src.Reset()
+			}
+		}
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	json.NewEncoder(w).Encode(reply)
+}
+
+func (b *ebsBoard) object(w http.ResponseWriter, r *http.Request) {
+	name, typ, script, ok := b.asked(w, r)
+	if !ok {
 		return
 	}
 	d := ebsDetail{Registered: []ebsRegistered{}, Concurrent: []ebsConcurrent{}, UsedBy: []ebsUse{}}
@@ -356,6 +399,18 @@ func sourceSQL(name, typ string) string {
 	}
 	return fmt.Sprintf("SELECT type, text FROM all_source WHERE owner = 'APPS' AND name = '%s' AND type IN (%s) AND line <= %d ORDER BY type, line LIMIT %d",
 		name, types, ebsMaxLines, 2*ebsMaxLines)
+}
+
+// fullSourceSQL reads every line; the longest program of PROD has about 9,000.
+func fullSourceSQL(name, typ string) string {
+	if typ == "VIEW" {
+		return "SELECT 'VIEW', text FROM all_views WHERE owner = 'APPS' AND view_name = '" + name + "' LIMIT 1"
+	}
+	types := "'" + typ + "'"
+	if typ == "PACKAGE" {
+		types += ",'PACKAGE BODY'"
+	}
+	return "SELECT type, text FROM all_source WHERE owner = 'APPS' AND name = '" + name + "' AND type IN (" + types + ") ORDER BY type, line LIMIT 200000"
 }
 
 // disabledCode matches a comment that holds switched-off code, common inside views.

@@ -16,15 +16,15 @@ Codex desktop cannot write the status folder from its sandbox, so Codex sessions
 
 The tabs are in four groups: AI (Claude Code, Codex, Antigravity), LLM (Tars, hq-ai01), WIN (Win排程) and Code Search (EBS程式查詢, PO筆記). The number on a group is the sum of its tabs.
 
-The page also has a Win排程 tab that lists Windows scheduled tasks (outside `\Microsoft\`) and can start one. Tasks on other computers are listed from `%USERPROFILE%\.agent-status\remote-tasks.txt`, one `label=computer` per line. A task that writes `task-progress\<task name>.json` in the status folder also gets a progress table (see `plan.md`).
+The page also has a Win排程 tab that lists Windows scheduled tasks (outside `\Microsoft\`) and can start one. Tasks on other computers are listed from `%USERPROFILE%\.agent-status\remote-tasks.txt`, one `label=computer` per line. The 電腦資訊 button shows the CPU, RAM, disks and start time of the computer that runs the task. A task that writes `task-progress\<task name>.json` in the status folder also gets a progress table (see `plan.md`).
 
 The Tars tab shows whether the company LLM is alive. Its button asks the model one short question; only a real answer counts as alive.
 
 The hq-ai01 tab lists every model of the company model gateway and shows which ones respond. Its button asks each model one short question.
 
-The EBS程式查詢 tab finds a `SUNON*` program of the PROD database by name and shows what it does: the summary of its analysis report and the comment at the top of its source. It also shows the IT owner, the registered request, the concurrent program names and the objects that use the program directly. Calls from dynamic SQL, Forms and reports are not found. Buttons limit the list to one type, such as PACKAGE or VIEW. It only reads.
+The EBS程式查詢 tab finds a `SUNON*` program of the PROD database by name and shows what it does: the summary of its analysis report and the comment at the top of its source. It also shows the IT owner, the registered request, the concurrent program names and the objects that use the program directly. Calls from dynamic SQL, Forms and reports are not found. Buttons limit the list to one type, such as PACKAGE or VIEW. The 看原始碼 button shows the whole source with line numbers and a copy button. It only reads.
 
-The PO筆記 tab searches a local folder of Markdown notes by title, purpose and text, and shows the selected note with its pictures. Before you search, the list shows all notes by subject. It only reads.
+The PO筆記 tab searches a local folder of Markdown notes by title, purpose and text, and shows the selected note with its pictures. Before you search, the list shows all notes by subject. SQL inside a table is shown as a separate block with a copy button, and a run of empty rows is shown as one. It only reads.
 
 The dashboard accepts requests for the local host only. See `plan.md` for the design.
 
@@ -33,6 +33,7 @@ The dashboard accepts requests for the local host only. See `plan.md` for the de
 - Windows
 - Go (to build `AgentStatus.exe`)
 - Python 3 (to run the hooks)
+- Node.js (only for the `mdview_sql_test.mjs` test)
 
 ### Quick Start
 
@@ -63,6 +64,7 @@ There is no configuration file. The status folder is always `%USERPROFILE%\.agen
 ```powershell
 cd agent-status\server
 go test ./...
+node mdview_sql_test.mjs
 cd ..\hook
 python test_hook.py
 python test_antigravity.py
@@ -90,15 +92,15 @@ Codex 桌面版在沙箱內寫不進狀態資料夾，所以 Codex 的 session �
 
 分頁分成四類：AI（Claude Code、Codex、Antigravity）、LLM（Tars、hq-ai01）、WIN（Win排程）、Code Search（EBS程式查詢、PO筆記）。分類上的數字是底下各分頁數字的加總。
 
-頁面另有 Win排程 分頁，列出 `\Microsoft\` 以外的 Windows 排程，可以立即執行其中一個。其他電腦的排程列在 `%USERPROFILE%\.agent-status\remote-tasks.txt`，每行一個 `標籤=電腦名稱`。排程若在狀態資料夾寫了 `task-progress\<排程名稱>.json`，詳情會多一張進度表（格式見 `plan.md`）。
+頁面另有 Win排程 分頁，列出 `\Microsoft\` 以外的 Windows 排程，可以立即執行其中一個。其他電腦的排程列在 `%USERPROFILE%\.agent-status\remote-tasks.txt`，每行一個 `標籤=電腦名稱`。按「電腦資訊」會顯示執行排程那台電腦的 CPU、RAM、磁碟與開機時間。排程若在狀態資料夾寫了 `task-progress\<排程名稱>.json`，詳情會多一張進度表（格式見 `plan.md`）。
 
 Tars 分頁顯示公司 LLM 是否活著。按「確認活著」會實際問模型一句話，有回答才算活著。
 
 hq-ai01 分頁列出公司模型閘道的每個模型，並顯示哪些有回應。按「全部確認」會對每個模型各問一句話。
 
-EBS程式查詢 分頁用程式名查 PROD 的 `SUNON*` 程式是做什麼的，顯示分析報告的摘要與原始碼開頭的說明註解。另外列出 IT 負責人、登記的需求、Concurrent 程式名稱，以及直接用到這支程式的物件；動態 SQL、Form、報表的呼叫查不到。按鈕可以只列一種類型，例如 PACKAGE 或 VIEW。只查詢，不修改資料。
+EBS程式查詢 分頁用程式名查 PROD 的 `SUNON*` 程式是做什麼的，顯示分析報告的摘要與原始碼開頭的說明註解。另外列出 IT 負責人、登記的需求、Concurrent 程式名稱，以及直接用到這支程式的物件；動態 SQL、Form、報表的呼叫查不到。按鈕可以只列一種類型，例如 PACKAGE 或 VIEW。按「看原始碼」會顯示整支程式，附行號與複製按鈕。只查詢，不修改資料。
 
-PO筆記 分頁搜尋本機一個 Markdown 筆記資料夾的標題、用途與內文，並顯示選取的筆記與圖片。還沒搜尋時，清單依主題分群列出全部筆記。只讀，不能編輯。
+PO筆記 分頁搜尋本機一個 Markdown 筆記資料夾的標題、用途與內文，並顯示選取的筆記與圖片。還沒搜尋時，清單依主題分群列出全部筆記。表格裡的 SQL 會獨立成區塊並附複製按鈕，連續的空白列只顯示一列。只讀，不能編輯。
 
 看板只接受本機 Host 的請求。設計細節見 `plan.md`。
 
@@ -107,6 +109,7 @@ PO筆記 分頁搜尋本機一個 Markdown 筆記資料夾的標題、用途與�
 - Windows
 - Go（建置 `AgentStatus.exe`）
 - Python 3（執行 hook）
+- Node.js（只有測試 `mdview_sql_test.mjs` 用到）
 
 ### 快速開始
 
@@ -137,6 +140,7 @@ Start-Process ..\AgentStatus.exe
 ```powershell
 cd agent-status\server
 go test ./...
+node mdview_sql_test.mjs
 cd ..\hook
 python test_hook.py
 python test_antigravity.py

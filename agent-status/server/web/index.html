@@ -210,6 +210,11 @@
   .p-text.none { color: var(--muted); font-size: 14px; }
   .p-text code { padding: 1px 4px; border-radius: 4px; background: var(--surface2); font: 13px Consolas, "Cascadia Mono", monospace; }
   .p-warn { margin: 12px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--c-waiting); font-size: 13px; }
+  .p-toggle { margin: 16px 0 0; }
+  .p-copy { margin: 0 0 0 16px; }
+  .p-code { display: flex; max-height: 75vh; margin: 12px 0 0; overflow: auto; border-radius: 8px; background: var(--surface2); }
+  .p-code pre { margin: 0; padding: 16px; font: 13px/22px Consolas, "Cascadia Mono", "Microsoft JhengHei", monospace; tab-size: 4; }
+  .p-code .no { position: sticky; left: 0; padding-right: 8px; background: var(--surface2); color: var(--muted); text-align: right; user-select: none; }
   .p-src { margin: 12px 0 0; padding: 16px; border-radius: 8px; background: var(--surface2); font: 13px/1.7 Consolas, "Cascadia Mono", "Microsoft JhengHei", monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
   .goal .val.none { color: var(--muted); font-weight: 400; font-size: 13px; }
 
@@ -344,6 +349,7 @@ let openGroups = new Set();
 try { openGroups = new Set(JSON.parse(localStorage.getItem("open_task_groups") || "[]")); } catch (_) {}
 // Progress table rows whose unfinished list is open, as "task id|type".
 const openProgress = new Set();
+const hostInfo = {};   // hardware of a computer by label while its panel is open: {} while reading, then the answer or { error }
 const isTasks = () => currentTool === "tasks" || currentTool.startsWith("tasks:");
 const taskHost = () => currentTool.startsWith("tasks:") ? currentTool.slice(6) : "";
 // "電腦：PC-REMOTE-01 · IP 10.1.2.3" for the current remote tab; the IP is left out when the name does not resolve.
@@ -369,6 +375,7 @@ let ebsType = "";      // the type button that is on; "" = all types
 let ebsFound = null;   // the last answer of /api/ebs
 let ebsPicked = null;  // the selected item of ebsFound
 let ebsInfo = null;    // its /api/ebs/object answer; { error } when that failed
+let ebsSource = null;  // the source on screen instead of the description: {} while reading, then { html, parts } or { error }
 let ebsTimer = 0;
 let ebsAsk = 0;        // number of the newest request, so that a late answer to an older one is dropped
 const isEbs = () => currentTool === "ebs";
@@ -621,12 +628,46 @@ function taskDetail(t) {
     `<div class="d-meta">Windows 工作排程器${taskHost() ? " · " + esc(hostText()) : ""} · ${esc(t.path)} · ${esc(t.task_state)}</div></div>` +
     `<span class="badge ${esc(t.state)}">${esc(stateText(t.state))}</span>${note}` +
     `<button class="next-btn" id="run-btn" title="${canRun ? "立即執行這個排程" : "執行中或已停用的排程不能立即執行"}" onclick="runTask(${esc(JSON.stringify(t.id))})"${canRun ? "" : " disabled"}>` +
-    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M7 5l12 7-12 7z"/></svg>立即執行</button></div>` +
+    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M7 5l12 7-12 7z"/></svg>立即執行</button>` +
+    `<button class="copy-btn" style="margin:0" aria-expanded="${!!hostInfo[taskHost()]}" onclick="toggleHostInfo()">電腦資訊</button></div>` +
+    hostPanel(hostInfo[taskHost()]) +
     field("說明", t.description ? esc(t.description) : "沒有說明", !t.description) +
     progressTable(t) +
     field("上次執行", t.last_run ? `${when(t.last_run)} · ${esc(t.result_text)}` : "從未執行", !t.last_run) +
     field("下次執行", t.next_run ? when(t.next_run) : "沒有排定", !t.next_run) +
     field("執行的程式", `<span style="font-family:Consolas, 'Cascadia Mono', monospace;white-space:pre-wrap;word-break:break-all">${esc(t.action)}</span>`, false);
+}
+
+// The hardware of the computer the tasks run on, read once each time the panel is opened.
+function hostPanel(h) {
+  if (!h) return "";
+  const box = body => `<div class="goal"><div class="label">電腦資訊${h.at ? " · " + when(h.at) + " 讀取" : ""}</div>${body}</div>`;
+  if (h.error) return box(`<div class="val none">讀不到電腦資訊：${esc(h.error)}</div>`);
+  if (!h.at) return box(`<div class="val none">正在讀取</div>`);
+  const gb = n => (n / 2 ** 30).toFixed(1) + " GB";
+  const used = (free, size) => `已用 ${gb(size - free)} / ${gb(size)}（${size ? Math.round((size - free) * 100 / size) : 0}%），剩 ${gb(free)}`;
+  const up = Math.floor((h.at - h.boot) / 3600);
+  const rows = [["電腦", h.name + (h.model ? " · " + h.model : "")], ["作業系統", `${h.os} · ${h.version}`],
+    ["CPU", `${h.sockets > 1 ? h.sockets + " 顆 " : ""}${h.cpu} · ${h.cores} 核心 ${h.threads} 執行緒 · 使用率 ${h.load}%`],
+    ["RAM", used(h.ram_free, h.ram)],
+    ...(h.disks || []).map(d => ["磁碟 " + d.name + (d.label ? " " + d.label : ""), used(d.free, d.size)]),
+    ["開機時間", `${when(h.boot)} · 已開機 ${up >= 24 ? Math.floor(up / 24) + " 天 " : ""}${up % 24} 小時`]];
+  return box(`<table class="prog">${rows.map(([k, v]) => `<tr><td style="white-space:nowrap">${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>`);
+}
+
+async function toggleHostInfo() {
+  const label = taskHost();
+  if (hostInfo[label]) { delete hostInfo[label]; render(); return; }
+  const mine = hostInfo[label] = {};
+  render();
+  let got;
+  try {
+    const r = await fetch("/api/tasks/host?host=" + encodeURIComponent(label), { cache: "no-store" });
+    got = r.ok ? await r.json() : { error: (await r.text()).trim() };
+  } catch (_) { got = { error: "看板沒有回應" }; }
+  if (hostInfo[label] !== mine) return;
+  hostInfo[label] = got;
+  render();
 }
 
 function renderTasks() {
@@ -807,7 +848,11 @@ function ebsDetail() {
   const top = `<div class="p-head"><h2>${esc(o.name)}</h2><dl class="p-facts">` +
     fact("類型", o.type) + fact("狀態", o.status, o.status !== "VALID") +
     (got ? fact("IT 負責人", owners || (d.registered_error ? "讀不到" : "沒有登記")) : "") +
-    fact("最後編譯", (o.last_ddl || "不明").slice(0, 16)) + fact("PROD 快照", (ebsFound.synced || "").slice(0, 16)) + `</dl></div>`;
+    fact("最後編譯", (o.last_ddl || "不明").slice(0, 16)) + fact("PROD 快照", (ebsFound.synced || "").slice(0, 16)) + `</dl>` +
+    `<button class="copy-btn p-toggle" onclick="toggleEbsSource()">${ebsSource ? "回到說明" : "看原始碼"}</button></div>`;
+  if (ebsSource) return top + (ebsSource.error ? section("原始碼", "", none("讀不到原始碼：" + esc(ebsSource.error)))
+    : !ebsSource.parts ? `<div class="empty">正在讀取原始碼</div>`
+    : ebsSource.html || section("原始碼", "", none("PROD 快照裡沒有這支程式的原始碼")));
   if (!d) return top + `<div class="empty">正在查詢</div>`;
   if (d.error) return top + section("查詢失敗", "", none(esc(d.error)));
   const rep = d.report;
@@ -853,7 +898,7 @@ async function findEbs() {
   const items = found.items, old = ebsPicked && items.findIndex(o => o.name === ebsPicked.name && o.type === ebsPicked.type);
   if (old !== null && old >= 0) ebsPicked = items[old];
   else {
-    ebsPicked = ebsInfo = null;
+    ebsPicked = ebsInfo = ebsSource = null;
     if (items.length === 1 || (items.length && items[0].name === ebsText.trim().toUpperCase())) return pickEbs(0);
   }
   render();
@@ -861,7 +906,7 @@ async function findEbs() {
 
 async function pickEbs(i) {
   const o = ebsPicked = ebsFound.items[i];
-  ebsInfo = null;
+  ebsInfo = ebsSource = null;
   render();
   let info;
   try {
@@ -870,6 +915,25 @@ async function pickEbs(i) {
   } catch (_) { info = { error: "看板沒有回應" }; }
   if (!ebsPicked || ebsPicked.name !== o.name || ebsPicked.type !== o.type) return;
   ebsInfo = info;
+  render();
+}
+
+async function toggleEbsSource() {
+  if (ebsSource) { ebsSource = null; render(); return; }
+  const o = ebsPicked, mine = ebsSource = {};
+  render();
+  let got;
+  try {
+    const r = await fetch(`/api/ebs/source?name=${encodeURIComponent(o.name)}&type=${o.type}`, { cache: "no-store" });
+    got = r.ok ? await r.json() : { error: (await r.text()).trim() };
+  } catch (_) { got = { error: "看板沒有回應" }; }
+  if (ebsSource !== mine) return;
+  if (!got.error) got.html = got.parts.map((p, i) => {
+    const lines = p.text.replace(/\n$/, "").split("\n").length;
+    return `<section class="p-sec"><h3>${p.type}<span class="from">${lines} 行</span><button class="copy-btn p-copy" onclick="copyText(this, ebsSource.parts[${i}].text)">複製</button></h3>` +
+      `<div class="p-code" tabindex="0"><pre class="no" aria-hidden="true">${Array.from({ length: lines }, (_, n) => n + 1).join("\n")}</pre><pre>${esc(p.text)}</pre></div></section>`;
+  }).join("");
+  ebsSource = got;
   render();
 }
 
@@ -1043,13 +1107,14 @@ function renderNext(s) {
   document.getElementById("next-panel").innerHTML = html;
 }
 
-async function copyNext() {
-  const btn = document.getElementById("copy-btn");
+function copyNext() { copyText(document.getElementById("copy-btn"), nextText); }
+
+async function copyText(btn, text) {
   let ok = false;
-  try { await navigator.clipboard.writeText(nextText); ok = true; } catch (_) {
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (_) {
     // Clipboard API can be refused (embedded browsers, no permission); fall back to a hidden textarea.
     const ta = document.createElement("textarea");
-    ta.value = nextText;
+    ta.value = text;
     ta.style.position = "fixed"; ta.style.opacity = "0";
     document.body.appendChild(ta);
     ta.select();
