@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// The PO筆記 tab searches and shows a folder of Markdown notes, read only. The folder is in
+// The PO筆記 tab searches and shows a folder of Markdown notes and can delete one. The folder is in
 // <dir>\po-notes.txt; it is private, so nothing of it belongs in this repository.
 
 const (
@@ -200,6 +200,10 @@ func groupNotes(notes []note, groups []noteGroup) []noteGroup {
 // search lists the notes that contain every word of q: matches in the title first, then in the purpose, then in the text.
 // With recent=1 it lists only the notes changed in the last 7 days, highest number first, also without a word.
 func (b *notesBoard) search(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodDelete {
+		b.remove(w, r)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	reply := noteList{Items: []noteItem{}}
 	defer func() { json.NewEncoder(w).Encode(&reply) }()
@@ -253,6 +257,27 @@ func (b *notesBoard) search(w http.ResponseWriter, r *http.Request) {
 	items := slices.Concat(ranked[0], ranked[1], ranked[2])
 	reply.Total = len(items)
 	reply.Items = append(reply.Items, items[:min(len(items), notesMaxItems)]...)
+}
+
+// remove moves a note to _bak, under the name that its own editor also uses, so the importer
+// does not bring it back and a rename restores it. Only DELETE gets here: another web site or
+// a form in a note cannot send that without this server's consent.
+func (b *notesBoard) remove(w http.ResponseWriter, r *http.Request) {
+	folder, name := readNotesDir(b.dir), r.URL.Query().Get("file")
+	if folder == "" || !noteName.MatchString(name) || !fileExists(filepath.Join(folder, name)) {
+		http.NotFound(w, r)
+		return
+	}
+	bak := filepath.Join(folder, "_bak")
+	err := os.MkdirAll(bak, 0o755)
+	if err == nil {
+		err = os.Rename(filepath.Join(folder, name), filepath.Join(bak, name+".deleted."+time.Now().Format("20060102_150405")))
+	}
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // page serves /note/<file>.md as a rendered page, with ?raw=1 as text, the pictures in /note/images/

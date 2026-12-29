@@ -72,10 +72,12 @@
   .icon-btn.spinning svg { animation: spin .6s linear; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  .cats { display: flex; gap: 28px; }
-  .cats button { height: 36px; display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font-size: 16px; white-space: nowrap; cursor: pointer; }
-  .cats button:hover { color: var(--text); }
-  .cats button.active { border-bottom-color: var(--orange); color: var(--text); font-weight: 600; }
+  .cats { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: #232F3E; }
+  .cats button { height: 36px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border: 0; border-radius: 8px; background: none; color: #D5D9D9; font-size: 16px; white-space: nowrap; cursor: pointer; }
+  .cats button:hover { background: #37475A; color: #FFFFFF; }
+  .cats button.active { background: var(--orange); color: #0F1111; font-weight: 600; }
+  .cats button.active .cmp-star { color: #8E0B2A; }
+  .cats button:focus-visible { outline-color: var(--orange); }
   .seg-row { order: 3; width: 100%; }
   .seg { display: inline-flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
   .seg button { border: 0; background: transparent; color: var(--muted); height: 32px; padding: 0 12px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
@@ -180,7 +182,8 @@
   .prog button { border: 0; padding: 0; background: none; color: var(--link); cursor: pointer; white-space: nowrap; }
 
   /* PO筆記: the note is its own page, so HTML inside a note cannot reach the board */
-  .note { display: block; width: 100%; height: calc(100vh - 228px); min-height: 400px; border: 0; border-radius: 8px; }
+  .note-bar { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+  .note { display: block; width: 100%; height: calc(100vh - 268px); min-height: 400px; border: 0; border-radius: 8px; }
 
   /* EBS程式查詢 */
   .types { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 16px 8px; }
@@ -260,6 +263,7 @@
     .resizer { display: none; }
   }
   @media (max-width: 640px) {
+    .cats button { padding: 0 10px; font-size: 14px; }
     header { padding: 16px 16px 4px; gap: 12px; }
     .updated { display: none; }
     .seg { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
@@ -957,7 +961,7 @@ function renderNotes() {
   document.getElementById("usage").hidden = true;
   setHtml("detail", f && !f.configured && !f.error ? `<div class="empty">沒有設定筆記資料夾。在 %USERPROFILE%\\.agent-status\\po-notes.txt 寫一行：dir=筆記資料夾的完整路徑</div>`
     : f && f.error ? `<div class="empty">讀不到筆記：${esc(f.error)}</div>`
-    : notePicked ? `<iframe class="note" title="筆記內容" src="/note/${encodeURIComponent(notePicked)}"></iframe>`
+    : notePicked ? `<div class="note-bar"><button class="copy-btn" style="margin:0" onclick="deleteNote()">刪除筆記</button></div><iframe class="note" title="筆記內容" src="/note/${encodeURIComponent(notePicked)}"></iframe>`
     : `<div class="empty">搜尋 PO 工作筆記的標題、用途與內文。圖片裡的字搜不到。</div>`);
 }
 
@@ -988,6 +992,19 @@ function toggleNotesRecent() {
 function pickNote(file) {
   notePicked = file;
   render();
+}
+
+async function deleteNote() {
+  const file = notePicked;
+  if (!file || !confirm(`刪除筆記「${file}」？\n\n檔案會移到 _bak 資料夾，可以救回。每日匯入不會把它建回來。`)) return;
+  let error = "";
+  try {
+    const r = await fetch("/api/notes?file=" + encodeURIComponent(file), { method: "DELETE" });
+    if (!r.ok) error = r.status === 404 ? "找不到這篇筆記" : (await r.text()).trim();
+  } catch (_) { error = "看板沒有回應"; }
+  if (error) return alert("沒有刪除：" + error);
+  if (notePicked === file) notePicked = "";
+  findNotes();
 }
 
 function toggleNoteGroup(name) {

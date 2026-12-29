@@ -32,6 +32,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     const res = await fetch(raw, { cache: "no-store" });
     if (!res.ok) throw new Error(res.status);
     const src = await res.text();
+    const changed = res.headers.get("Last-Modified");
+    if (changed && location.pathname.startsWith("/note/")) document.getElementById("date").textContent = "修改 " + new Date(changed).toLocaleDateString("sv"); // sv: 2026-01-31
     const view = location.pathname.startsWith("/note/") ? splitSql(src) : src;
     doc.innerHTML = marked.parse(view);
     if (location.pathname.startsWith("/note/")) for (const h of doc.querySelectorAll("thead")) if (!h.textContent.trim()) h.remove(); // rows after a SQL block

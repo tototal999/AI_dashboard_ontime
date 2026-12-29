@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -145,6 +146,41 @@ func TestNotesRecent(t *testing.T) {
 	}
 	if got := findNotes(b, "&recent=1"); len(got.Items) == 0 || got.Items[0].Date != date {
 		t.Errorf("date: %+v, want %s", got.Items, date)
+	}
+}
+
+// Deleting moves the note to _bak, and only a DELETE for a note does it.
+func TestNotesDelete(t *testing.T) {
+	b, md := fakeNotes(t)
+	call := func(method, file string) int {
+		w := httptest.NewRecorder()
+		b.search(w, httptest.NewRequest(method, "/api/notes?file="+url.QueryEscape(file), nil))
+		return w.Code
+	}
+	for _, m := range []string{"GET", "POST"} {
+		call(m, "001_alpha.md")
+	}
+	for _, file := range []string{"", "_index.md", "notes.txt", "009_none.md", "_bak/001_a.md", `001_..\..\x.md`, "files/001_2_a.sql"} {
+		if code := call("DELETE", file); code != 404 {
+			t.Errorf("%q: %d, want 404", file, code)
+		}
+	}
+	if got := findNotes(b, "匯率"); got.Total != 3 {
+		t.Errorf("nothing deleted yet: %d", got.Total)
+	}
+	body, _ := os.ReadFile(filepath.Join(md, "002_有 空白.md"))
+	if code := call("DELETE", "002_有 空白.md"); code != 204 {
+		t.Errorf("delete: %d", code)
+	}
+	if got := noteFiles(findNotes(b, "匯率")); got != "001,003" {
+		t.Errorf("after delete: %q", got)
+	}
+	kept, _ := filepath.Glob(filepath.Join(md, "_bak", "002_有 空白.md.deleted.*"))
+	if len(kept) != 1 {
+		t.Fatalf("kept in _bak: %v", kept)
+	}
+	if got, _ := os.ReadFile(kept[0]); string(got) != string(body) {
+		t.Errorf("content changed: %q", got)
 	}
 }
 
