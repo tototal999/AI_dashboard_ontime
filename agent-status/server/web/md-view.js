@@ -32,9 +32,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const res = await fetch(raw, { cache: "no-store" });
     if (!res.ok) throw new Error(res.status);
     const src = await res.text();
-    doc.innerHTML = marked.parse(location.pathname.startsWith("/note/") ? splitSql(src) : src);
+    const view = location.pathname.startsWith("/note/") ? splitSql(src) : src;
+    doc.innerHTML = marked.parse(view);
     if (location.pathname.startsWith("/note/")) for (const h of doc.querySelectorAll("thead")) if (!h.textContent.trim()) h.remove(); // rows after a SQL block
-    addCopyButtons(doc, src);
+    addCopyButtons(doc, src, view);
   } catch (e) {
     doc.textContent = "讀不到這個檔案（" + e.message + "）";
   }
@@ -73,11 +74,14 @@ function copyButton(getData, label) {
 // Each top-level heading gets a button that copies its section: the heading
 // and everything up to the next heading of the same or a higher level.
 // Code blocks get a bar with the language and their own copy button.
-function addCopyButtons(doc, src) {
+function addCopyButtons(doc, src, view = src) {
   const tokens = marked.lexer(src);
   const sections = [];
+  // Text boxes that moved into the table are no headings on the page.
+  const shown = marked.lexer(view).filter(t => t.type === "heading").map(t => t.raw.trim());
   tokens.forEach((t, i) => {
-    if (t.type !== "heading") return;
+    if (t.type !== "heading" || t.raw.trim() !== shown[0]) return;
+    shown.shift();
     let end = i + 1;
     while (end < tokens.length && !(tokens[end].type === "heading" && tokens[end].depth <= t.depth)) end++;
     const md = tokens.slice(i, end).map(x => x.raw).join("").trim();
@@ -189,7 +193,13 @@ function sqlAt(rows, i, c) {
   return SQL_NEEDS[word[1].split(/\s/)[0].toUpperCase()].test(text) ? { end, text } : null;
 }
 
-function splitTable(raw) {
+// Blank rows in Excel held space for pictures: two in a row are enough.
+const squeeze = s => s.replace(/\n(?:[^\S\n]*\n){3,}/g, "\n\n\n");
+
+// shapes: [{ row, raw }], pictures and text boxes to put back before that row
+// (counted from 0). One that falls inside a statement goes after the statement,
+// so moving it never cuts SQL in two.
+function splitTable(raw, shapes = []) {
   const src = raw.trimEnd().split("\n");
   const width = rawCells(src[0]).length;
   const rows = [src[0], ...src.slice(2)].map(l => {
@@ -197,20 +207,31 @@ function splitTable(raw) {
     while (r.length < width) r.push("");
     return r;
   });
-  const line = r => "| " + r.map(c => c.replace(/^ +(?=\S)/, s => `<span class="ind">${s}</span>`)).join(" | ") + " |";
-  const rule = "|" + "---|".repeat(width);
-  const out = [];
-  let rest = [], at = 0;
+  const line = r => "| " + r.filter((_, k) => used[k]).map(c => c.replace(/^ +(?=\S)/, s => `<span class="ind">${s}</span>`)).join(" | ") + " |";
+  const out = [], todo = [...shapes].sort((a, b) => a.row - b.row);
+  let rest = [], at = 0, used = [];
   const flush = () => {
     while (rest.length && !rest.at(-1).some(x => x.trim())) rest.pop();
-    if (rest.length) out.push(at ? ["| " + Array(width).fill("").join(" | ") + " |", rule, ...rest.map(line)].join("\n").replace(/^\|[ |]+\|/, "|" + "  |".repeat(width))
+    // Columns that are empty in this part only held space for a picture or text box.
+    used = rest.length ? rest[0].map((_, k) => rest.some(r => r[k].trim())) : [];
+    const n = used.filter(Boolean).length, rule = "|" + "---|".repeat(n);
+    if (rest.length) out.push(at ? ["|" + "  |".repeat(n), rule, ...rest.map(line)].join("\n")
       : [line(rest[0]), rule, ...rest.slice(1).map(line)].join("\n"));
     rest = [];
+  };
+  const note = (r, c) => /^\s*(--|\/\*.*\*\/\s*$)/.test(cellText(r[c])) && r.every((x, k) => k === c || !x.trim());
+  const place = row => {
+    if (!todo.length || todo[0].row > row) return;
+    flush();
+    at = 1;
+    while (todo.length && todo[0].row <= row) out.push(todo.shift().raw.trim());
   };
   for (let i = 0; i < rows.length;) {
     const c = rows[i].findIndex(x => x.trim());
     const sql = c < 0 ? null : sqlAt(rows, i, c);
     if (!sql) {
+      // Not between the comment rows that lead to a statement.
+      if (!(c >= 0 && note(rows[i], c) && rest.length && note(rest.at(-1), c))) place(i);
       // Empty rows are where Excel had a picture or a text box: one is enough.
       if (c >= 0 || rest.length && rest.at(-1).some(x => x.trim())) rest.push(rows[i]);
       i++;
@@ -218,18 +239,96 @@ function splitTable(raw) {
     }
     // Comment rows right above belong to the statement.
     const lead = [];
-    while (rest.length && /^\s*(--|\/\*.*\*\/\s*$)/.test(cellText(rest.at(-1)[c])) && rest.at(-1).every((x, k) => k === c || !x.trim())) lead.unshift(cellText(rest.pop()[c]));
+    while (rest.length && note(rest.at(-1), c)) lead.unshift(cellText(rest.pop()[c]));
     flush();
+    place(i);
     at = 1;
-    const text = [...lead, sql.text].join("\n");
+    const text = squeeze([...lead, sql.text].join("\n"));
     const fence = "`".repeat(Math.max(2, ...(text.match(/`+/g) || []).map(s => s.length)) + 1);
     out.push(fence + "sql\n" + text + "\n" + fence);
     i = sql.end + 1;
   }
   flush();
+  place(Infinity);
   return out.join("\n\n") + "\n\n";
 }
 
+// Lines that a cut must not fall between: whole statements, and unfinished ones
+// up to their last clause, so that no block holds an UPDATE without its WHERE.
+const SQL_UNIT = /^\s*(PACKAGE|PROCEDURE|FUNCTION)\s+[\w$#"]/i;
+function keepWhole(lines) {
+  const rows = lines.map(l => [l]), keep = new Array(lines.length + 1).fill(false); // keep[p]: no cut before line p
+  const hold = (from, to) => { for (let p = from + 1; p <= to; p++) keep[p] = true; };
+  const last = (from, to, re) => { for (let k = to - 1; k > from; k--) if (re.test(lines[k])) return k; return from; };
+  const until = (from, re) => { let k = from + 1; while (k < lines.length && !re.test(lines[k])) k++; return k; };
+  for (let i = 0; i < lines.length; i++) {
+    if (SQL_UNIT.test(lines[i])) hold(i, last(i, until(i, SQL_UNIT), /^\s*END\b[^;]*;/i));
+    if (!SQL_START.test(lines[i])) continue;
+    const sql = sqlAt(rows, i, 0);
+    if (sql) { hold(i, sql.end); i = sql.end; }
+    else if (SQL_PLSQL.test(lines[i])) hold(i, last(i, until(i, /^\s*\/\s*$/), /^\s*END\b[^;]*;/i));
+    else hold(i, last(i, until(i, SQL_START), SQL_MORE));
+  }
+  return keep;
+}
+
+// A sheet with one column is one code block. shapes: [{ row, raw }], row is a line in it.
+function splitCode(raw, text, shapes) {
+  const lines = text.split("\n"), keep = keepWhole(lines), fence = raw.match(/^`+/)[0], out = [];
+  const blank = p => !lines[p].trim();
+  let from = 0;
+  const flush = to => {
+    let a = from, b = to;
+    while (a < b && blank(a)) a++;
+    while (b > a && blank(b - 1)) b--;
+    if (b > a) out.push(squeeze(fence + "\n" + lines.slice(a, b).join("\n") + "\n" + fence));
+    from = to;
+  };
+  const ok = p => {
+    if (keep[p] || p && !blank(p) && !blank(p - 1)) return false;
+    let k = p;
+    while (k < lines.length && blank(k)) k++;
+    return k === lines.length || k === 0 || !SQL_MORE.test(lines[k]) || SQL_START.test(lines[k]);
+  };
+  for (const s of [...shapes].sort((a, b) => a.row - b.row)) {
+    let p = Math.max(from, s.row);
+    while (p < lines.length && !ok(p)) p++;
+    flush(Math.min(p, lines.length));
+    out.push(s.raw.trim());
+  }
+  flush(lines.length);
+  return out.join("\n\n") + "\n\n";
+}
+
+// The importer lists pictures and text boxes below the table or text and writes the
+// row or line each one came from. They go back there; without it they stay where they are.
+const SHAPE_ROW = /（原在 [A-Z]+\d+，(?:表格第 (\d+) 列|內文第 (\d+) 行)）/;
 function splitSql(src) {
-  return marked.lexer(src).map(t => t.type === "table" ? splitTable(t.raw) : t.raw).join("");
+  const tokens = marked.lexer(src);
+  const head = tokens.findIndex(t => t.type === "heading" && t.text === "文字方塊／圖形");
+  const inTable = tokens.some(t => t.type === "table");
+  const table = tokens.findIndex((t, i) => inTable ? t.type === "table" : t.type === "code" && i < head);
+  const whole = tokens[table]?.raw;
+  for (const t of tokens) if (t.type === "code") t.raw = squeeze(t.raw);
+  const shapes = [];
+  if (table >= 0) for (let i = table + 1; i < tokens.length; i++) {
+    const t = tokens[i], m = t.raw.match(SHAPE_ROW);
+    if (!m || !m[1] === inTable) continue;
+    const box = t.type === "heading" && t.text.startsWith("文字方塊 ");
+    if (!box && !(t.type === "paragraph" && /^!?\[圖 \d+（原在 [^\n]*$/.test(t.raw.trim()))) continue;
+    let end = i;
+    if (box) {
+      while (tokens[end + 1]?.type === "space") end++;
+      if (tokens[end + 1]?.type !== "code") continue;
+      end++;
+    }
+    const raw = tokens.slice(i, end + 1).map(x => x.raw).join("");
+    shapes.push({ row: (m[1] || m[2]) - 1, raw: box ? raw.replace(/^### (文字方塊 \d+)（(原在 [A-Z]+\d+).*/, "**$1**（$2）") : raw });
+    for (let k = i; k <= end; k++) tokens[k] = { type: "space", raw: "\n" };
+    i = end;
+  }
+  // The heading above the shapes has nothing below it when all of them moved.
+  if (shapes.length && head >= 0 && tokens.slice(head + 1).every(t => t.type === "space" || t.type === "blockquote")) tokens.fill({ type: "space", raw: "\n" }, head);
+  return tokens.map((t, i) => t.type === "table" ? splitTable(t.raw, i === table ? shapes : [])
+    : i === table && shapes.length ? splitCode(whole, t.text, shapes) : t.raw).join("");
 }

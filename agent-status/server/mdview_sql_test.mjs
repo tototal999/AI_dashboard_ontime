@@ -37,14 +37,45 @@ eq("分號後面還有 WHERE 也不轉", [], blocks(table(col(["DELETE FROM T;",
 eq("後半句寫在別欄就不轉", [], blocks(table([["UPDATE T", ""], ["   SET A = 1,", ""], ["", "       B = 2"], ["", " WHERE ID = 1;"]])));
 eq("括號沒收完就不轉", [], blocks(table(col(["SELECT A", "  FROM T", " WHERE ID IN (SELECT ID", "中文說明"]))));
 const gaps = convert(table([["說明", ""], ["", ""], ["", ""], ["", ""], ["下一段", ""], ["", ""], ["", ""]]));
-eq("連續空白列收成一列，結尾的空白列拿掉", "| 說明 |  |\n|---|---|\n|  |  |\n| 下一段 |  |", gaps.trim());
+eq("連續空白列收成一列，結尾的空白列與整欄空白拿掉", "| 說明 |\n|---|\n|  |\n| 下一段 |", gaps.trim());
 const fenced = "```\n| SELECT 1 |  |\n|---|---|\n| FROM A |  |\n```\n";
 eq("程式碼區塊裡的表格不動", fenced, convert(fenced));
 const rest = convert(table([["名稱", "值"], ["SELECT 1", ""], ["  FROM A;", ""], ["  子項", "5"]]));
 eq("後半段表格用空白表頭、保留縮排", true, rest.includes("|  |  |\n|---|---|\n| <span class=\"ind\">  </span>子項 | 5 |"));
 eq("不用 nbsp", false, /nbsp|\u00a0/.test(rest));
 eq("沒有表格就原樣", "# A\n\n文字\n", convert("# A\n\n文字\n"));
+// 圖片與文字方塊放回原本的列
+const tail = (...s) => "\n## 文字方塊／圖形\n\n> 本工作表另含 1 張圖片\n\n" + s.join("\n\n") + "\n";
+const pic = (k, row) => `![圖 ${k}（原在 A${row}，表格第 ${row} 列）](images/001_${k}.png)`;
+const box = (k, row, text) => `### 文字方塊 ${k}（原在 D${row}，表格第 ${row} 列）\n\n\`\`\`\n${text}\n\`\`\``;
+const seq = src => ctx.marked.lexer(ctx.splitSql(src)).filter(t => t.type !== "space" && t.type !== "blockquote")
+  .map(t => t.type === "table" ? "表:" + [...t.header, ...t.rows.flat()].map(c => c.text).filter(Boolean).join(",") : t.type === "code" ? "碼:" + t.text : t.text);
+const list = [["甲", "", ""], ["", "", ""], ["", "", "乙"], ["", "", "丙"]];
+eq("圖文回到原本的列，空的標題拿掉", ["表:甲", "**文字方塊 1**（原在 D3）", "碼:SELECT 9", "表:乙,丙", pic(1, 9)],
+  seq(table(list) + tail(pic(1, 9), box(1, 3, "SELECT 9"))));
+eq("隱藏空白欄後不剩空格子", false, /\|  \|  \| 乙/.test(ctx.splitSql(table(list) + tail(box(1, 3, "x")))));
+const half = col(["說明", "UPDATE T", "   SET A = 1", "", " WHERE ID = 1;", "結尾"]);
+eq("圖片落在 UPDATE 中間時放到整段後面，不切斷 SQL", ["表:說明", "碼:UPDATE T\n   SET A = 1\n\n WHERE ID = 1;", pic(1, 4), "表:結尾"], seq(table(half) + tail(pic(1, 4))));
+const lead = col(["說明", "--註解一", "--註解二", "SELECT 1", "  FROM A;"]);
+for (const row of [3, 4]) eq(`圖片落在第 ${row} 列，SQL 上方的註解不分開`, ["表:說明", pic(1, row), "碼:--註解一\n--註解二\nSELECT 1\n  FROM A;"], seq(table(lead) + tail(pic(1, row))));
+eq("程式碼區塊的連續空白最多 2 列", "```\nA\n\n\nB\n\n\nC\n\nD\n```\n", ctx.splitSql("```\nA\n\n \n\n\u3000\n\nB\n\n\nC\n\nD\n```\n"));
+eq("表格轉出的 SQL 也最多 2 列空白", ["SELECT 1\n\n\n  FROM A;"], blocks(table(col(["SELECT 1", "", "", "", "", "  FROM A;"]))));
+eq("文字方塊也最多 2 列空白", ["表:甲", "**文字方塊 1**（原在 D3）", "碼:x\n\n\ny", "表:乙,丙"], seq(table(list) + tail(box(1, 3, "x\n\n\n\n\ny"))));
+const one = (lines, ...s) => "```\n" + lines.join("\n") + "\n```\n" + tail(...s);
+const pic1 = (k, line) => `![圖 ${k}（原在 A${line}，內文第 ${line} 行）](images/001_${k}.png)`;
+eq("單欄筆記：圖文回到原本的行，底部說明拿掉", ["碼:甲", pic1(1, 3), "碼:乙", "**文字方塊 1**（原在 D9）", "碼:x"],
+  seq(one(["甲", "", "", "", "", "乙"], pic1(1, 3), "### 文字方塊 1（原在 D9，內文第 9 行）\n\n```\nx\n```")));
+eq("單欄筆記：全部搬走後沒有剩下的標題與說明", false, /文字方塊／圖形|另含/.test(ctx.splitSql(one(["甲", "", "乙"], pic1(1, 2)))));
+eq("單欄筆記：圖片不切斷 UPDATE", ["碼:UPDATE T\n   SET A = 1\n\n WHERE ID = 1;", pic1(1, 3), "碼:結尾"], seq(one(["UPDATE T", "   SET A = 1", "", " WHERE ID = 1;", "", "結尾"], pic1(1, 3))));
+eq("單欄筆記：WHERE 被說明隔開也不切", ["碼:UPDATE T\n   SET A = 1\n\n中文說明\n\n WHERE ID = 1;", pic1(1, 3)], seq(one(["UPDATE T", "   SET A = 1", "", "中文說明", "", " WHERE ID = 1;"], pic1(1, 3))));
+eq("單欄筆記：圖片不切斷 PL/SQL", ["碼:" + pl.join("\n"), pic1(1, 3)], seq(one(pl, pic1(1, 3))));
+const proc = ["PROCEDURE P IS", "  v NUMBER;", "", "BEGIN", "  v := 1;", "", "  v := 2;", "END P;"];
+eq("單欄筆記：圖片不切斷 PROCEDURE", ["碼:" + proc.join("\n"), pic1(1, 3)], seq(one(proc, pic1(1, 3))));
+eq("單欄筆記：先算行號再縮空白", ["碼:甲\n\n\n乙", pic1(1, 9), "碼:丙"], seq(one(["甲", "", "", "", "", "", "乙", "", "", "", "丙"], pic1(1, 9))));
+const old = table(list) + tail("![圖 1](images/001_1.png)", "### 文字方塊 1\n\n```\nx\n```");
+eq("沒有位置標示的舊筆記，圖文留在下面", ["表:甲,乙,丙", "文字方塊／圖形", "![圖 1](images/001_1.png)", "文字方塊 1", "碼:x"], seq(old));
+eq("單欄筆記原樣", "```\nA\n```\n" + tail(box(1, 3, "x").replace("，表格第 3 列", "")), ctx.splitSql("```\nA\n```\n" + tail(box(1, 3, "x").replace("，表格第 3 列", ""))));
 const view = fs.readFileSync(new URL("md-view.js", web), "utf8");
-eq("只套用在 /note/", true, /location\.pathname\.startsWith\("\/note\/"\) \? splitSql\(src\) : src/.test(view));
+eq("只套用在 /note/", true, /location\.pathname\.startsWith\("\/note\/"\) \? splitSql\(src\) : src;/.test(view));
 console.log(`QA_RESULT|STATUS:${bad ? "FAIL" : "PASS"}|EXPECTED:${n} 項 PASS|ACTUAL:${n - bad} 項 PASS、${bad} 項 FAIL|合計`);
 process.exit(bad ? 1 : 0);
