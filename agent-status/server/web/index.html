@@ -383,6 +383,7 @@ const isEbs = () => currentTool === "ebs";
 let notesText = "";
 let notesFound = null;   // the last answer of /api/notes
 let notePicked = "";     // file name of the note on screen
+let notesRecent = false; // only the notes changed in the last 7 days
 let notesTimer = 0;
 let notesAsk = 0;
 let openNoteGroups = new Set();
@@ -940,17 +941,18 @@ async function toggleEbsSource() {
 function renderNotes() {
   const q = notesText.trim(), f = notesFound, items = (f && f.items) || [], groups = (f && f.groups) || [];
   const item = n => `<button class="p-item${n.file === notePicked ? " sel" : ""}" onclick="pickNote(${esc(JSON.stringify(n.file))})"><span class="nm">${esc(n.title)}` +
-    `<small>${esc(n.line || n.purpose)}</small></span><span class="ty">${esc(n.file.slice(0, 3))}</span></button>`;
+    `<small>${esc([notesRecent && n.date, n.line || n.purpose].filter(Boolean).join(" · "))}</small></span><span class="ty">${esc(n.file.slice(0, 3))}</span></button>`;
+  setHtml("types", `<button aria-pressed="${notesRecent}" onclick="toggleNotesRecent()">最近7天修改</button>`);
   setHtml("list", !q && groups.length ? groups.map(g => {
       const open = openNoteGroups.has(g.name);
       return `<button class="group" aria-expanded="${open}" onclick="toggleNoteGroup(${esc(JSON.stringify(g.name))})"><span class="sign">${open ? "−" : "+"}</span>${esc(g.name)}` +
         `<span class="n">${g.items.length} 篇</span></button>` + (open ? g.items.map(item).join("") : "");
     }).join("")
-    : !q ? `<div class="empty">輸入關鍵字，用空格分開就是每個字都要有</div>`
+    : !q && !notesRecent ? `<div class="empty">輸入關鍵字，用空格分開就是每個字都要有</div>`
     : !f ? `<div class="empty">正在搜尋</div>`
     : items.map(item).join("") ||
-      (f.configured && !f.error ? `<div class="empty">沒有筆記提到「${esc(q)}」</div>` : ""));
-  document.getElementById("list-sub").textContent = f && (q || groups.length) ? (q && f.total > items.length ? `前 ${items.length} / 共 ${f.total} 篇` : f.total + " 篇") : "";
+      (f.configured && !f.error ? `<div class="empty">${notesRecent ? "最近 7 天修改的筆記中，" : ""}${q ? `沒有筆記提到「${esc(q)}」` : "沒有任何一篇"}</div>` : ""));
+  document.getElementById("list-sub").textContent = f && (q || notesRecent || groups.length) ? (!groups.length && f.total > items.length ? `前 ${items.length} / 共 ${f.total} 篇` : f.total + " 篇") : "";
   document.getElementById("clear-filter").hidden = true;
   document.getElementById("usage").hidden = true;
   setHtml("detail", f && !f.configured && !f.error ? `<div class="empty">沒有設定筆記資料夾。在 %USERPROFILE%\\.agent-status\\po-notes.txt 寫一行：dir=筆記資料夾的完整路徑</div>`
@@ -968,11 +970,19 @@ function typeNotes(v) {
 async function findNotes() {
   const ask = ++notesAsk;
   let found;
-  try { found = await (await fetch("/api/notes?q=" + encodeURIComponent(notesText.trim()), { cache: "no-store" })).json(); }
+  try { found = await (await fetch("/api/notes?q=" + encodeURIComponent(notesText.trim()) + (notesRecent ? "&recent=1" : ""), { cache: "no-store" })).json(); }
   catch (_) { found = { configured: true, items: [], total: 0, error: "看板沒有回應" }; }
   if (ask !== notesAsk) return;
   notesFound = found;
   if (isNotes()) render();
+}
+
+function toggleNotesRecent() {
+  notesRecent = !notesRecent;
+  notesFound = null;
+  clearTimeout(notesTimer);
+  render();
+  findNotes();
 }
 
 function pickNote(file) {
@@ -1034,7 +1044,7 @@ function render() {
   hqaiDown.hidden = hqaiBad === 0;
   document.querySelector(".stats").hidden = isTars() || isHqai() || isEbs() || isNotes();
   document.querySelector(".search").hidden = isTars() || isHqai();
-  document.getElementById("types").hidden = !isEbs();
+  document.getElementById("types").hidden = !isEbs() && !isNotes();
   const tabs = [...document.querySelectorAll(".seg button")];
   tabs.forEach(b => { b.classList.toggle("active", b.dataset.tool === currentTool); b.hidden = catOf(b.dataset.tool) !== catOf(currentTool); });
   // A category shows the sum of its tabs, so a tab out of sight still calls for attention.

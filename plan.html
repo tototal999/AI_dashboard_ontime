@@ -145,7 +145,7 @@
   <header class="topbar"><button type="button" class="toc-btn toc-show" id="tocShow" aria-controls="layout" aria-expanded="false" title="展開目錄" hidden>☰ 目錄</button><span class="doc-title">AgentStatus 設計</span><button type="button" class="theme-toggle" id="themeToggle" aria-label="切換為深色模式" title="切換為深色模式">深色</button></header>
   <div class="layout" id="layout">
     <nav aria-label="文件目錄"><strong><span>文件目錄 <span class="toc-pos" id="tocPos" aria-live="off"></span></span><button type="button" class="toc-btn" id="tocHide" aria-controls="layout" aria-expanded="true" title="收起目錄">« 收起</button></strong><ol><li><div class="toc-item-row"><a href="#1-架構">1. 架構</a></div></li><li><div class="toc-item-row"><a href="#2-安全限制">2. 安全限制</a></div></li><li><div class="toc-item-row"><a href="#3-各工具的資料來源">3. 各工具的資料來源</a></div></li><li><div class="toc-item-row"><a href="#4-用量卡">4. 用量卡</a></div></li><li><div class="toc-item-row"><a href="#5-看板規則">5. 看板規則</a></div></li><li><div class="toc-item-row"><a href="#6-win排程分頁">6. Win排程分頁</a></div></li><li><div class="toc-item-row"><button type="button" class="toc-node-toggle" aria-controls="md2html-toc-children-0" aria-expanded="true" aria-label="收合「7. Tars 分頁」子目錄" title="收合子目錄">−</button><a href="#7-tars-分頁">7. Tars 分頁</a></div><ol id="md2html-toc-children-0"><li><div class="toc-item-row"><a href="#71-hq-ai01-分頁">7.1 hq-ai01 分頁</a></div></li><li><div class="toc-item-row"><a href="#72-ebs程式查詢-分頁">7.2 EBS程式查詢 分頁</a></div></li><li><div class="toc-item-row"><a href="#73-po筆記-分頁">7.3 PO筆記 分頁</a></div></li></ol></li><li><div class="toc-item-row"><a href="#8-建置與發佈">8. 建置與發佈</a></div></li></ol></nav>
-    <main><h1 id="agentstatus-設計">AgentStatus 設計</h1><p class="doc-meta"><span>約 12 分鐘</span><span>8 章</span><span>更新 2026-12-28</span></p>
+    <main><h1 id="agentstatus-設計">AgentStatus 設計</h1><p class="doc-meta"><span>約 12 分鐘</span><span>8 章</span><span>更新 2026-12-29</span></p>
 <p>AgentStatus 在一個本機網頁上列出 Claude Code、Codex、Antigravity 的所有 session，顯示每個 session 的狀態與上下文用量，另有 Windows 排程分頁。看板位址是 <code>http://127.0.0.1:47100</code>。</p>
 <p>待辦與驗證紀錄見 <code>todo.md</code>，安裝與使用見 <code>README.md</code>。</p>
 <h2 id="1-架構">1. 架構<a class="hash" href="#1-架構" aria-label="本段連結">#</a></h2>
@@ -300,11 +300,16 @@
 <li>搜尋不分大小寫，用空格分開的每個字都要出現。標題符合的排最前面，其次是「語意用途」那一行，再來是內文，最多列 100 篇。圖片裡的字搜不到。</li>
 <li>還沒輸入關鍵字時，依 <code>%USERPROFILE%\.agent-status\po-groups.txt</code> 的主題分群，預設收起，展開的群記在瀏覽器。一行一群（<code>主題=關鍵字,關鍵字</code>），行的順序就是畫面的順序。沒有這個檔就不分群。</li>
 <li>每篇只放一群：取標題裡最先出現的關鍵字，標題沒有才看「語意用途」，都沒有就放「其他」。英文關鍵字要是獨立的字，<code>PR</code> 不會配到 <code>PRICE</code>；在「語意用途」裡 <code>PO_LINES</code> 這種表名也不算。</li>
+<li>「最近7天修改」只列檔案修改時間在 7 天內的筆記，編號大的在前，每篇顯示日期，可以和關鍵字一起用。匯入程式重排筆記時要保留檔案時間，否則全部筆記都會被列進來。</li>
 <li>筆記留在記憶體，每次搜尋時只重讀修改時間或大小有變的檔案，所以在別處改完不用重啟看板。</li>
 <li>筆記用 <code>/note/&lt;檔名&gt;</code> 開成獨立頁面，再以 iframe 放進看板。頁面的 CSP 不准執行筆記裡的 script，所以筆記內的 HTML 無法呼叫看板的 API。圖片只收 <code>images</code> 資料夾下的 png 與 jpg。</li>
 <li>筆記由 Excel 轉成，SQL 一行佔表格一列。<code>md-view.js</code> 把整段獨佔其列的 SQL 轉成程式碼區塊，附複製按鈕。只改顯示，不改筆記檔，也只套用在 <code>/note/</code>。</li>
 <li>旁邊欄位有資料，或語句看起來不完整（例如後面還有 <code>WHERE</code>、括號沒收完）時，留在表格，避免複製到漏掉條件的 <code>UPDATE</code> 或 <code>DELETE</code>。</li>
-<li>連續的空白列收成一列，表格結尾的空白列不顯示。SQL 區塊內的空白行保留。</li>
+<li>連續的空白列收成一列，表格結尾的空白列不顯示。程式碼區塊內的連續空白行最多留兩行。</li>
+<li>表格被 SQL 區塊、圖片或文字方塊隔成幾段時，每段各自隱藏整欄空白的欄位。</li>
+<li>筆記檔把圖片與文字方塊列在最後，並註明原本的位置（<code>原在 A28，表格第 28 列</code>；只有一欄的工作表寫 <code>內文第 5 行</code>）。<code>md-view.js</code> 依這個註明把它們搬回原本的列或行，只改顯示。沒有註明的留在頁面下方。</li>
+<li>Excel 內嵌的檔案由匯入程式取出放 <code>files</code> 資料夾，筆記在原位置放連結。看板只收檔名是 <code>NNN_n_名稱</code> 的檔。HTML 開新分頁，CSP 用 sandbox 並擋掉連線與表單，所以報告裡的 script 讀不到看板的 API。其他類型一律下載。</li>
+<li>圖片或文字方塊落在一段 SQL 或 PL/SQL 中間時，放到整段後面，避免複製到漏掉 <code>WHERE</code> 的語句。</li>
 </ul>
 <h2 id="8-建置與發佈">8. 建置與發佈<a class="hash" href="#8-建置與發佈" aria-label="本段連結">#</a></h2>
 <ul>
@@ -313,7 +318,7 @@
 <li>版號用 git tag。新增或移除功能升 minor，修正升 patch。</li>
 <li>使用者訊息含「上Git」時才 commit、push、tag，三件一起做。</li>
 </ul>
-<footer class="doc-foot">原始檔 <code>plan.md</code> · 產生於 2026-12-28 16:59</footer></main>
+<footer class="doc-foot">原始檔 <code>plan.md</code> · 產生於 2026-12-29 10:50</footer></main>
   </div>
 <script>
 (function () {

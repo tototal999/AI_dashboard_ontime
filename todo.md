@@ -52,3 +52,7 @@
 - [x] 46. PO筆記 連續空白列收成一列 → `mdview_sql_test.mjs` 改前 1 項 FAIL、改後 20 項 PASS（v1.18.0）
 - [x] 47. EBS程式查詢 加「看原始碼」，附行號與複製按鈕 → `TestEbsSource` 改前 FAIL、改後 PASS；PROCEDURE、PACKAGE、TRIGGER、VIEW 各一支與 PROD 快照逐字一致；FUNCTION 未單獨測
 - [x] 48. Win排程 加「電腦資訊」，顯示 CPU、RAM、磁碟與開機時間 → `TestHostInfo` 改前 FAIL、改後 PASS；PC-REMOTE-01 的磁碟容量與網路磁碟機一致，CPU 與 RAM 沒有第二個來源可核對
+- [x] 49. PO筆記 圖片與文字方塊搬回原本的列或行，不切斷 SQL → `mdview_sql_test.mjs` 改前 17 項 FAIL（與 50 合計）、改後 37 項 PASS；782 篇比對，每個圖文剛好出現一次，單欄筆記的內文順序不變，沒有 `UPDATE`、`DELETE` 與 `WHERE` 被切開（v1.20.0）
+- [x] 50. PO筆記 隱藏整欄空白的欄位，程式碼區塊的連續空白行最多留兩行 → 測試同 49（v1.20.0）
+- [x] 51. PO筆記 加「最近7天修改」按鈕，依編號由大到小 → `TestNotesRecent` 改前 FAIL、改後 PASS；預覽版開關、搭配關鍵字、查無結果正常，1280 與 375 寬檢查通過；正式看板順序正確（v1.21.0）
+- [x] 52. PO筆記 顯示 Excel 內嵌檔案的連結，HTML 隔離開啟、其他下載 → `TestNotesFile` 與 `mdview_sql_test.mjs` 新增的 3 項改前 FAIL、改後 PASS；正式看板 10 個附件內容與檔案相同；沒有附件的筆記顯示與改前逐字相同（v1.21.0）

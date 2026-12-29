@@ -17,6 +17,7 @@ func fakeNotes(t *testing.T) (*notesBoard, string) {
 	os.WriteFile(filepath.Join(dir, "po-notes.txt"), []byte("\xef\xbb\xbfdir = "+md+"\r\n"), 0o644)
 	os.Mkdir(filepath.Join(md, "images"), 0o755)
 	os.Mkdir(filepath.Join(md, "_bak"), 0o755)
+	os.Mkdir(filepath.Join(md, "files"), 0o755)
 	for name, body := range map[string]string{
 		"001_alpha.md":     "# Alpha\n\n> **語意用途**：說明匯率怎麼補\n\n內文\n  select DEMO_TABLE from x\n",
 		"002_有 空白.md":      "# 測試 匯率\n\n> **語意用途**：別的事\n",
@@ -26,6 +27,9 @@ func fakeNotes(t *testing.T) (*notesBoard, string) {
 		"_bak/001_a.md":    "# 匯率 舊版\n",
 		"images/001_1.png": "PNG",
 		"images/001_2.emf": "EMF",
+		"files/001_1_報告.html": "<script>1</script>",
+		"files/001_2_a.sql": "select 1",
+		"files/other.sql": "no",
 	} {
 		os.WriteFile(filepath.Join(md, filepath.FromSlash(name)), []byte(body), 0o644)
 	}
@@ -116,6 +120,34 @@ func TestNotesGroups(t *testing.T) {
 	}
 }
 
+func TestNotesRecent(t *testing.T) {
+	b, md := fakeNotes(t)
+	os.WriteFile(filepath.Join(b.dir, "po-groups.txt"), []byte("匯率=匯率\n"), 0o644)
+	days := func(name string, n float64) string {
+		at := time.Now().Add(-time.Duration(n * 24 * float64(time.Hour)))
+		os.Chtimes(filepath.Join(md, name), at, at)
+		return at.Format("2006-01-02")
+	}
+	days("001_alpha.md", 1)
+	days("002_有 空白.md", 7.1)
+	date := days("003_gamma.md", 6.9)
+	for _, c := range []struct{ q, want string }{
+		{"&recent=1", "003,001"}, // highest number first, not by date or subject
+		{"匯率&recent=1", "003,001"},
+		{"alpha&recent=1", "001"},
+		{"測試&recent=1", ""},
+		{"匯率", "002,001,003"}, // without the filter nothing changes
+	} {
+		got := findNotes(b, c.q)
+		if noteFiles(got) != c.want || got.Total != len(got.Items) || len(got.Groups) != 0 {
+			t.Errorf("%q: got %q total %d groups %d, want %q", c.q, noteFiles(got), got.Total, len(got.Groups), c.want)
+		}
+	}
+	if got := findNotes(b, "&recent=1"); len(got.Items) == 0 || got.Items[0].Date != date {
+		t.Errorf("date: %+v, want %s", got.Items, date)
+	}
+}
+
 func TestNotesNotSet(t *testing.T) {
 	b := &notesBoard{dir: t.TempDir()}
 	if got := findNotes(b, "x"); got.Configured || got.Items == nil {
@@ -124,6 +156,35 @@ func TestNotesNotSet(t *testing.T) {
 	os.WriteFile(filepath.Join(b.dir, "po-notes.txt"), []byte("dir="+filepath.Join(b.dir, "gone")), 0o644)
 	if got := findNotes(b, "x"); !got.Configured || got.Error == "" {
 		t.Errorf("folder missing: %+v", got)
+	}
+}
+
+// An HTML file from a workbook opens apart from the board; every other type is a download.
+func TestNotesFile(t *testing.T) {
+	b, _ := fakeNotes(t)
+	for _, c := range []struct {
+		path, ctype string
+		code        int
+		download    bool
+	}{
+		{"/note/files/001_1_%E5%A0%B1%E5%91%8A.html", "text/html", 200, false},
+		{"/note/files/001_2_a.sql", "application/octet-stream", 200, true},
+		{"/note/files/other.sql", "", 404, false},
+		{"/note/files/001_3_none.sql", "", 404, false},
+		{"/note/files/..%5C001_alpha.md", "", 404, false},
+		{"/note/files/001_1_..%5C..%5C001_alpha.md", "", 404, false},
+		{"/note/files/001_1_..%2f001_alpha.md", "", 404, false},
+	} {
+		w := httptest.NewRecorder()
+		b.page(w, httptest.NewRequest("GET", c.path, nil))
+		h := w.Header()
+		if w.Code != c.code || c.code == 200 && !strings.HasPrefix(h.Get("Content-Type"), c.ctype) || strings.HasPrefix(h.Get("Content-Disposition"), "attachment") != c.download {
+			t.Errorf("%s: %d %q %q", c.path, w.Code, h.Get("Content-Type"), h.Get("Content-Disposition"))
+		}
+		csp := h.Get("Content-Security-Policy")
+		if c.code == 200 && (!strings.HasPrefix(csp, "sandbox") || strings.Contains(csp, "same-origin") || !strings.Contains(csp, "connect-src 'none'") || !strings.Contains(csp, "form-action 'none'")) {
+			t.Errorf("%s: CSP %q", c.path, csp)
+		}
 	}
 }
 

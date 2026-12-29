@@ -35,6 +35,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const view = location.pathname.startsWith("/note/") ? splitSql(src) : src;
     doc.innerHTML = marked.parse(view);
     if (location.pathname.startsWith("/note/")) for (const h of doc.querySelectorAll("thead")) if (!h.textContent.trim()) h.remove(); // rows after a SQL block
+    for (const a of doc.querySelectorAll('a[href^="files/"]')) a.target = "_blank"; // files that were embedded in the workbook
     addCopyButtons(doc, src, view);
   } catch (e) {
     doc.textContent = "讀不到這個檔案（" + e.message + "）";
@@ -315,7 +316,7 @@ function splitSql(src) {
     const t = tokens[i], m = t.raw.match(SHAPE_ROW);
     if (!m || !m[1] === inTable) continue;
     const box = t.type === "heading" && t.text.startsWith("文字方塊 ");
-    if (!box && !(t.type === "paragraph" && /^!?\[圖 \d+（原在 [^\n]*$/.test(t.raw.trim()))) continue;
+    if (!box && !(t.type === "paragraph" && /^(?:!?\[圖|\[?附件) \d+（原在 [^\n]*$/.test(t.raw.trim()))) continue;
     let end = i;
     if (box) {
       while (tokens[end + 1]?.type === "space") end++;

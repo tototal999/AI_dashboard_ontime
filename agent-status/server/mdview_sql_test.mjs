@@ -72,6 +72,11 @@ eq("單欄筆記：圖片不切斷 PL/SQL", ["碼:" + pl.join("\n"), pic1(1, 3)]
 const proc = ["PROCEDURE P IS", "  v NUMBER;", "", "BEGIN", "  v := 1;", "", "  v := 2;", "END P;"];
 eq("單欄筆記：圖片不切斷 PROCEDURE", ["碼:" + proc.join("\n"), pic1(1, 3)], seq(one(proc, pic1(1, 3))));
 eq("單欄筆記：先算行號再縮空白", ["碼:甲\n\n\n乙", pic1(1, 9), "碼:丙"], seq(one(["甲", "", "", "", "", "", "乙", "", "", "", "丙"], pic1(1, 9))));
+const file = (k, at) => `[附件 ${k}（原在 ${at}）：a_b.html](files/001_${k}_a_b.html)`;
+eq("附件連結回到表格原本的列", ["表:甲", file(1, "D3，表格第 3 列"), "表:乙,丙"], seq(table(list) + tail(file(1, "D3，表格第 3 列"))));
+eq("附件連結回到單欄筆記原本的行", ["碼:甲", file(1, "A3，內文第 3 行"), "碼:乙"], seq(one(["甲", "", "", "", "", "乙"], file(1, "A3，內文第 3 行"))));
+const held = "附件 1（原在 A3，內文第 3 行）：s.sql（疑似含帳密，未取出，請開 Excel 看）";
+eq("沒取出的附件也回到原本的行", ["碼:甲", held, "碼:乙"], seq(one(["甲", "", "", "", "", "乙"], held)));
 const old = table(list) + tail("![圖 1](images/001_1.png)", "### 文字方塊 1\n\n```\nx\n```");
 eq("沒有位置標示的舊筆記，圖文留在下面", ["表:甲,乙,丙", "文字方塊／圖形", "![圖 1](images/001_1.png)", "文字方塊 1", "碼:x"], seq(old));
 eq("單欄筆記原樣", "```\nA\n```\n" + tail(box(1, 3, "x").replace("，表格第 3 列", "")), ctx.splitSql("```\nA\n```\n" + tail(box(1, 3, "x").replace("，表格第 3 列", ""))));

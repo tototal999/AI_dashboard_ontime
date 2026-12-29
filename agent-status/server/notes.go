@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"mime"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -15,11 +16,15 @@ import (
 // The PO筆記 tab searches and shows a folder of Markdown notes, read only. The folder is in
 // <dir>\po-notes.txt; it is private, so nothing of it belongs in this repository.
 
-const notesMaxItems = 100
+const (
+	notesMaxItems = 100
+	notesRecent   = 7 * 24 * time.Hour
+)
 
 var (
 	noteName    = regexp.MustCompile(`^\d{3}_[^\\/:]*\.md$`)
 	noteImage   = regexp.MustCompile(`(?i)^[^\\/:]+\.(png|jpe?g)$`)
+	noteFile    = regexp.MustCompile(`^\d{3}_\d+_[^\\/:]+$`)
 	noteTitle   = regexp.MustCompile(`(?m)^# (.*)`)
 	notePurpose = regexp.MustCompile(`\*\*語意用途\*\*：(.*)`)
 )
@@ -42,6 +47,7 @@ type noteItem struct {
 	File    string `json:"file"`
 	Title   string `json:"title"`
 	Purpose string `json:"purpose"`
+	Date    string `json:"date"` // when the file was changed
 	Line    string `json:"line"` // the first line that matches, when title and purpose do not
 }
 
@@ -65,6 +71,10 @@ type note struct {
 	mod  time.Time
 	size int64
 }
+
+// noteFileCSP is for a file that was embedded in the workbook. An HTML report may run its own
+// scripts, but on an origin of its own, and it cannot send anything to the board.
+const noteFileCSP = "sandbox allow-scripts allow-popups allow-modals; connect-src 'none'; form-action 'none'"
 
 // notesBoard keeps the notes in memory and reads again only the files that changed.
 type notesBoard struct {
@@ -97,7 +107,7 @@ func (b *notesBoard) load(folder string) ([]note, error) {
 			if err != nil {
 				return nil, err
 			}
-			n = note{noteItem{File: e.Name(), Title: e.Name()}, string(data), info.ModTime(), info.Size()}
+			n = note{noteItem{File: e.Name(), Title: e.Name(), Date: info.ModTime().Format("2006-01-02")}, string(data), info.ModTime(), info.Size()}
 			if m := noteTitle.FindStringSubmatch(n.text); m != nil {
 				n.Title = strings.TrimSpace(m[1])
 			}
@@ -188,6 +198,7 @@ func groupNotes(notes []note, groups []noteGroup) []noteGroup {
 }
 
 // search lists the notes that contain every word of q: matches in the title first, then in the purpose, then in the text.
+// With recent=1 it lists only the notes changed in the last 7 days, highest number first, also without a word.
 func (b *notesBoard) search(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	reply := noteList{Items: []noteItem{}}
@@ -203,6 +214,16 @@ func (b *notesBoard) search(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	words := strings.Fields(strings.ToLower(r.URL.Query().Get("q")))
+	if r.URL.Query().Get("recent") != "" {
+		since := time.Now().Add(-notesRecent)
+		notes = slices.DeleteFunc(notes, func(n note) bool { return n.mod.Before(since) || !hasAll(n.Title+"\n"+n.Purpose+"\n"+n.text, words) })
+		slices.SortStableFunc(notes, func(x, y note) int { return strings.Compare(y.File, x.File) })
+		reply.Total = len(notes)
+		for _, n := range notes[:min(len(notes), notesMaxItems)] {
+			reply.Items = append(reply.Items, n.noteItem)
+		}
+		return
+	}
 	if len(words) == 0 {
 		if groups := readNoteGroups(b.dir); len(groups) > 0 {
 			reply.Total, reply.Groups = len(notes), groupNotes(notes, groups)
@@ -234,11 +255,13 @@ func (b *notesBoard) search(w http.ResponseWriter, r *http.Request) {
 	reply.Items = append(reply.Items, items[:min(len(items), notesMaxItems)]...)
 }
 
-// page serves /note/<file>.md as a rendered page, with ?raw=1 as text, and the pictures in /note/images/.
+// page serves /note/<file>.md as a rendered page, with ?raw=1 as text, the pictures in /note/images/
+// and the files taken from the workbook in /note/files/.
 func (b *notesBoard) page(w http.ResponseWriter, r *http.Request) {
 	folder, name := readNotesDir(b.dir), strings.TrimPrefix(r.URL.Path, "/note/")
 	image, isImage := strings.CutPrefix(name, "images/")
-	if folder == "" || (isImage && !noteImage.MatchString(image)) || (!isImage && !noteName.MatchString(name)) {
+	file, isFile := strings.CutPrefix(name, "files/")
+	if folder == "" || (isImage && !noteImage.MatchString(image)) || (isFile && !noteFile.MatchString(file)) || (!isImage && !isFile && !noteName.MatchString(name)) {
 		http.NotFound(w, r)
 		return
 	}
@@ -247,7 +270,7 @@ func (b *notesBoard) page(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !isImage && r.URL.Query().Get("raw") == "" {
+	if !isImage && !isFile && r.URL.Query().Get("raw") == "" {
 		serveMdPage(w)
 		return
 	}
@@ -258,9 +281,16 @@ func (b *notesBoard) page(w http.ResponseWriter, r *http.Request) {
 	}
 	defer f.Close()
 	info, _ := f.Stat()
-	if !isImage {
+	w.Header().Set("Content-Security-Policy", docSandboxCSP)
+	if isFile {
+		w.Header().Set("Content-Security-Policy", noteFileCSP)
+		w.Header().Set("Content-Type", "text/html") // no charset: the file names its own
+		if ext := strings.ToLower(filepath.Ext(file)); ext != ".html" && ext != ".htm" {
+			w.Header().Set("Content-Type", "application/octet-stream")
+			w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": file}))
+		}
+	} else if !isImage {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	}
-	w.Header().Set("Content-Security-Policy", docSandboxCSP)
 	http.ServeContent(w, r, info.Name(), info.ModTime(), f)
 }
