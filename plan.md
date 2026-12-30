@@ -86,6 +86,7 @@ Codex 開啟的判斷：桌面版（`ChatGPT.exe` 啟動的 `codex.exe`）要有
 - 模型有回答，或只回了推理內容（`reasoning_content`）就用完字數上限，都算活著；後者在畫面註明沒有答完。
 - 回應的 `model` 與模型名稱不同時，畫面顯示實際回答的模型。
 - 何時自動確認與 TARS 分頁相同。分頁的紅色數字標籤是沒有回應的模型數，讀不到清單時是 1。
+- 測試用的 `mistral-5-nano` 與 `mistral-5-nano-translate` 不計入紅色數字標籤，清單照樣顯示它們的狀況。名單是 `index.html` 的 `HQAI_TEST`。
 - 位址寫在 `%USERPROFILE%\.agent-status\hq-ai01.txt`（一行 `url=`，到 `/v1` 為止），不寫進 repo。
 
 ### 7.2 EBS程式查詢 分頁

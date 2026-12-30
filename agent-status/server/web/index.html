@@ -379,6 +379,8 @@ let hqaiAsking = false;
 let hqaiNote = "";
 let selectedModel = null;
 const isHqai = () => currentTool === "hq-ai01";
+// Models under test: the list shows them, the red badge does not count them.
+const HQAI_TEST = new Set(["mistral-5-nano", "mistral-5-nano-translate"]);
 // EBS程式查詢 tab: SUNON* programs of PROD, from /api/ebs (names) and /api/ebs/object (one program).
 let ebsText = "";
 let ebsType = "";      // the type button that is on; "" = all types
@@ -1071,7 +1073,7 @@ function render() {
   const tarsDown = document.getElementById("todo-tars");
   tarsDown.textContent = 1;
   tarsDown.hidden = !(tars && tars.last && !tars.last.alive);
-  const hqaiLast = hqai && hqai.last, hqaiBad = !hqaiLast ? 0 : hqaiLast.error ? 1 : hqaiLast.models.filter(m => !m.alive).length;
+  const hqaiLast = hqai && hqai.last, hqaiBad = !hqaiLast ? 0 : hqaiLast.error ? 1 : hqaiLast.models.filter(m => !m.alive && !HQAI_TEST.has(m.id)).length;
   const hqaiDown = document.getElementById("todo-hq-ai01");
   hqaiDown.textContent = hqaiBad;
   hqaiDown.hidden = hqaiBad === 0;

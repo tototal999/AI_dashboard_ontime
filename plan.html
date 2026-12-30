@@ -292,6 +292,7 @@
 <li>模型有回答，或只回了推理內容（<code>reasoning_content</code>）就用完字數上限，都算活著；後者在畫面註明沒有答完。</li>
 <li>回應的 <code>model</code> 與模型名稱不同時，畫面顯示實際回答的模型。</li>
 <li>何時自動確認與 TARS 分頁相同。分頁的紅色數字標籤是沒有回應的模型數，讀不到清單時是 1。</li>
+<li>測試用的 <code>mistral-5-nano</code> 與 <code>mistral-5-nano-translate</code> 不計入紅色數字標籤，清單照樣顯示它們的狀況。名單是 <code>index.html</code> 的 <code>HQAI_TEST</code>。</li>
 <li>位址寫在 <code>%USERPROFILE%\.agent-status\hq-ai01.txt</code>（一行 <code>url=</code>，到 <code>/v1</code> 為止），不寫進 repo。</li>
 </ul>
 <h3 id="72-ebs程式查詢-分頁">7.2 EBS程式查詢 分頁<a class="hash" href="#72-ebs程式查詢-分頁" aria-label="本段連結">#</a></h3>
@@ -342,7 +343,7 @@
 <li>版號用 git tag。新增或移除功能升 minor，修正升 patch。</li>
 <li>使用者訊息含「上Git」時才 commit、push、tag，三件一起做。</li>
 </ul>
-<footer class="doc-foot">原始檔 <code>plan.md</code> · 產生於 2026-12-30 09:40</footer></main>
+<footer class="doc-foot">原始檔 <code>plan.md</code> · 產生於 2026-12-30 10:11</footer></main>
   </div>
 <script>
 (function () {
