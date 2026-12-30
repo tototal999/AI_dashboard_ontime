@@ -17,24 +17,25 @@
   } catch (_) {}
 </script>
 <style>
+  /* Andon board: surfaces are grey, colour belongs to the state lamps. Amber means one thing, a session waits for you. */
   :root {
-    --bg: #F3F3F3; --surface: #FFFFFF; --surface2: #EAEDED; --text: #0F1111; --text2: #565959; --muted: #6F7373;
-    --border: #D5D9D9; --accent: #232F3E; --hover: #F7FAFA; --sel: #FFF1DC; --shadow: 0 2px 10px rgba(35,47,62,.06);
-    --c-blocked: #F5C9EE; --c-waiting: #FCE6A4; --c-running: #C3E2F8; --c-stale: #D5D2F8;
-    --d-blocked: #C2389E; --d-waiting: #D49A00; --d-running: #2F86C8; --d-stale: #8580C9;
-    --ring: #FEDDB0; --orange: #FF9900; --u-fill: var(--orange); --link: #007185;
-    --g-doc: #E6F4EA; --g-doc-t: #2E7D4F; --g-fig: #E0F2F1; --g-fig-t: #00796B; --g-etc: #F2EEE8; --g-etc-t: #7A6450;
+    --bg: #F6F7F8; --surface: #FFFFFF; --surface2: #EEF0F2; --text: #15181C; --text2: #4C545D; --muted: #666E77;
+    --border: #DFE2E5; --accent: #15181C; --hover: #F1F3F5; --sel: #EEF0F2; --shadow: 0 1px 2px rgba(21,24,28,.05);
+    --c-blocked: #FBE9EA; --c-waiting: #FBF0DC; --c-running: #E6F1F8; --c-stale: #EEF0F2; --c-warn: #FBF0DC;
+    --d-blocked: #C62F36; --d-waiting: #9A5B00; --d-running: #1F6FA8; --d-stale: #666E77;
+    --ring: #D3D7DB; --link: #1D5FBF; --on-lamp: #FFFFFF; --star-on: #F0646A; --lamp-wait: #9A5B00;
     color-scheme: light;
   }
   :root[data-theme="dark"] {
-    --bg: #131A22; --surface: #1C2631; --surface2: #18212B; --text: #EDF0F4; --text2: #C8CFD8; --muted: #95A0AD;
-    --border: #2C3A4A; --accent: #FEBD69; --hover: #24303D; --sel: #3A3324; --shadow: none;
-    --c-blocked: #5A2A55; --c-waiting: #5A4A1E; --c-running: #1F4560; --c-stale: #3A3769;
-    --d-blocked: #F08BDC; --d-waiting: #F5CB4E; --d-running: #77BDF0; --d-stale: #ACA8F0;
-    --ring: #4A4636; --orange: #FF9900; --u-fill: #232F3E; --link: #77BDF0;
-    --g-doc: #1D3326; --g-doc-t: #8FD3A8; --g-fig: #173433; --g-fig-t: #7DD3C8; --g-etc: #2E2924; --g-etc-t: #CDB79E;
+    --bg: #14171B; --surface: #1B1F24; --surface2: #22272D; --text: #ECEEF0; --text2: #A9B0B8; --muted: #8A929B;
+    --border: #2B3037; --accent: #ECEEF0; --hover: #20252B; --sel: #252A31; --shadow: none;
+    --c-blocked: #3A2226; --c-waiting: #3A2E1C; --c-running: #1D303D; --c-stale: #252A31; --c-warn: #3A2E1C;
+    --d-blocked: #F0646A; --d-waiting: #F2A33A; --d-running: #5FB0E5; --d-stale: #8A929B;
+    --ring: #3A4149; --link: #8DB7E8; --on-lamp: #14171B; --star-on: #C62F36; --lamp-wait: #F2A33A;
     color-scheme: dark;
   }
+  /* Outside the AI tabs "waiting" stands for 正常 or 活著, so its lamp is grey there. */
+  body.no-wait { --c-waiting: var(--c-stale); --d-waiting: var(--text2); }
   * { box-sizing: border-box; }
   html, body { background: var(--bg); }
   body { margin: 0; color: var(--text); font: 14px/1.6 "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif; }
@@ -48,8 +49,8 @@
   aside { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; background: var(--surface); border-right: 1px solid var(--border); }
   aside .brand { padding: 24px 20px 12px; }
   .content { min-width: 0; }
-  .next-btn { height: 36px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--c-waiting); color: var(--text); font-weight: 500; cursor: pointer; }
-  .next-btn:hover { filter: brightness(.97); }
+  .next-btn { height: 36px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface2); color: var(--text); font-weight: 500; cursor: pointer; }
+  .next-btn:hover { background: var(--sel); border-color: var(--muted); }
   .next-btn:disabled { opacity: .5; cursor: not-allowed; }
   .next-btn svg { width: 16px; height: 16px; }
   .next-panel { position: absolute; z-index: 10; width: min(460px, calc(100vw - 32px)); max-height: 70vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 32px rgba(20,20,60,.18); padding: 8px; }
@@ -58,6 +59,7 @@
   .next-text.none { color: var(--muted); }
   .copy-btn { margin: 0 4px 4px; height: 32px; padding: 0 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-weight: 500; cursor: pointer; }
   .copy-btn:hover { background: var(--hover); }
+  .d-top .copy-btn { height: 36px; }
   header { position: relative; max-width: 1280px; padding: 24px 24px 8px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
   h1 { margin: 0; font-size: 16px; font-weight: 600; color: var(--accent); display: flex; align-items: center; gap: 12px; }
   h1 .mark { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); display: inline-flex; align-items: center; justify-content: center; }
@@ -72,51 +74,56 @@
   .icon-btn.spinning svg { animation: spin .6s linear; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  .cats { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: #232F3E; }
-  .cats button { height: 36px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border: 0; border-radius: 8px; background: none; color: #D5D9D9; font-size: 16px; white-space: nowrap; cursor: pointer; }
-  .cats button:hover { background: #37475A; color: #FFFFFF; }
-  .cats button.active { background: var(--orange); color: #0F1111; font-weight: 600; }
-  .cats button.active .cmp-star { color: #8E0B2A; }
-  .cats button:focus-visible { outline-color: var(--orange); }
+  .cats { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+  .cats button { height: 36px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border: 0; border-radius: 8px; background: none; color: var(--text2); font-size: 16px; white-space: nowrap; cursor: pointer; }
+  .cats button:hover { background: var(--hover); color: var(--text); }
+  .cats button.active { background: var(--accent); color: var(--bg); font-weight: 600; }
+  .cats button.active .cmp-star { color: var(--star-on); }
   .seg-row { order: 3; width: 100%; }
   .seg { display: inline-flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
   .seg button { border: 0; background: transparent; color: var(--muted); height: 32px; padding: 0 12px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
   .seg button:hover { color: var(--text); }
-  .seg button.active { background: var(--accent); color: var(--bg); font-weight: 500; }
-  .count { min-width: 20px; padding: 0 8px; border-radius: 10px; font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; color: #fff; background: var(--d-blocked); font-variant-numeric: tabular-nums; }
-  .cmp-star { margin-left: -4px; color: #F0506E; font-size: 18px; font-weight: 700; line-height: 1; }
+  .seg button.active { background: var(--sel); color: var(--text); font-weight: 500; }
+  .count { min-width: 20px; padding: 0 8px; border-radius: 10px; font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; color: var(--on-lamp); background: var(--d-blocked); font-variant-numeric: tabular-nums; }
+  .count.wait { background: var(--lamp-wait); }
+  .cmp-star { margin-left: -4px; color: var(--d-blocked); font-size: 16px; font-weight: 600; line-height: 1; }
 
   main { max-width: 1280px; padding: 12px 24px 40px; }
   #offline { background: var(--c-blocked); color: var(--text); border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; font-weight: 500; }
 
   .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
-  .stat { text-align: left; border: 2px solid transparent; border-radius: 16px; padding: 16px 20px; cursor: pointer; color: var(--text); background: var(--card); }
-  .stat:hover { filter: brightness(.98); }
-  .stat.on { border-color: var(--accent); }
+  .stat { text-align: left; border: 1px solid var(--dot); border-radius: 12px; padding: 16px 20px; cursor: pointer; color: var(--text); background: var(--surface); }
+  .stat:hover { background: var(--hover); }
   .stat .name { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; }
-  .stat .name::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); flex: none; }
-  .stat .num { font-size: 28px; font-weight: 500; line-height: 1.2; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .stat .name::before { content: ""; width: 8px; height: 8px; border: 1px solid var(--dot); border-radius: 50%; background: var(--dot); flex: none; }
+  .stat .num { font-size: 28px; font-weight: 500; line-height: 1.2; margin-top: 8px; color: var(--dot); font-variant-numeric: tabular-nums; }
+  /* Nothing in this state: the lamp is off. */
+  .stat.zero { border-color: var(--border); }
+  .stat.zero .name, .stat.zero .num { color: var(--muted); }
+  .stat.zero .name::before { border-color: var(--muted); background: none; }
+  .no-wait .stat.waiting { border-color: var(--border); }
+  .stat.on, .no-wait .stat.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   .stat.blocked, .badge.blocked { --card: var(--c-blocked); --dot: var(--d-blocked); }
   .stat.waiting, .badge.waiting { --card: var(--c-waiting); --dot: var(--d-waiting); }
   .stat.running, .badge.running { --card: var(--c-running); --dot: var(--d-running); }
   .stat.stale, .badge.stale { --card: var(--c-stale); --dot: var(--d-stale); }
 
-  .usage { background: var(--accent); color: var(--bg); border-radius: 16px; box-shadow: var(--shadow); padding: 10px 20px 12px; margin-bottom: 16px; }
-  .u-head { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; opacity: .8; }
+  .usage { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); padding: 12px 20px 16px; margin-bottom: 16px; }
+  .u-head { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); }
   .u-head > span:first-child { white-space: nowrap; }
   .u-head > span:last-child { text-align: right; }
-  .u-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 32px; margin-top: 6px; }
+  .u-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 32px; margin-top: 8px; }
   .u-rows.grouped { grid-template-columns: 120px 1fr 1fr; gap: 8px 24px; }
-  .u-group { align-self: end; font-size: 12px; opacity: .8; }
+  .u-group { align-self: end; font-size: 12px; color: var(--text2); }
   .u-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-weight: 500; }
   .u-meta { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 4px 12px; font-size: 12px; font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .u-line > span:first-child { white-space: nowrap; }
   .u-left { font-size: 13px; font-weight: 600; }
-  .u-at { opacity: .75; }
+  .u-at { color: var(--muted); }
   .u-meta b { min-width: 48px; text-align: right; font-size: 16px; font-weight: 600; }
-  .u-bar { height: 6px; margin-top: 4px; border-radius: 4px; background: color-mix(in srgb, var(--bg) 22%, transparent); overflow: hidden; }
-  .u-bar i { display: block; height: 100%; background: var(--u-fill); }
-  .u-bar i.hot { background: #F0506E; }
+  .u-bar { height: 6px; margin-top: 4px; border-radius: 4px; background: var(--surface2); overflow: hidden; }
+  .u-bar i { display: block; height: 100%; background: var(--text2); }
+  .u-bar i.hot { background: var(--d-blocked); }
 
   .panel { background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); border: 1px solid var(--border); }
   .panel-head { padding: 16px 20px 8px; display: flex; align-items: baseline; gap: 8px; }
@@ -127,7 +134,7 @@
   #list { padding: 4px 8px 12px; flex: 1; overflow-y: auto; }
   .item { width: 100%; text-align: left; display: grid; grid-template-columns: 8px 1fr auto; gap: 4px 12px; align-items: center; padding: 8px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--text); cursor: pointer; }
   .item:hover { background: var(--hover); }
-  .item.sel { background: var(--sel); box-shadow: inset 3px 0 0 var(--orange); }
+  .item.sel { background: var(--sel); }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--d-stale); }
   .dot.blocked { background: var(--d-blocked); box-shadow: 0 0 0 3px var(--c-blocked); }
   .dot.waiting { background: var(--d-waiting); }
@@ -135,17 +142,17 @@
   @keyframes pulse { 50% { opacity: .35; } }
   .item .proj { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .item .age { color: var(--muted); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .ctx { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 4px; background: var(--surface2); font-size: 11px; font-weight: 500; }
+  .ctx { display: inline-block; margin-right: 8px; padding: 0 4px; border-radius: 4px; background: var(--surface2); font-size: 12px; font-weight: 500; }
   .ctx.warn { background: var(--c-blocked); color: var(--text); }
   .ctx-line { margin-top: 8px; font-size: 13px; }
   .ctx-line.warn { color: var(--d-blocked); font-weight: 500; }
   .item .meta { grid-column: 2 / 4; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .item .bar { grid-column: 2 / 4; height: 4px; border-radius: 2px; background: var(--surface2); overflow: hidden; }
-  .item .bar i { display: block; height: 100%; background: var(--text); }
-  .item .bar i.hot { background: #F0506E; }
+  .item .bar { grid-column: 2 / 4; height: 4px; border-radius: 2px; background: var(--ring); overflow: hidden; }
+  .item .bar i { display: block; height: 100%; background: var(--text2); }
+  .item .bar i.hot { background: var(--d-blocked); }
   .empty { text-align: center; color: var(--muted); padding: 40px 16px; }
-  .codex-off { margin: 16px 8px; padding: 20px 16px; text-align: center; font-size: 20px; font-weight: 700; color: var(--text); background: var(--c-blocked); border: 2px solid var(--d-blocked); border-radius: 12px; }
-  .search { position: relative; margin: 0 16px 8px; }
+  .codex-off { margin: 16px 8px; padding: 20px 16px; text-align: center; font-size: 16px; font-weight: 600; color: var(--text); background: var(--c-blocked); border: 1px solid var(--d-blocked); border-radius: 12px; }
+  .search { position: relative; margin: 0 20px 8px; }
   .search svg { position: absolute; left: 12px; top: 10px; width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
   .search input { width: 100%; box-sizing: border-box; height: 36px; padding: 0 12px 0 36px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface2); color: var(--text); font: inherit; font-size: 13px; }
   .search input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
@@ -174,7 +181,7 @@
   .goal .val { font-size: 14px; font-weight: 500; }
   .prog { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; font-weight: 400; }
   .prog th { text-align: left; color: var(--muted); font-size: 12px; font-weight: 500; }
-  .prog th, .prog td { padding: 6px 12px 6px 0; border-bottom: 1px solid var(--border); vertical-align: top; overflow-wrap: anywhere; }
+  .prog th, .prog td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--border); vertical-align: top; overflow-wrap: anywhere; }
   .prog .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .prog .bad { color: var(--d-blocked); font-weight: 600; }
   .prog tr > :first-child { min-width: 96px; }
@@ -186,18 +193,18 @@
   .note { display: block; width: 100%; height: calc(100vh - 268px); min-height: 400px; border: 0; border-radius: 8px; }
 
   /* EBS程式查詢 */
-  .types { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 16px 8px; }
-  .types button { height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text2); font-size: 12px; cursor: pointer; }
+  .types { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 20px 8px; }
+  .types button { height: 28px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text2); font-size: 12px; cursor: pointer; }
   .types button:hover { background: var(--hover); }
   .types button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--bg); }
   .p-item { width: 100%; display: flex; align-items: baseline; gap: 12px; padding: 8px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font-size: 13px; text-align: left; cursor: pointer; }
   .p-item:hover { background: var(--hover); }
-  .p-item.sel { background: var(--sel); box-shadow: inset 3px 0 0 var(--orange); }
+  .p-item.sel { background: var(--sel); }
   .p-item .nm small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
   .p-item .nm { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .p-item .ty { flex: none; color: var(--muted); font-size: 12px; }
   .p-item .ty.bad { color: var(--d-blocked); font-weight: 600; }
-  .p-head h2 { margin: 0; font-size: 24px; font-weight: 600; line-height: 1.3; color: var(--accent); overflow-wrap: anywhere; }
+  .p-head h2 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--accent); overflow-wrap: anywhere; }
   .p-list { max-height: 320px; margin: 8px 0 0; padding: 0; overflow-y: auto; list-style: none; }
   .p-list li { display: flex; flex-wrap: wrap; gap: 0 16px; padding: 4px 0; overflow-wrap: anywhere; }
   .p-list .nm { flex: 1 1 200px; min-width: 0; }
@@ -209,10 +216,10 @@
   .p-sec { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
   .p-sec h3 { margin: 0; font-size: 14px; font-weight: 600; }
   .p-sec .from { margin-left: 12px; color: var(--muted); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
-  .p-text { max-width: 92ch; margin: 8px 0 0; font-size: 15px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .p-text { max-width: 92ch; margin: 8px 0 0; font-size: 14px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
   .p-text.none { color: var(--muted); font-size: 14px; }
   .p-text code { padding: 1px 4px; border-radius: 4px; background: var(--surface2); font: 13px Consolas, "Cascadia Mono", monospace; }
-  .p-warn { margin: 12px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--c-waiting); font-size: 13px; }
+  .p-warn { margin: 12px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--c-warn); font-size: 13px; }
   .p-toggle { margin: 16px 0 0; }
   .p-copy { margin: 0 0 0 16px; }
   .p-code { display: flex; max-height: 75vh; margin: 12px 0 0; overflow: auto; border-radius: 8px; background: var(--surface2); }
@@ -221,16 +228,15 @@
   .p-src { margin: 12px 0 0; padding: 16px; border-radius: 8px; background: var(--surface2); font: 13px/1.7 Consolas, "Cascadia Mono", "Microsoft JhengHei", monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
   .goal .val.none { color: var(--muted); font-weight: 400; font-size: 13px; }
 
-  .docs { margin-top: 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .docs { margin-top: 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; align-items: start; }
   .doc { display: block; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--border); color: var(--text); text-decoration: none; transition: background-color .15s ease-out; }
   a.doc:hover { background: var(--hover); border-color: var(--accent); }
   .doc .val { font-weight: 500; margin-top: 4px; display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
   .doc .val svg { width: 16px; height: 16px; flex: none; color: var(--link); }
   .doc .p { font-size: 12px; color: var(--muted); font-family: Consolas, "Cascadia Mono", monospace; word-break: break-all; }
   .doc.missing { border-style: dashed; }
-  .dsec { margin-top: 16px; padding: 12px; border-radius: 16px; background: var(--g); }
-  .dsec > .label { color: var(--gt); font-weight: 600; }
-  .dsec .doc { background: var(--surface); }  .doc.missing .val { color: var(--muted); font-weight: 400; }
+  .dsec { margin-top: 24px; }
+  .doc.missing .val { color: var(--muted); font-weight: 400; }
   .doc .g { font-size: 12px; color: var(--muted); margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .progress { margin-top: 20px; display: grid; grid-template-columns: 180px 1fr; gap: 24px; align-items: center; }
   .donut { position: relative; width: 180px; height: 180px; }
@@ -253,7 +259,7 @@
   .steps li.completed .tx { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--border); }
   .steps li.in_progress .ic { border-color: var(--d-running); color: var(--d-running); }
   .steps li.in_progress .tx { font-weight: 500; }
-  .no-steps { margin-top: 20px; padding: 28px; text-align: center; color: var(--muted); border: 1px dashed var(--border); border-radius: 12px; }
+  .no-steps { margin-top: 20px; padding: 32px; text-align: center; color: var(--muted); border: 1px dashed var(--border); border-radius: 12px; }
 
   @media (max-width: 900px) {
     .shell { grid-template-columns: 1fr; }
@@ -263,7 +269,7 @@
     .resizer { display: none; }
   }
   @media (max-width: 640px) {
-    .cats button { padding: 0 10px; font-size: 14px; }
+    .cats button { padding: 0 8px; font-size: 14px; }
     header { padding: 16px 16px 4px; gap: 12px; }
     .updated { display: none; }
     .seg { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
@@ -300,10 +306,10 @@
     <button data-tool="codex" onclick="selectTool('codex')">Codex<span class="count" id="todo-codex" hidden></span><span class="cmp-star" id="cmp-codex" hidden>*</span></button>
     <button data-tool="antigravity" onclick="selectTool('antigravity')">Antigravity<span class="count" id="todo-antigravity" hidden></span><span class="cmp-star" id="cmp-antigravity" hidden>*</span></button>
     <button data-tool="tasks" onclick="selectTool('tasks')">Win排程<span class="count" id="todo-tasks" hidden></span></button>
-    <button data-tool="tars" onclick="selectTool('tars')">Tars<span class="count" id="todo-tars" hidden></span></button>
+    <button data-tool="tars" onclick="selectTool('tars')">TARS<span class="count" id="todo-tars" hidden></span></button>
     <button data-tool="hq-ai01" onclick="selectTool('hq-ai01')">hq-ai01<span class="count" id="todo-hq-ai01" hidden></span></button>
-    <button data-tool="ebs" onclick="selectTool('ebs')">EBS程式查詢</button>
     <button data-tool="notes" onclick="selectTool('notes')">PO筆記</button>
+    <button data-tool="ebs" onclick="selectTool('ebs')">EBS程式查詢</button>
   </nav></div>
   <span class="updated" id="updated"></span>
   <button class="icon-btn" id="refresh-btn" title="立即重新取得資料" onclick="manualRefresh()">
@@ -438,6 +444,15 @@ function needsYou(s) {
   return s.state === "blocked" || s.state === "waiting";
 }
 
+// The four state cards; a card whose number is 0 is shown as a lamp that is off.
+function showCounts(count) {
+  for (const k in count) {
+    const num = document.getElementById("cnt-" + k);
+    num.textContent = count[k];
+    num.parentElement.classList.toggle("zero", count[k] === 0);
+  }
+}
+
 function progressOf(s) {
   const steps = s.steps || [];
   const done = steps.filter(x => x.status === "completed").length;
@@ -506,7 +521,7 @@ function fileName(p) {
 }
 
 function docCard(d) {
-  if (d.url) return `<a class="doc" href="${esc(d.url)}" target="_blank" rel="noopener"><div class="label">${esc(d.label)}</div><div class="val">${LINK_ICON}${esc(fileName(d.path))}</div><div class="p">${esc(d.path)}</div></a>`;
+  if (d.url) return `<a class="doc" href="${esc(d.url)}" target="_blank" rel="noopener"><div class="label">${esc(d.label)}</div><div class="val">${LINK_ICON}${esc(fileName(d.path))}</div>${fileName(d.path) === d.path ? "" : `<div class="p">${esc(d.path)}</div>`}</a>`;
   if (d.path) return `<div class="doc missing"><div class="label">${esc(d.label)}</div><div class="val">找不到檔案</div><div class="p">${esc(d.path)}</div></div>`;
   return `<div class="doc missing"><div class="label">${esc(d.label)}</div><div class="val">缺</div></div>`;
 }
@@ -532,11 +547,11 @@ function gitCard(g) {
 // Fixed categories found by the server's auto search, overridden by .agent-docs; served under /doc/.
 // The GitHub card goes right after README in the 文件 group.
 function docsHtml(docs, git) {
-  return [["文件", "doc"], ["圖", "fig"], ["其他", "etc"]].map(([g, k]) => {
+  return [["文件"], ["圖"], ["其他"]].map(([g]) => {
     const list = docs.filter(d => d.group === g);
     const cards = list.map(docCard);
     if (g === "文件") cards.splice(list.findIndex(d => d.label === "README") + 1, 0, gitCard(git));
-    return cards.length ? `<div class="dsec" style="--g:var(--g-${k});--gt:var(--g-${k}-t)"><div class="label">${g}</div><div class="docs">${cards.join("")}</div></div>` : "";
+    return cards.length ? `<div class="dsec"><div class="label">${g}</div><div class="docs">${cards.join("")}</div></div>` : "";
   }).join("");
 }
 
@@ -620,7 +635,7 @@ function progressTable(t) {
     `<div class="goal"><div class="label">${esc(row.type)} 未完成 ${row.pending.length} 支</div><table class="prog"><tr><th>名稱</th><th>狀態</th><th>原因</th></tr>` +
     row.pending.slice().sort((a, b) => rank[a.state] - rank[b.state]).map(x =>
       `<tr><td>${esc(x.name)}</td><td${x.state === "失敗" ? ' class="bad"' : ""} style="white-space:nowrap">${esc(x.state)}</td><td>${esc(x.reason || "還沒輪到")}</td></tr>`).join("") + `</table></div>`).join("");
-  return `<div class="goal"><div class="label">分析進度 · ${when(p.at)} 更新</div><table class="prog"><tr><th>Type</th><th class="n">完成 / 全部</th><th class="n">比例</th><th class="n">失敗</th><th class="n">排除</th><th class="n">等待</th><th>未完成</th></tr>` +
+  return `<div class="goal"><div class="label">分析進度 · ${when(p.at)} 更新</div><table class="prog"><tr><th>類型</th><th class="n">完成 / 全部</th><th class="n">比例</th><th class="n">失敗</th><th class="n">排除</th><th class="n">等待</th><th>未完成</th></tr>` +
     body + cells("合計", sum(row => row.done), sum(row => row.all), sum(row => n(row, "失敗")), sum(row => n(row, "排除")), sum(row => n(row, "等待")), "") + `</table></div>` + lists;
 }
 
@@ -682,7 +697,7 @@ function renderTasks() {
   const all = lastTasks ? (lastTasks.tasks || []).slice().sort((a, b) => rank(a) - rank(b)) : [];
   const count = { blocked: 0, waiting: 0, running: 0, stale: 0 };
   for (const t of all) if (t.state in count) count[t.state]++;
-  for (const k in count) document.getElementById("cnt-" + k).textContent = count[k];
+  showCounts(count);
   const q = searchText.trim().toLowerCase();
   const byState = filterState ? all.filter(t => t.state === filterState) : all;
   const list = q ? byState.filter(t => [t.name, t.path, t.action, t.description].some(v => String(v || "").toLowerCase().includes(q))) : byState;
@@ -1040,6 +1055,7 @@ function render() {
     const el = document.getElementById("todo-" + tool);
     el.textContent = n;
     el.hidden = n === 0;
+    el.classList.toggle("wait", !live.some(s => s.tool === tool && s.state === "blocked"));
     const c = live.filter(s => s.tool === tool && s.compact).length;
     const star = document.getElementById("cmp-" + tool);
     star.title = c + " 個 session 建議 /compact";
@@ -1059,6 +1075,7 @@ function render() {
   const hqaiDown = document.getElementById("todo-hq-ai01");
   hqaiDown.textContent = hqaiBad;
   hqaiDown.hidden = hqaiBad === 0;
+  document.body.classList.toggle("no-wait", !(currentTool in TOOL_TEXT));
   document.querySelector(".stats").hidden = isTars() || isHqai() || isEbs() || isNotes();
   document.querySelector(".search").hidden = isTars() || isHqai();
   document.getElementById("types").hidden = !isEbs() && !isNotes();
@@ -1071,6 +1088,7 @@ function render() {
     if (count) {
       count.textContent = own.reduce((n, b) => n + Number(b.querySelector(".count:not([hidden])")?.textContent || 0), 0);
       count.hidden = count.textContent === "0";
+      count.classList.toggle("wait", !own.some(b => b.querySelector(".count:not([hidden]):not(.wait)")));
     }
     if (star) star.hidden = !own.some(b => b.querySelector(".cmp-star:not([hidden])"));
   });
@@ -1093,7 +1111,7 @@ function render() {
   const toolList = live.filter(s => s.tool === currentTool);
   const count = { blocked: 0, waiting: 0, running: 0, stale: 0 };
   for (const s of toolList) if (s.state in count) count[s.state]++;
-  for (const k in count) document.getElementById("cnt-" + k).textContent = count[k];
+  showCounts(count);
 
   // Search also looks through closed sessions.
   const q = searchText.trim().toLowerCase();
@@ -1105,7 +1123,7 @@ function render() {
   }
   document.getElementById("list").innerHTML = list.length ? list.map(item).join("")
     : q ? `<div class="empty">沒有符合「${esc(searchText.trim())}」的 session</div>`
-    : currentTool === "codex" && !codexOpen ? `<div class="codex-off">⚠ Codex未開啟</div>`
+    : currentTool === "codex" && !codexOpen ? `<div class="codex-off">Codex 未開啟</div>`
     : `<div class="empty">目前沒有${filterState ? "「" + STATE_TEXT[filterState] + "」的" : " "}${TOOL_TEXT[currentTool]} session</div>`;
   document.getElementById("list-sub").textContent = filterState ? "只看「" + STATE_TEXT[filterState] + "」"
     : q ? `${list.length} / ${byState.length} 筆`
@@ -1181,7 +1199,7 @@ function addHostTabs() {
 
 // The upper row of tabs. A category opens the tab last used in it.
 const catOf = tool => tool in TOOL_TEXT ? "ai" : tool === "ebs" || tool === "notes" ? "app" : tool.startsWith("tasks") ? "win" : "llm";
-const lastInCat = { ai: "claude", llm: "tars", win: "tasks", app: "ebs" };
+const lastInCat = { ai: "claude", llm: "tars", win: "tasks", app: "notes" };
 function selectCat(cat) {
   if (cat !== catOf(currentTool)) selectTool(lastInCat[cat]);
 }

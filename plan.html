@@ -144,8 +144,8 @@
 <body>
   <header class="topbar"><button type="button" class="toc-btn toc-show" id="tocShow" aria-controls="layout" aria-expanded="false" title="展開目錄" hidden>☰ 目錄</button><span class="doc-title">AgentStatus 設計</span><button type="button" class="theme-toggle" id="themeToggle" aria-label="切換為深色模式" title="切換為深色模式">深色</button></header>
   <div class="layout" id="layout">
-    <nav aria-label="文件目錄"><strong><span>文件目錄 <span class="toc-pos" id="tocPos" aria-live="off"></span></span><button type="button" class="toc-btn" id="tocHide" aria-controls="layout" aria-expanded="true" title="收起目錄">« 收起</button></strong><ol><li><div class="toc-item-row"><a href="#1-架構">1. 架構</a></div></li><li><div class="toc-item-row"><a href="#2-安全限制">2. 安全限制</a></div></li><li><div class="toc-item-row"><a href="#3-各工具的資料來源">3. 各工具的資料來源</a></div></li><li><div class="toc-item-row"><a href="#4-用量卡">4. 用量卡</a></div></li><li><div class="toc-item-row"><a href="#5-看板規則">5. 看板規則</a></div></li><li><div class="toc-item-row"><a href="#6-win排程分頁">6. Win排程分頁</a></div></li><li><div class="toc-item-row"><button type="button" class="toc-node-toggle" aria-controls="md2html-toc-children-0" aria-expanded="true" aria-label="收合「7. Tars 分頁」子目錄" title="收合子目錄">−</button><a href="#7-tars-分頁">7. Tars 分頁</a></div><ol id="md2html-toc-children-0"><li><div class="toc-item-row"><a href="#71-hq-ai01-分頁">7.1 hq-ai01 分頁</a></div></li><li><div class="toc-item-row"><a href="#72-ebs程式查詢-分頁">7.2 EBS程式查詢 分頁</a></div></li><li><div class="toc-item-row"><a href="#73-po筆記-分頁">7.3 PO筆記 分頁</a></div></li></ol></li><li><div class="toc-item-row"><a href="#8-建置與發佈">8. 建置與發佈</a></div></li></ol></nav>
-    <main><h1 id="agentstatus-設計">AgentStatus 設計</h1><p class="doc-meta"><span>約 12 分鐘</span><span>8 章</span><span>更新 2026-12-29</span></p>
+    <nav aria-label="文件目錄"><strong><span>文件目錄 <span class="toc-pos" id="tocPos" aria-live="off"></span></span><button type="button" class="toc-btn" id="tocHide" aria-controls="layout" aria-expanded="true" title="收起目錄">« 收起</button></strong><ol><li><div class="toc-item-row"><a href="#1-架構">1. 架構</a></div></li><li><div class="toc-item-row"><a href="#2-安全限制">2. 安全限制</a></div></li><li><div class="toc-item-row"><a href="#3-各工具的資料來源">3. 各工具的資料來源</a></div></li><li><div class="toc-item-row"><a href="#4-用量卡">4. 用量卡</a></div></li><li><div class="toc-item-row"><a href="#5-看板規則">5. 看板規則</a></div></li><li><div class="toc-item-row"><a href="#6-win排程分頁">6. Win排程分頁</a></div></li><li><div class="toc-item-row"><button type="button" class="toc-node-toggle" aria-controls="md2html-toc-children-0" aria-expanded="true" aria-label="收合「7. TARS 分頁」子目錄" title="收合子目錄">−</button><a href="#7-tars-分頁">7. TARS 分頁</a></div><ol id="md2html-toc-children-0"><li><div class="toc-item-row"><a href="#71-hq-ai01-分頁">7.1 hq-ai01 分頁</a></div></li><li><div class="toc-item-row"><a href="#72-ebs程式查詢-分頁">7.2 EBS程式查詢 分頁</a></div></li><li><div class="toc-item-row"><a href="#73-po筆記-分頁">7.3 PO筆記 分頁</a></div></li></ol></li><li><div class="toc-item-row"><a href="#8-建置與發佈">8. 建置與發佈</a></div></li></ol></nav>
+    <main><h1 id="agentstatus-設計">AgentStatus 設計</h1><p class="doc-meta"><span>約 13 分鐘</span><span>8 章</span><span>更新 2026-12-30</span></p>
 <p>AgentStatus 在一個本機網頁上列出 Claude Code、Codex、Antigravity 的所有 session，顯示每個 session 的狀態與上下文用量，另有 Windows 排程分頁。看板位址是 <code>http://127.0.0.1:47100</code>。</p>
 <p>待辦與驗證紀錄見 <code>todo.md</code>，安裝與使用見 <code>README.md</code>。</p>
 <h2 id="1-架構">1. 架構<a class="hash" href="#1-架構" aria-label="本段連結">#</a></h2>
@@ -194,7 +194,7 @@
 </tbody>
 </table></div>
 <p>Codex 桌面版的 hook 在沙箱內寫不進狀態資料夾，所以 Codex 不靠 hook。Codex 沒有待核准的紀錄，Codex session 的狀態只有 <code>running</code> 與 <code>waiting</code>，不會是 <code>blocked</code>。</p>
-<p>Codex 開啟的判斷：桌面版（<code>ChatGPT.exe</code> 啟動的 <code>codex.exe</code>）要有可見視窗才算開啟，縮到系統匣算關閉；其他 <code>codex.exe</code> 視為 CLI，算開啟。兩者都沒有時，Codex 分頁顯示「Codex未開啟」。</p>
+<p>Codex 開啟的判斷：桌面版（<code>ChatGPT.exe</code> 啟動的 <code>codex.exe</code>）要有可見視窗才算開啟，縮到系統匣算關閉；其他 <code>codex.exe</code> 視為 CLI，算開啟。兩者都沒有時，Codex 分頁顯示「Codex 未開啟」。</p>
 <h2 id="4-用量卡">4. 用量卡<a class="hash" href="#4-用量卡" aria-label="本段連結">#</a></h2>
 <div class="tbl-wrap"><table>
 <thead>
@@ -240,7 +240,28 @@
 <p>已移除釘選功能（v1.14.0），<code>/api/pins</code> 不存在。舊的 <code>%USERPROFILE%\.agent-status\pinned_sessions.txt</code> 程式不再讀。</p>
 </li>
 <li>
-<p>分頁上方有一列大分類：AI（Claude Code、Codex、Antigravity）、LLM（Tars、hq-ai01）、WIN（Win排程與其他電腦）、Code Search（EBS程式查詢、PO筆記）。下面只顯示該分類的分頁，切回分類時開上次看的那個。分類的紅點數字是底下各分頁的加總。</p>
+<p>分頁上方有一列大分類：AI（Claude Code、Codex、Antigravity）、LLM（TARS、hq-ai01）、WIN（Win排程與其他電腦）、Code Search（PO筆記、EBS程式查詢）。下面只顯示該分類的分頁，切回分類時開上次看的那個；Code Search 第一次開的是 PO筆記。分類的數字標籤是底下各分頁的加總。</p>
+</li>
+<li>
+<p>底色、文字與選取都用石墨灰階，顏色只留給狀態燈：紅是卡住或失敗，琥珀是等你下一步，藍是執行中，灰是可能已中斷、已停用。</p>
+</li>
+<li>
+<p>選取的大分類在深色模式是白底深字，在淺色模式是黑底白字；下面一層分頁的選取是淺一階的灰底，用來區分層級。</p>
+</li>
+<li>
+<p>狀態卡的數字是 0 時，圓點變空心、字與外框變灰。</p>
+</li>
+<li>
+<p>後端的 <code>waiting</code> 在 Win排程 是「正常」，在 TARS 與 hq-ai01 是「活著」，這兩處用灰色，不用琥珀。</p>
+</li>
+<li>
+<p>數字標籤：底下有卡住、失敗或沒有回應時是紅色，只有等你下一步時是琥珀色。</p>
+</li>
+<li>
+<p>用量卡是灰底，用量到 90% 時進度條變紅。</p>
+</li>
+<li>
+<p>PO筆記 的內頁與專案文件頁（<code>md.html</code>）用同一組顏色，兩個檔各自寫一份色碼，改色時要一起改。</p>
 </li>
 </ul>
 <h2 id="6-win排程分頁">6. Win排程分頁<a class="hash" href="#6-win排程分頁" aria-label="本段連結">#</a></h2>
@@ -256,7 +277,7 @@
 <li>電腦資訊每次展開讀一次，不定時更新，畫面標示讀取時間。CPU 使用率是讀取當下的值。連不到電腦時顯示 Windows 的錯誤訊息。</li>
 <li><code>/api/tasks/host</code> 只接受 <code>remote-tasks.txt</code> 裡的標籤，其他回 404。</li>
 </ul>
-<h2 id="7-tars-分頁">7. Tars 分頁<a class="hash" href="#7-tars-分頁" aria-label="本段連結">#</a></h2>
+<h2 id="7-tars-分頁">7. TARS 分頁<a class="hash" href="#7-tars-分頁" aria-label="本段連結">#</a></h2>
 <ul>
 <li>TARS 是公司的 LLM。「確認活著」實際問它一句話，收到回答才算活著；閘道有回應但沒有回答（例如 HTTP 502）算沒有回應。30 秒沒有回應算失敗。</li>
 <li>開啟分頁時，若上次確認超過 5 分鐘或還沒確認過，會自動問一次。不在背景定時詢問。結果只存在記憶體，看板重啟後清空。</li>
@@ -270,7 +291,7 @@
 <li>模型清單每次確認時從閘道的 <code>/models</code> 讀，不寫死。讀到清單後同時對每個模型各問一句話，每個模型 30 秒沒有回應算失敗。</li>
 <li>模型有回答，或只回了推理內容（<code>reasoning_content</code>）就用完字數上限，都算活著；後者在畫面註明沒有答完。</li>
 <li>回應的 <code>model</code> 與模型名稱不同時，畫面顯示實際回答的模型。</li>
-<li>何時自動確認與 Tars 分頁相同。分頁標籤的紅點數字是沒有回應的模型數，讀不到清單時是 1。</li>
+<li>何時自動確認與 TARS 分頁相同。分頁的紅色數字標籤是沒有回應的模型數，讀不到清單時是 1。</li>
 <li>位址寫在 <code>%USERPROFILE%\.agent-status\hq-ai01.txt</code>（一行 <code>url=</code>，到 <code>/v1</code> 為止），不寫進 repo。</li>
 </ul>
 <h3 id="72-ebs程式查詢-分頁">7.2 EBS程式查詢 分頁<a class="hash" href="#72-ebs程式查詢-分頁" aria-label="本段連結">#</a></h3>
@@ -294,7 +315,10 @@
 </ul>
 <h3 id="73-po筆記-分頁">7.3 PO筆記 分頁<a class="hash" href="#73-po筆記-分頁" aria-label="本段連結">#</a></h3>
 <ul>
-<li>搜尋並顯示本機一個資料夾的 Markdown 筆記，只讀。編輯用筆記自己的工具，避免兩邊同時改同一篇。</li>
+<li>搜尋並顯示本機一個資料夾的 Markdown 筆記，可以刪除，不能編輯。編輯用筆記自己的工具，避免兩邊同時改同一篇。</li>
+<li>「刪除筆記」先跳確認，再呼叫 <code>DELETE /api/notes?file=&lt;檔名&gt;</code>，把檔案移到筆記資料夾的 <code>_bak</code>，檔名加上 <code>.deleted.&lt;時間&gt;</code>。要救回時移回原資料夾並改回原檔名。每日匯入不會把刪掉的筆記建回來。</li>
+<li>刪除只接受 <code>DELETE</code>，其他網站或筆記裡的表單送不出這種請求。</li>
+<li>筆記頁上方顯示檔案的修改日期，取自回應的 <code>Last-Modified</code>。</li>
 <li>資料夾寫在 <code>%USERPROFILE%\.agent-status\po-notes.txt</code>（一行 <code>dir=</code>）。筆記是私人內容，標題、內文與路徑都不寫進 repo，測試用假筆記。</li>
 <li>只列檔名是三位數序號開頭的 <code>.md</code>（<code>NNN_名稱.md</code>），子資料夾不列。</li>
 <li>搜尋不分大小寫，用空格分開的每個字都要出現。標題符合的排最前面，其次是「語意用途」那一行，再來是內文，最多列 100 篇。圖片裡的字搜不到。</li>
@@ -318,7 +342,7 @@
 <li>版號用 git tag。新增或移除功能升 minor，修正升 patch。</li>
 <li>使用者訊息含「上Git」時才 commit、push、tag，三件一起做。</li>
 </ul>
-<footer class="doc-foot">原始檔 <code>plan.md</code> · 產生於 2026-12-29 10:50</footer></main>
+<footer class="doc-foot">原始檔 <code>plan.md</code> · 產生於 2026-12-30 09:40</footer></main>
   </div>
 <script>
 (function () {

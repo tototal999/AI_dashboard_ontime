@@ -145,7 +145,7 @@
   <header class="topbar"><button type="button" class="toc-btn toc-show" id="tocShow" aria-controls="layout" aria-expanded="false" title="展開目錄" hidden>☰ 目錄</button><span class="doc-title">待辦</span><button type="button" class="theme-toggle" id="themeToggle" aria-label="切換為深色模式" title="切換為深色模式">深色</button></header>
   <div class="layout" id="layout">
     <nav aria-label="文件目錄"><strong><span>文件目錄 <span class="toc-pos" id="tocPos" aria-live="off"></span></span><button type="button" class="toc-btn" id="tocHide" aria-controls="layout" aria-expanded="true" title="收起目錄">« 收起</button></strong><ol><li><div class="toc-item-row"><a href="#第一批正確性與資料外洩-已完成v111檔案鎖於-v120-commit">第一批（正確性與資料外洩）— 已完成（v1.1.1；檔案鎖於 v1.2.0 commit）</a></div></li><li><div class="toc-item-row"><a href="#之後輪到才展開">之後（輪到才展開）</a></div></li></ol></nav>
-    <main><h1 id="待辦">待辦</h1><p class="doc-meta"><span>約 10 分鐘</span><span>2 章</span><span>更新 2026-12-29</span></p>
+    <main><h1 id="待辦">待辦</h1><p class="doc-meta"><span>約 11 分鐘</span><span>2 章</span><span>更新 2026-12-30</span></p>
 <h2 id="第一批正確性與資料外洩-已完成v111檔案鎖於-v120-commit">第一批（正確性與資料外洩）— 已完成（v1.1.1；檔案鎖於 v1.2.0 commit）<a class="hash" href="#第一批正確性與資料外洩-已完成v111檔案鎖於-v120-commit" aria-label="本段連結">#</a></h2>
 <ul>
 <li>[x] 1. 看板檢查 Host 標頭 → <code>TestLocalOnly</code> 改前 5 筆 FAIL、改後 PASS；實機外來 Host 回 403</li>
@@ -226,8 +226,13 @@
 <li>[x] 50. PO筆記 隱藏整欄空白的欄位，程式碼區塊的連續空白行最多留兩行 → 測試同 49（v1.20.0）</li>
 <li>[x] 51. PO筆記 加「最近7天修改」按鈕，依編號由大到小 → <code>TestNotesRecent</code> 改前 FAIL、改後 PASS；預覽版開關、搭配關鍵字、查無結果正常，1280 與 375 寬檢查通過；正式看板順序正確（v1.21.0）</li>
 <li>[x] 52. PO筆記 顯示 Excel 內嵌檔案的連結，HTML 隔離開啟、其他下載 → <code>TestNotesFile</code> 與 <code>mdview_sql_test.mjs</code> 新增的 3 項改前 FAIL、改後 PASS；正式看板 10 個附件內容與檔案相同；沒有附件的筆記顯示與改前逐字相同（v1.21.0）</li>
+<li>[x] 53. PO筆記 加「刪除筆記」，檔案移到 <code>_bak</code> → <code>TestNotesDelete</code> PASS：只有 <code>DELETE</code> 會刪，不合規則或不存在的檔名回 404，移到 <code>_bak</code> 的內容與原檔相同；正式看板沒有實際刪過筆記（v1.22.0）</li>
+<li>[x] 54. PO筆記 筆記頁顯示修改日期 → 正式看板抽 5 篇，畫面日期與檔案修改日期相同；沒有自動測試（v1.22.0）</li>
+<li>[x] 55. 大分類改成深藍底、選取橘底 → 預覽版 1280 寬深淺色截圖正常，375 寬沒有橫向捲動；正式看板深色截圖正常；滑鼠移過與鍵盤焦點的顏色未測（v1.22.0）</li>
+<li>[x] 56. 看板改用石墨灰階，顏色只表示狀態（取代第 55 項的深藍底與橘底），同時統一間距、字級，文件卡不重複印檔名 → <code>go test</code> 與 <code>mdview_sql_test.mjs</code> 40 項 PASS；預覽版 1280 寬截圖：深色看 AI、WIN、PO筆記，淺色看 AI、EBS程式查詢；375 寬四個分頁沒有橫向捲動；正式看板深色看 AI 與 TARS；用量 93%、Codex 未開啟、session 卡住是塞假資料看的；滑鼠移過、鍵盤焦點、淺色的筆記內頁未測（v1.22.1）</li>
+<li>[x] 57. PO筆記 移到 EBS程式查詢 前面，第一次開 Code Search 時顯示 PO筆記 → 正式看板的分頁順序正確；沒有自動測試（v1.22.1）</li>
 </ul>
-<footer class="doc-foot">原始檔 <code>todo.md</code> · 產生於 2026-12-29 10:50</footer></main>
+<footer class="doc-foot">原始檔 <code>todo.md</code> · 產生於 2026-12-30 09:40</footer></main>
   </div>
 <script>
 (function () {
