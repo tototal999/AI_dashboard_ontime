@@ -130,6 +130,7 @@ func claudeUsageCmd(ctx context.Context) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, "claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json",
 		"--verbose", "--settings", `{"disableAllHooks":true}`)
 	hideWindow(cmd)
+	killTree(cmd)
 	return cmd
 }
 

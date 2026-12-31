@@ -7,7 +7,9 @@ d = tempfile.mkdtemp()
 proj = tempfile.mkdtemp()
 with open(os.path.join(proj, ".agent-goal"), "w", encoding="utf-8") as f:
     f.write("\n  PO 核准流程加入金額檢核  \n第二行\n")
-env = dict(os.environ, AGENT_STATUS_DIR=d)
+# The hook skips its temp folder; give it a separate one so mkdtemp() folders still count as projects.
+hook_tmp = tempfile.mkdtemp()
+env = dict(os.environ, AGENT_STATUS_DIR=d, TEMP=hook_tmp, TMP=hook_tmp)
 fails = 0
 
 
@@ -93,6 +95,9 @@ with open(os.path.join(good, "README.md"), "w", encoding="utf-8-sig") as f:
 check("README with goal: silent", "", out("claude", "UserPromptSubmit", {"session_id": "g4", "cwd": good}))
 check("README with goal: flag false", False, state("claude", "g4")["goal_prompted"])
 check(".agent-goal present: silent", "", out("claude", "UserPromptSubmit", {"session_id": "g5", "cwd": proj}))
+scratch = os.path.join(hook_tmp, "claude", "scratchpad")
+os.makedirs(scratch)
+check("temp folder: no README prompt", "", out("claude", "UserPromptSubmit", {"session_id": "g6", "cwd": scratch}))
 
 codex_auto = os.path.join(os.path.expanduser("~"), "Documents", "Codex", "2026-11-14", "based-on-everything-you-know-about")
 if os.path.isdir(codex_auto):
@@ -140,6 +145,16 @@ check("codex last_assistant_message", "送 Codex review", na("n5", "codex"))
 
 run("claude", "Notification", {"session_id": "n6", "cwd": d, "message": "Claude needs your permission to use Bash"})
 check("Notification message", "Claude needs your permission to use Bash", na("n6"))
+check("Notification permission: blocked", "blocked", state("claude", "n6")["state"])
+idle = {"cwd": d, "message": "Claude is waiting for your input"}
+run("claude", "Notification", {**idle, "session_id": "n6"})
+check("idle notification keeps a pending permission", ["blocked", "Claude needs your permission to use Bash"], [state("claude", "n6")["state"], na("n6")])
+run("claude", "Stop", {"session_id": "n8", "cwd": d, "last_assistant_message": "下一步：跑測試"})
+run("claude", "Notification", {**idle, "session_id": "n8"})
+check("idle notification after Stop", ["waiting", "跑測試"], [state("claude", "n8")["state"], na("n8")])
+run("claude", "Stop", {"session_id": "n9", "cwd": d, "last_assistant_message": "下一步：跑測試"})
+run("claude", "Notification", {"session_id": "n9", "cwd": d, "notification_type": "idle_prompt", "message": "other text"})
+check("idle notification by type", ["waiting", "跑測試"], [state("claude", "n9")["state"], na("n9")])
 run("codex", "PermissionRequest", {"session_id": "n7", "cwd": d, "tool_name": "shell"})
 check("PermissionRequest", "核准 shell", na("n7", "codex"))
 

@@ -12,6 +12,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 
 # Windows native: same folder AgentStatus.exe reads (%USERPROFILE%\.agent-status)
 STATUS_DIR = os.environ.get("AGENT_STATUS_DIR") or os.path.join(os.path.expanduser("~"), ".agent-status")
@@ -52,6 +53,8 @@ def read_goal(cwd):
 HOME = os.path.expanduser("~")
 # Tool folders and Codex auto-created chat folders are not projects.
 NO_README_DIRS = [os.path.join(HOME, d) for d in (".claude", ".codex", os.path.join("Documents", "Codex"))]
+# Temp folders (Claude scratchpad, test runs) are not projects either.
+NO_README_DIRS.append(tempfile.gettempdir())
 # Codex desktop runs background work (no thread, no rollout) with cwd in its install folder.
 CODEX_INSTALL_DIR = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.join(HOME, "AppData", "Local"), "OpenAI", "Codex")
 
@@ -62,9 +65,10 @@ def under(path, root):
 
 GOAL_PROMPT = (
     "[Agent Status] 此專案的 README.md 沒有專案目的。"
-    "完成使用者這次的要求後，請依你對這個專案的了解，在 README.md 第一個標題下補一段一句話的專案目的"
-    "（寫成一般段落，不要用清單或表格）；README.md 不存在就新建，只放標題與這一段。"
-    "不清楚專案在做什麼時，先問使用者，不要猜。"
+    "完成使用者這次的要求後，若使用者或專案文件已說明這個專案要做什麼，"
+    "在 README.md 第一個標題下補一段一句話的專案目的（寫成一般段落，不要用清單或表格）；"
+    "README.md 不存在就新建，只放標題與這一段。"
+    "只能從程式碼推測專案目的時，不要寫 README.md，在回覆最後問使用者這個專案的目的。"
 )
 
 
@@ -255,6 +259,12 @@ def main():
     except Exception:
         pass
 
+    # Claude Code also notifies when a finished session sits idle: that needs no approval.
+    idle = event == "Notification" and (payload.get("notification_type") == "idle_prompt"
+                                        or "waiting for your input" in str(payload.get("message") or ""))
+    if idle and old.get("state") != "blocked":
+        state = "waiting"
+
     # payload cwd follows the shell's cd; keep the folder the session started in.
     if event == "SessionStart" or not old.get("cwd"):
         cwd = payload.get("cwd") or os.getcwd()
@@ -273,7 +283,7 @@ def main():
     # What this session does next: set when the agent stops or asks, cleared when the user sends a prompt.
     if event == "Stop":
         action = next_action(last_assistant_text(payload))
-    elif event == "Notification":
+    elif event == "Notification" and not idle:
         action = str(payload.get("message") or "")[:200]
     elif event == "PermissionRequest":
         action = ("核准 " + str(payload.get("tool_name") or "")).strip()

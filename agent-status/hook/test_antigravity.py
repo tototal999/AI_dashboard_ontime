@@ -8,7 +8,9 @@ proj = tempfile.mkdtemp()
 with open(os.path.join(proj, ".agent-goal"), "w", encoding="utf-8") as f:
     f.write("Antigravity 測試專案\n")
 no_goal = tempfile.mkdtemp()
-env = dict(os.environ, AGENT_STATUS_DIR=d)
+# The hook skips its temp folder; give it a separate one so mkdtemp() folders still count as projects.
+hook_tmp = tempfile.mkdtemp()
+env = dict(os.environ, AGENT_STATUS_DIR=d, TEMP=hook_tmp, TMP=hook_tmp)
 fails = 0
 
 

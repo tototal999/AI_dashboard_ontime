@@ -167,6 +167,7 @@ func (l *taskList) get(now time.Time) TaskReply {
 	if !l.at.IsZero() && now.Sub(l.at) < 10*time.Second {
 		return l.last
 	}
+	start := time.Now()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	script, env := listTasksScript, []string{}
@@ -193,7 +194,8 @@ func (l *taskList) get(now time.Time) TaskReply {
 	} else {
 		l.last = TaskReply{Tasks: tasks}
 	}
-	l.at = now
+	// From the end of the read: a slow one would be out of date already, and the requests that waited would each read again.
+	l.at = now.Add(time.Since(start))
 	return l.last
 }
 
