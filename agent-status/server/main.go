@@ -363,8 +363,8 @@ func mostContextFirst(sessions []Session) {
 	sort.SliceStable(sessions, func(i, j int) bool { return sessions[i].ContextTokens > sessions[j].ContextTokens })
 }
 
-// contextWindow is the session's context window: what Codex records, else 1M for
-// Claude Code and Antigravity, whose transcripts record none.
+// contextWindow is the session's context window: what Codex records or claudeWindow
+// finds, else 1M for Claude Code and Antigravity.
 func contextWindow(tool string, recorded int) int {
 	if recorded == 0 && (tool == "claude" || tool == "antigravity") {
 		return 1_000_000
@@ -753,6 +753,9 @@ func main() {
 				sessions[i].Title = agyTitle(filepath.Join(home, ".gemini", "antigravity", "annotations"), sessions[i].SessionID)
 			}
 			sessions[i].Compact = sessionCompact(sessions[i])
+			if sessions[i].Tool == "claude" {
+				sessions[i].ContextWindow = claudeWindow(filepath.Join(home, ".claude"), sessions[i].SessionID)
+			}
 			sessions[i].ContextWindow = contextWindow(sessions[i].Tool, sessions[i].ContextWindow)
 			if sessions[i].Goal == "" && sessions[i].Cwd != "" {
 				sessions[i].Goal = readmeGoal(sessions[i].Cwd)
