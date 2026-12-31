@@ -962,7 +962,7 @@ async function toggleEbsSource() {
 function renderNotes() {
   const q = notesText.trim(), f = notesFound, items = (f && f.items) || [], groups = (f && f.groups) || [];
   const item = n => `<button class="p-item${n.file === notePicked ? " sel" : ""}" onclick="pickNote(${esc(JSON.stringify(n.file))})"><span class="nm">${esc(n.title)}` +
-    `<small>${esc([notesRecent && n.date, n.line || n.purpose].filter(Boolean).join(" · "))}</small></span><span class="ty">${esc(n.file.slice(0, 3))}</span></button>`;
+    `<small>${esc([notesRecent && n.date, n.line || n.purpose].filter(Boolean).join(" · "))}</small></span><span class="ty">${esc(n.file.split("_")[0])}</span></button>`;
   setHtml("types", `<button aria-pressed="${notesRecent}" onclick="toggleNotesRecent()">最近7天修改</button>`);
   setHtml("list", !q && groups.length ? groups.map(g => {
       const open = openNoteGroups.has(g.name);

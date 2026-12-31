@@ -216,6 +216,20 @@ check("SessionStart resets cwd", bare, state("claude", "w1")["cwd"])
 run("claude", "Stop", {"session_id": "w2", "cwd": sub})
 check("first event sets cwd", sub, state("claude", "w2")["cwd"])
 
+# /compact and auto-compact send SessionStart with source "compact": the session goes on, only its context starts again.
+seen = lambda sid: [state("claude", sid)[k] for k in ("state", "cwd", "next_action", "context_tokens")]
+run("claude", "SessionStart", {"session_id": "k1", "cwd": good, "source": "startup"})
+run("claude", "UserPromptSubmit", {"session_id": "k1", "cwd": good})
+run("claude", "SessionStart", {"session_id": "k1", "cwd": sub, "source": "compact"})
+check("auto-compact keeps running and the folder", ["running", good, "", 0], seen("k1"))
+run("claude", "Stop", {"session_id": "k1", "cwd": sub, "transcript_path": cp, "last_assistant_message": "下一步：跑測試"})
+run("claude", "SessionStart", {"session_id": "k1", "cwd": sub, "source": "compact"})
+check("/compact after Stop keeps waiting and the next step", ["waiting", good, "跑測試", 0], seen("k1"))
+run("claude", "SessionStart", {"session_id": "k2", "cwd": good, "source": "compact"})
+check("compact without a status file", ["waiting", good, "", 0], seen("k2"))
+run("claude", "SessionStart", {"session_id": "k1", "cwd": sub, "source": "resume"})
+check("resume still starts again", ["waiting", sub, "", 0], seen("k1"))
+
 # update_plan often arrives together with another tool call; two hooks then run at once.
 # The other hook must not write back the step list it read before update_plan replaced it.
 def start(tool, event, payload):

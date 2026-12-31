@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"mime"
 	"net/http"
@@ -22,9 +23,9 @@ const (
 )
 
 var (
-	noteName    = regexp.MustCompile(`^\d{3}_[^\\/:]*\.md$`)
+	noteName    = regexp.MustCompile(`^\d{3,}_[^\\/:]*\.md$`)
 	noteImage   = regexp.MustCompile(`(?i)^[^\\/:]+\.(png|jpe?g)$`)
-	noteFile    = regexp.MustCompile(`^\d{3}_\d+_[^\\/:]+$`)
+	noteFile    = regexp.MustCompile(`^\d{3,}_\d+_[^\\/:]+$`)
 	noteTitle   = regexp.MustCompile(`(?m)^# (.*)`)
 	notePurpose = regexp.MustCompile(`\*\*語意用途\*\*：(.*)`)
 )
@@ -83,7 +84,12 @@ type notesBoard struct {
 	notes map[string]note // by full path
 }
 
-// load returns the notes in file name order.
+// byNumber compares notes by number: 1000 has no padding, so it comes after 999 by its length.
+func byNumber(x, y note) int {
+	return cmp.Or(cmp.Compare(strings.Index(x.File, "_"), strings.Index(y.File, "_")), strings.Compare(x.File, y.File))
+}
+
+// load returns the notes in number order.
 func (b *notesBoard) load(folder string) ([]note, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -119,6 +125,7 @@ func (b *notesBoard) load(folder string) ([]note, error) {
 		list = append(list, n)
 	}
 	b.notes = seen
+	slices.SortFunc(list, byNumber)
 	return list, nil
 }
 
@@ -221,7 +228,7 @@ func (b *notesBoard) search(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("recent") != "" {
 		since := time.Now().Add(-notesRecent)
 		notes = slices.DeleteFunc(notes, func(n note) bool { return n.mod.Before(since) || !hasAll(n.Title+"\n"+n.Purpose+"\n"+n.text, words) })
-		slices.SortStableFunc(notes, func(x, y note) int { return strings.Compare(y.File, x.File) })
+		slices.SortStableFunc(notes, func(x, y note) int { return byNumber(y, x) })
 		reply.Total = len(notes)
 		for _, n := range notes[:min(len(notes), notesMaxItems)] {
 			reply.Items = append(reply.Items, n.noteItem)

@@ -265,8 +265,13 @@ def main():
     if idle and old.get("state") != "blocked":
         state = "waiting"
 
+    # /compact and auto-compact also send SessionStart, but the session goes on: only its context starts again.
+    compacted = event == "SessionStart" and payload.get("source") == "compact"
+    if compacted:
+        state = old.get("state") or state
+
     # payload cwd follows the shell's cd; keep the folder the session started in.
-    if event == "SessionStart" or not old.get("cwd"):
+    if (event == "SessionStart" and not compacted) or not old.get("cwd"):
         cwd = payload.get("cwd") or os.getcwd()
     else:
         cwd = old["cwd"]
@@ -287,7 +292,7 @@ def main():
         action = str(payload.get("message") or "")[:200]
     elif event == "PermissionRequest":
         action = ("核准 " + str(payload.get("tool_name") or "")).strip()
-    elif event in ("UserPromptSubmit", "SessionStart"):
+    elif event in ("UserPromptSubmit", "SessionStart") and not compacted:
         action = ""
     else:
         action = old.get("next_action", "")

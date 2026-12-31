@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -253,5 +254,39 @@ func TestNotesPage(t *testing.T) {
 		} else if c.ctype == "text/html" && csp != mdViewCSP {
 			t.Errorf("%s: CSP %q", c.path, csp)
 		}
+	}
+}
+
+// Numbers go past 999 without padding: 1000 comes after 999, and its files open too.
+func TestNotesFourDigits(t *testing.T) {
+	b, md := fakeNotes(t)
+	os.WriteFile(filepath.Join(md, "999_y.md"), []byte("# 千號\n"), 0o644)
+	os.WriteFile(filepath.Join(md, "1000_z.md"), []byte("# 千號\n"), 0o644)
+	os.WriteFile(filepath.Join(md, "files", "1000_1_a.sql"), []byte("select 1"), 0o644)
+	files := func(q string) string {
+		s := []string{}
+		for _, n := range findNotes(b, q).Items {
+			s = append(s, n.File)
+		}
+		return strings.Join(s, ",")
+	}
+	code := func(path string) string {
+		w := httptest.NewRecorder()
+		b.page(w, httptest.NewRequest("GET", path, nil))
+		return strconv.Itoa(w.Code)
+	}
+	for _, c := range []struct{ name, want, got string }{
+		{"search order", "999_y.md,1000_z.md", files("千號")},
+		{"recent order", "1000_z.md,999_y.md", files("千號&recent=1")},
+		{"note page", "200", code("/note/1000_z.md?raw=1")},
+		{"embedded file", "200", code("/note/files/1000_1_a.sql")},
+		{"two digits stay out", "404", code("/note/files/10_1_a.sql")},
+	} {
+		status := "PASS"
+		if c.got != c.want {
+			status = "FAIL"
+			t.Fail()
+		}
+		t.Logf("QA_RESULT|STATUS:%s|%s|EXPECTED:%s|ACTUAL:%s", status, c.name, c.want, c.got)
 	}
 }
